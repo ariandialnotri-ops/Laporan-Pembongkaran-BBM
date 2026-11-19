@@ -171,7 +171,7 @@ function Isi({ k, slot, report, x }: { k: Kaleng; slot: number; report: Report; 
             Air & sampel
           </span>
           <Row label="Water content (pasta air)" value={d.airNihil === true ? 'Nihil' : d.airNihil === false ? 'Ada air, sudah didraining' : '-'} bad={d.airNihil === false} />
-          <Row label="Sampel atas & bawah" value={d.sampelSesuai ? 'Sesuai' : 'Belum dikonfirmasi'} />
+          <Row label="Sampel minyak" value={d.sampelSesuai ? 'Sesuai' : 'Belum dikonfirmasi'} />
         </div>
       </Bagian>
 

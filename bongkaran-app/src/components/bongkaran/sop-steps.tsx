@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { useApp } from '@/lib/app-state'
 import { METHOD_LABEL } from '@/lib/density'
-import { formatTanggalIso, minutesBetween, nowHm } from '@/lib/date'
+import { formatTanggalIso } from '@/lib/date'
 import { formatDensity, formatDensitySigned, formatLiter, formatNumber, formatSigned, parseAngka } from '@/lib/format'
 import { genId } from '@/lib/image'
 import { loPickable, loStatus, loStatusMeta, planSupply } from '@/lib/plan'
@@ -234,7 +234,6 @@ export function StepContent(props: StepProps) {
       const mismatch = x.tank && d.produk && x.tank.produk.toLowerCase() !== d.produk.toLowerCase()
       return (
         <>
-          {step.id === 'atg_after' && <SettleTimer d={d} setData={setData} rules={rules} />}
           <StepPhotos {...props} />
           {step.id === 'atg_before' && TANKS.length === 0 && (
             <Section>
@@ -263,8 +262,8 @@ export function StepContent(props: StepProps) {
           )}
           <Section>
             <div className="flex flex-col">
-              <h3 className="text-body-lg font-bold text-on-surface">Pembacaan berdasarkan ATG</h3>
-              <span className="text-body-sm text-on-surface-variant">{step.id === 'atg_before' ? 'Sebelum bongkar' : 'Setelah bongkar'}, salin dari layar ATG.</span>
+              <h3 className="text-body-lg font-bold text-on-surface">{step.id === 'atg_before' ? 'Pembacaan berdasarkan ATG' : 'Pembacaan berdasarkan P-Insyst'}</h3>
+              <span className="text-body-sm text-on-surface-variant">{step.id === 'atg_before' ? 'Sebelum bongkar, salin dari layar ATG.' : 'Setelah bongkar, salin dari layar Tank Delivery P-Insyst.'}</span>
             </div>
             <div className="grid grid-cols-3 gap-space-sm">
               <Field label="Tinggi" htmlFor={`${key}-t`}>
@@ -523,7 +522,7 @@ export function StepContent(props: StepProps) {
           <StepPhotos {...props} />
           <Section>
             <CheckRow checked={d.sampelSesuai} onChange={(v) => setData({ sampelSesuai: v })}>
-              Sampel minyak kompartemen atas & bawah sesuai (warna & kejernihan sama)
+              Sampel minyak kompartemen sesuai (warna & kejernihan sesuai produk)
             </CheckRow>
           </Section>
         </>
@@ -920,46 +919,6 @@ function DensityStep(props: StepProps) {
       </Button>
       <DensityBagikan report={report} x={x} rules={rules} />
     </>
-  )
-}
-
-function SettleTimer({ d, setData, rules }: { d: ReportData; setData: StepProps['setData']; rules: Rules }) {
-  const [, tick] = useState(0)
-  useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 20_000)
-    return () => clearInterval(t)
-  }, [])
-  const elapsed = d.jamSelesaiBongkar ? minutesBetween(d.jamSelesaiBongkar, nowHm()) : null
-  const settle = minutesBetween(d.jamSelesaiBongkar, d.jamBacaAtg)
-  let banner: { tone: BannerTone; title: string; detail?: string } = { tone: 'idle', title: `Diamkan minimal ${rules.atgSettleMinutes} menit setelah bongkar` }
-  if (settle !== null)
-    banner =
-      settle >= rules.atgSettleMinutes
-        ? { tone: 'success', title: `ATG dibaca ${settle} menit setelah bongkar` }
-        : { tone: 'error', title: `Baru ${settle} menit, minimal ${rules.atgSettleMinutes} menit` }
-  else if (elapsed !== null)
-    banner =
-      elapsed < rules.atgSettleMinutes
-        ? { tone: 'idle', title: `Minyak distabilkan: ${elapsed} menit`, detail: `Tunggu ${rules.atgSettleMinutes - elapsed} menit lagi` }
-        : { tone: 'success', title: `Sudah ${elapsed} menit, ATG boleh dibaca` }
-  return (
-    <Section>
-      <div className="grid grid-cols-2 gap-space-sm">
-        <Field label="Jam selesai bongkar" htmlFor="jam-selesai">
-          <Input id="jam-selesai" type="time" value={d.jamSelesaiBongkar} onChange={(e) => setData({ jamSelesaiBongkar: e.target.value })} />
-        </Field>
-        <Field label="Jam baca ATG" htmlFor="jam-atg">
-          <Input id="jam-atg" type="time" value={d.jamBacaAtg} onChange={(e) => setData({ jamBacaAtg: e.target.value })} />
-        </Field>
-        <Button variant="soft" size="sm" onClick={() => setData({ jamSelesaiBongkar: nowHm() })}>
-          Selesai sekarang
-        </Button>
-        <Button variant="soft" size="sm" onClick={() => setData({ jamBacaAtg: nowHm() })}>
-          Baca sekarang
-        </Button>
-      </div>
-      <StatusBanner {...banner} />
-    </Section>
   )
 }
 

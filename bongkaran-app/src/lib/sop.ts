@@ -478,16 +478,16 @@ export const STEPS: StepDef[] = [
     photos: [{ key: 'safety', label: 'APAR, kabel arde & atribut safety petugas' }],
   },
   {
-    id: 'segel',
-    title: 'Segel Kompartemen',
-    desc: 'Foto segel kompartemen atas dan bawah, cocokkan nomornya dengan nomor segel di data LO.',
-    photos: [{ key: 'segel', label: 'Segel kompartemen atas & bawah' }],
-  },
-  {
     id: 'dip_before',
     title: 'Deepstick Tangki Pendam (Sebelum)',
     desc: 'Foto hasil deepstick ketinggian minyak tangki pendam SPBU sebelum bongkar, isi ketinggian (mm).',
     photos: [{ key: 'dip_before', label: 'Deepstick tangki pendam sebelum bongkar' }],
+  },
+  {
+    id: 'segel',
+    title: 'Segel Kompartemen',
+    desc: 'Foto segel kompartemen atas dan bawah, cocokkan nomornya dengan nomor segel di data LO.',
+    photos: [{ key: 'segel', label: 'Segel kompartemen atas & bawah' }],
   },
   {
     id: 'water',
@@ -507,11 +507,9 @@ export const STEPS: StepDef[] = [
   {
     id: 'sampel',
     title: 'Sampel Minyak Kompartemen',
-    desc: 'Foto sampel minyak kompartemen atas dan bawah, keduanya harus sesuai.',
-    photos: [
-      { key: 'sampel_atas', label: 'Sampel minyak atas' },
-      { key: 'sampel_bawah', label: 'Sampel minyak bawah' },
-    ],
+    desc: 'Foto 1 sampel minyak kompartemen, pastikan warna dan kejernihannya sesuai produk.',
+    // Satu sampel saja; kunci foto lama "sampel_atas" dipertahankan agar laporan lama tetap terbaca.
+    photos: [{ key: 'sampel_atas', label: 'Sampel minyak' }],
   },
   {
     id: 'density',
@@ -528,8 +526,11 @@ export const STEPS: StepDef[] = [
   {
     id: 'atg_after',
     title: 'ATG Setelah Pengisian',
-    desc: 'Diamkan minimal 10 menit agar minyak stabil, lalu foto ATG dan isi ketinggian, volume, dan suhu.',
-    photos: [{ key: 'atg_after', label: 'Layar ATG setelah pengisian' }],
+    desc: 'Diamkan minimal 10 menit agar minyak stabil, lalu foto layar ATG dan layar Tank Delivery P-Insyst, dan isi ketinggian, volume, dan suhu. Jam selesai bongkar tercatat otomatis saat tahap ini di-submit.',
+    photos: [
+      { key: 'atg_after', label: 'Layar ATG setelah pengisian' },
+      { key: 'pinsyst_tank', label: 'Layar Tank form Tank Delivery P-Insyst' },
+    ],
   },
   {
     id: 'dip_after',
@@ -961,7 +962,7 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       }
       break
     case 'sampel':
-      if (!d.sampelSesuai) issues.push('Konfirmasi sampel atas & bawah sesuai')
+      if (!d.sampelSesuai) issues.push('Konfirmasi sampel minyak sesuai')
       break
     case 'density':
       if (x.d15Depot === null) issues.push('Density std. 15 °C depot belum diisi (tahap Dokumen LO)')
@@ -976,10 +977,7 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       if (!d.fillportSesuai) issues.push('Konfirmasi hose terpasang pada fillport yang sesuai produk')
       break
     case 'atg_after':
-      if (!has(d.jamSelesaiBongkar) || !has(d.jamBacaAtg)) issues.push('Isi jam selesai bongkar dan jam pembacaan ATG')
-      else if ((x.settleMinutes ?? 0) < rules.atgSettleMinutes) {
-        issues.push(`ATG baru dibaca ${x.settleMinutes} menit setelah selesai bongkar, minimal ${rules.atgSettleMinutes} menit`)
-      }
+      // Jam selesai bongkar & jam baca ATG tidak diisi pengguna: dicatat otomatis saat tahap ini di-submit.
       if ([d.atgAfter.tinggi, d.atgAfter.volume, d.atgAfter.suhu].some((v) => num(v) === null)) {
         issues.push('Isi ketinggian, volume, dan suhu pembacaan ATG')
       }
@@ -999,6 +997,66 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       break
   }
   return { complete: issues.length === 0, issues, anomaly, needsApproval }
+}
+
+/** Angka bertanda untuk pesan peringatan, mis. "+12,5 L". */
+const tanda = (n: number, satuan: string, digit = 1) => `${n > 0 ? '+' : ''}${n.toLocaleString('id-ID', { maximumFractionDigits: digit })}${satuan}`
+const lebihBatas = (v: number | null, batas: number): v is number => v !== null && Math.abs(v) > batas
+
+/**
+ * Input yang berindikasi anomali pada satu tahap (melewati batas pemeriksaan silang di Rules).
+ * Tidak memblokir: dipakai untuk pop up "Periksa kembali data yang Anda isi" saat tahap di-submit.
+ */
+export function anomaliInput(stepId: StepId, report: Report, x: Derived, rules: Rules): string[] {
+  const d = report.data
+  const c = x.cek
+  const out: string[] = []
+  switch (stepId) {
+    case 'tera':
+      for (const k of d.compartments) {
+        const kp = parseKepekaan(k.kepekaan)
+        if (kp !== null && kp > KEPEKAAN_MAKS) out.push(`Kompartemen ${k.no || '-'}: kepekaan ${kp.toLocaleString('id-ID')} L/mm tidak wajar`)
+      }
+      break
+    case 'atg_before':
+      if (lebihBatas(c.atgTabelBefore, rules.batasAtgTabelL)) out.push(`Volume ATG tidak sesuai tinggi ATG (selisih ${tanda(c.atgTabelBefore, ' L')} dari tabel kalibrasi)`)
+      break
+    case 'dip_before':
+      if (lebihBatas(c.dipAtgMmBefore, rules.batasDipAtgMm)) out.push(`Tinggi deepstick tangki pendam berbeda ${tanda(c.dipAtgMmBefore, ' mm', 0)} dengan tinggi ATG (batas ${rules.batasDipAtgMm} mm)`)
+      break
+    case 'dip_mt':
+      for (const k of x.compartments) {
+        if (k.outOfLimit) out.push(`Kompartemen ${k.no}: kurang ${tanda(k.selisihMm ?? 0, ' mm', 0)} dari T2 buku tera (batas ${rules.teraToleranceMm} mm)`)
+        else if (lebihBatas(k.estLiter, rules.batasLossL)) out.push(`Kompartemen ${k.no}: selisih ${tanda(k.estLiter, ' L')} dari buku tera (batas ${rules.batasLossL} L)`)
+      }
+      if (lebihBatas(x.transportLoss, rules.batasLossL)) out.push(`Total transport gain/loss ${tanda(x.transportLoss, ' L')} (batas ${rules.batasLossL} L)`)
+      break
+    case 'atg_after':
+      if (lebihBatas(c.atgTabelAfter, rules.batasAtgTabelL)) out.push(`Volume P-Insyst tidak sesuai tinggi (selisih ${tanda(c.atgTabelAfter, ' L')} dari tabel kalibrasi)`)
+      if (lebihBatas(c.pinsyst, rules.batasPinsystL)) out.push(`Penerimaan P-Insyst berbeda ${tanda(c.pinsyst, ' L')} dengan penerimaan ATG`)
+      break
+    case 'dip_after':
+      if (lebihBatas(c.dipAtgLAfter, rules.batasDipAtgL)) {
+        out.push(`Volume dipping tangki pendam berbeda ${tanda(c.dipAtgLAfter, ' L')} dengan stok akhir (batas ${rules.batasDipAtgL} L)`)
+      }
+      break
+    default:
+      break
+  }
+  return out
+}
+
+/**
+ * Rekap selisih berindikasi anomali seluruh bongkaran, untuk notifikasi saat tahap terakhir di-submit:
+ * semua pemeriksaan silang per tahap, ditambah transport loss di bawah toleransi -0,15% kapasitas.
+ */
+export function anomaliAkhir(report: Report, x: Derived, rules: Rules): string[] {
+  const out = STEPS.flatMap((s) => anomaliInput(s.id, report, x, rules))
+  if (x.transportLoss !== null && x.transportLossLimit !== null && x.transportLoss < x.transportLossLimit) {
+    out.push(`Transport loss ${tanda(x.transportLoss, ' L')} melebihi toleransi ${tanda(x.transportLossLimit, ' L')} (-0,15% kapasitas)`)
+  }
+  if (x.densityAnomaly) out.push('Selisih density melebihi toleransi')
+  return out
 }
 
 export interface StepState extends StepDef, StepEval {

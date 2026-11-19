@@ -37,7 +37,7 @@ export function buildWaText(report: Report, x: Derived, settings: Settings) {
   }
   if (x.densityResults.some((r) => r.d15?.method === 'formula')) L.push(`_*Density std. 15 °C dihitung dengan ${METHOD_LABEL.formula}_`)
   L.push(`Water content: ${d.airNihil === true ? 'Nihil ✅' : d.airNihil === false ? 'Terdapat air, sudah draining ⚠️' : '-'}`)
-  L.push(`Sampel atas & bawah sesuai: ${ok(d.sampelSesuai)}`)
+  L.push(`Sampel minyak sesuai: ${ok(d.sampelSesuai)}`)
   L.push('')
   L.push('*QUANTITY*')
   for (const c of x.compartments) {

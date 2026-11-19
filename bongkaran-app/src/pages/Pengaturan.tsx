@@ -203,9 +203,6 @@ export function AturanPemeriksaan() {
             <Field label="Batas kurang vs tera" htmlFor="set-tera" hint="Di atasnya butuh izin">
               <RuleInput id="set-tera" suffix="mm" value={r.teraToleranceMm} onChange={(n) => setRule('teraToleranceMm', n)} />
             </Field>
-            <Field label="Tunggu sebelum baca ATG" htmlFor="set-atg">
-              <RuleInput id="set-atg" suffix="menit" value={r.atgSettleMinutes} onChange={(n) => setRule('atgSettleMinutes', n)} />
-            </Field>
             <Field label="Liter per 1 DO" htmlFor="set-do">
               <RuleInput id="set-do" suffix="L" value={r.literPerDO} onChange={(n) => setRule('literPerDO', n)} />
             </Field>

@@ -593,6 +593,13 @@ Semua laporan yang punya alur pengajuan/tindak lanjut memakai stepper vertikal y
 - Data administrasi MT (`grup-mt.ts`: nopol & foto MT, driver, pengangkut, Sold To, tanggal/jam datang & keluar depot, safety, foto dokumen LO, buku tera, safety) diisi sekali; setiap simpan otomatis yang mengubahnya menyalin ke laporan lain dalam grup yang masih draft (latar, tanpa lembar proses). Data per produk (SO/LO, tangki, kompartemen, ATG, deepstick, density, TTD) tetap per laporan.
 - Panel **Bongkaran paralel · n produk** di atas form: daftar produk dengan tahapnya, pindah antar produk tanpa konfirmasi keluar. Foto administrasi yang dihapus tidak dihapus dari penyimpanan (dipakai laporan lain). Daftar Bongkaran Berjalan menandai "Paralel ·".
 
+### 9.14w Penyesuaian tahap bongkaran & notifikasi anomali
+- Urutan tahap 6–7: **6 Deepstick Tangki Pendam (Sebelum)**, **7 Segel Kompartemen**. Tahap 10 cukup **1 foto sampel minyak** (kunci foto `sampel_atas` dipertahankan untuk laporan lama).
+- Tombol utama tiap tahap bernama **Submit** (mode baca tetap "Berikutnya").
+- Tahap 13: isian jam selesai bongkar & jam baca ATG dihapus; keduanya **tercatat otomatis saat tahap 13 di-submit** (nilai pertama dipertahankan). Aturan "tunggu sebelum baca ATG" tidak lagi divalidasi dan dihapus dari Pengaturan. Bagian pembacaan berjudul **Pembacaan berdasarkan P-Insyst**, dengan foto wajib **Layar Tank form Tank Delivery P-Insyst** (`pinsyst_tank`).
+- Submit tahap yang lengkap tetapi melewati batas pemeriksaan silang (`anomaliInput` di `sop.ts`: tabel kalibrasi ATG, deepstick vs ATG, T2 buku tera, transport loss, P-Insyst vs ATG, dipping sesudah) memunculkan pop up **"Periksa kembali data yang Anda isi"** (Periksa lagi / Data sudah benar; tidak memblokir).
+- Submit tahap 14 merekap semua selisih berindikasi anomali (`anomaliAkhir`, termasuk transport loss di bawah -0,15% kapasitas & density) dalam pop up **"Terdapat selisih berindikasi anomali"** sebelum masuk Finish.
+
 ### 9.14d Pengajuan Anggaran (petty cash)
 - Disebut **Pengajuan Anggaran** (ikon tangan & koin) untuk peran selain ABH & Admin/Cashier; seluruh personil kecuali ABH dapat mengajukan.
 - Alur: pengajuan → persetujuan 1 Admin/Cashier → persetujuan akhir ABH → **Create Settlement** oleh pengaju (foto struk pembelian + foto barang, nominal belanja; status "Menunggu Settlement") → realisasi Admin/Cashier dengan akun COA → **Cetak voucher petty cash** (PDF) dengan filter rentang tanggal pengajuan, berisi daftar realisasi ber-COA, total & terbilang, tanda tangan, dan halaman lampiran foto struk & barang per pengajuan.

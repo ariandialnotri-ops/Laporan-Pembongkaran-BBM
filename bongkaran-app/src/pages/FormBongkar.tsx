@@ -18,9 +18,9 @@ import { useApp } from '@/lib/app-state'
 import { clearBackup, readBackup, readStep, writeBackup, writeStep } from '@/lib/draft-backup'
 import { compressImage } from '@/lib/image'
 import { grupMtBaru, KETERANGAN_BERSAMA, kunciBersama, SLOT_BERSAMA, terapkanBersama } from '@/lib/grup-mt'
-import { blankReport, evaluateAll, normalizeReport, summarize, suggestNoBA, type StepState, type Photo, type Report, type ReportData, type ReportStatus, type StepId } from '@/lib/sop'
+import { anomaliAkhir, anomaliInput, blankReport, evaluateAll, normalizeReport, summarize, suggestNoBA, type StepState, type Photo, type Report, type ReportData, type ReportStatus, type StepId } from '@/lib/sop'
 import { buildWaText } from '@/lib/wa'
-import { formatTanggalIso } from '@/lib/date'
+import { formatTanggalIso, nowHm } from '@/lib/date'
 import { diam } from '@/lib/proses'
 import { useKeTerkirim } from '@/lib/terkirim'
 import { cn } from '@/lib/utils'
@@ -29,7 +29,7 @@ type Phase = 'bongkaran' | 'quality' | 'quantity'
 
 /** 14 tahap SOP dikelompokkan ke tiga tab form PANTAS. */
 const PHASES: { id: Phase; label: string; icon: LucideIcon; steps: StepId[] }[] = [
-  { id: 'bongkaran', label: 'Bongkaran', icon: Truck, steps: ['mt', 'lo', 'tera', 'atg_before', 'safety', 'segel', 'dip_before', 'water', 'dip_mt'] },
+  { id: 'bongkaran', label: 'Bongkaran', icon: Truck, steps: ['mt', 'lo', 'tera', 'atg_before', 'safety', 'dip_before', 'segel', 'water', 'dip_mt'] },
   { id: 'quality', label: 'Quality', icon: Beaker, steps: ['sampel', 'density'] },
   { id: 'quantity', label: 'Quantity', icon: Ruler, steps: ['hose', 'atg_after', 'dip_after'] },
 ]
@@ -282,11 +282,37 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
   const index = view === 'finish' ? ORDER.length : ORDER.indexOf(view)
   const phase = view === 'finish' ? null : phaseOf(view)
 
-  const lanjut = () => {
+  const lanjut = async () => {
     if (!stepState) return
     if (evaluation.densityAnomaly && stepState.id === 'density') return go('finish')
     if (!stepState.complete) return setError(stepState.issues)
-    void flush()
+    // Input yang melewati batas pemeriksaan silang: minta pengguna memeriksa ulang (tidak memblokir).
+    // Tahap terakhir merekap semua selisih berindikasi anomali sebelum masuk Finish.
+    const akhir = stepState.id === ORDER[ORDER.length - 1]
+    const temuan = akhir ? anomaliAkhir(report, evaluation.derived, rules) : anomaliInput(stepState.id, report, evaluation.derived, rules)
+    if (
+      temuan.length &&
+      !(await konfirmasi({
+        jenis: 'ubah',
+        judul: akhir ? 'Terdapat selisih berindikasi anomali' : 'Periksa kembali data yang Anda isi',
+        pesan: (
+          <span className="flex flex-col gap-1 text-left">
+            {akhir && <span>Periksa kembali data yang Anda isi:</span>}
+            {temuan.map((t) => (
+              <span key={t}>• {t}</span>
+            ))}
+          </span>
+        ),
+        ya: 'Data sudah benar',
+        tidak: 'Periksa lagi',
+      }))
+    )
+      return
+    // Jam selesai bongkar & jam baca ATG tidak diinput pengguna: tercatat saat tahap 13 di-submit.
+    if (stepState.id === 'atg_after' && !report.data.jamSelesaiBongkar) {
+      const jam = nowHm()
+      setData({ jamSelesaiBongkar: jam, jamBacaAtg: report.data.jamBacaAtg || jam })
+    } else void flush()
     const next = ORDER[index + 1]
     const pindahTab = next && phaseOf(next).id !== phase!.id
     toast(pindahTab ? `Data ${phase!.label.toLowerCase()} tersimpan` : 'Tersimpan')
@@ -522,13 +548,13 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
                 <ArrowRight aria-hidden="true" />
               </Button>
             ) : evaluation.densityAnomaly && stepState!.id === 'density' ? (
-              <Button size="lg" variant="danger" onClick={lanjut}>
+              <Button size="lg" variant="danger" onClick={() => void lanjut()}>
                 <TriangleAlert aria-hidden="true" />
                 Hentikan & buat BA anomali
               </Button>
             ) : (
-              <Button size="lg" onClick={lanjut}>
-                {ORDER[index + 1] ? (phaseOf(ORDER[index + 1]).id !== phase!.id ? `Simpan & lanjut ke ${phaseOf(ORDER[index + 1]).label}` : 'Simpan & lanjut') : 'Simpan & selesaikan'}
+              <Button size="lg" onClick={() => void lanjut()}>
+                Submit
                 <ArrowRight aria-hidden="true" />
               </Button>
             )}
