@@ -322,5 +322,5 @@ export function KpiHsse({ periode, className }: { periode: Periode; className?: 
       guardTour,
     })
   }
-  return <KpiPanel judul="KPI HSSE & Guard Patrol" kpi={app.loaded ? hitung(periode) : null} lalu={app.loaded ? hitung(periodeSebelum(periode)) : null} tren={app.loaded ? segmenPeriode(periode).map(hitung) : null} className={className} />
+  return <KpiPanel judul="KPI HSSE" kpi={app.loaded ? hitung(periode) : null} lalu={app.loaded ? hitung(periodeSebelum(periode)) : null} tren={app.loaded ? segmenPeriode(periode).map(hitung) : null} className={className} />
 }

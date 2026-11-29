@@ -63,7 +63,7 @@ export function Inbox() {
           tingkat: !terakhir || jatuh < hariIni ? 'lewat' : 'segera',
         }
       : null
-  const semua = [...items, ...(groundingItem ? [{ ...groundingItem, grup: 'HSSE & Guard Patrol System' }] : [])]
+  const semua = [...items, ...(groundingItem ? [{ ...groundingItem, grup: 'HSSE' }] : [])]
   // Satu dropdown per modul utama (urutan menu), lalu Perawatan, Housekeeping, Paraf pengawas.
   // Persetujuan & paraf (menunggu PIC) selalu paling atas.
   const urutan = [GRUP_PERSETUJUAN, ...menu.filter((g) => g.key !== 'dashboard' && g.key !== 'report').map((g) => g.label), 'Perawatan', 'Housekeeping']

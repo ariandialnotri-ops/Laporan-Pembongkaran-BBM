@@ -261,6 +261,8 @@ export const localBackend: Backend = {
   },
   // Mode lokal: foto tersimpan di perangkat, tidak ada cut-off.
   fotoArsip: async () => [],
+  fotoRingkas: async () => [],
+  fotoBulan: async () => [],
   unduhFoto: async () => null,
 
   uploadPhoto: async (_reportId, blob, name) => ({ id: genId('p'), name, at: new Date().toISOString(), dataUrl: await blobToDataUrl(blob) }),

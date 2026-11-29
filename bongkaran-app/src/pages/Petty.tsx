@@ -136,6 +136,7 @@ export function PettyMenu() {
           m={{
             to: '/finance/petty/pengajuan',
             icon: FilePlus2,
+            ilustrasi: 'petty' as const,
             title: app.role === 'abh' ? 'Persetujuan Pengajuan' : app.role === 'admin' ? 'Pengajuan Pengadaan & Reimburse' : 'Pengajuan Anggaran',
             desc: app.role === 'abh' ? 'Persetujuan akhir pengajuan dari personil SPBU' : 'Pengadaan barang/jasa atau reimburse, disetujui Admin/Cashier lalu ABH; setelah disetujui buat Settlement (struk & foto barang)',
             status: recs === null ? 'Memuat…' : tindakan ? `${tindakan} perlu persetujuan Anda` : settlementSaya ? `${settlementSaya} perlu Create Settlement` : `${data.length} pengajuan bulan ini`,
@@ -148,6 +149,7 @@ export function PettyMenu() {
             m={{
               to: '/finance/petty/realisasi',
               icon: ReceiptText,
+              ilustrasi: 'realisasi' as const,
               title: 'Realisasi & Voucher',
               desc: 'Pilih akun COA, realisasi settlement, bayar reimburse, cetak voucher petty cash dengan lampiran struk & barang',
               status: recs === null ? 'Memuat…' : belumReal ? `${belumReal} disetujui belum direalisasi` : 'Semua terealisasi',

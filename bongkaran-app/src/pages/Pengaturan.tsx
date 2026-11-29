@@ -149,7 +149,7 @@ export function IdentitasSpbu() {
             <JumlahField id="set-simpan-foto" label="Lama foto disimpan (bulan)" value={fotoSimpanBulan(s)} max={24} onChange={(n) => app.updateSettings({ fotoSimpanBulan: Math.max(1, n) })} />
             <span className="text-body-sm text-on-surface-variant">
               Setiap tanggal 5 pukul 01.00 WIB, foto yang diunggah sebelum tanggal 1 {fotoSimpanBulan(s)} bulan lalu dihapus dari server agar penyimpanan gratis tidak penuh.
-              Data laporan tetap tersimpan. Tanggal 1–4 pengawas/ABH dapat mengunduh arsip ZIP foto tersebut di Laporan &gt; Operasional SPBU.
+              Data laporan tetap tersimpan. Pengawas/ABH dapat mengunduh arsip ZIP foto per bulan kapan saja di Report &gt; Arsip Foto.
             </span>
           </GlassCard>
         </section>

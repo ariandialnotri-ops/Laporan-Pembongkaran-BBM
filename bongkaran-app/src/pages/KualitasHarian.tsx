@@ -48,6 +48,7 @@ export function KualitasHarianMenu() {
     {
       to: '/kualitas/density',
       icon: FlaskConical,
+      ilustrasi: 'kualitas' as const,
       title: 'Density Harian',
       desc: 'Density & suhu per produk, foto hydrometer',
       status: st.qq ? `Selesai ${st.qq.data.jam}` : lewat ? `Terlewat (batas ${BATAS_HARIAN})` : `Belum diuji (batas ${BATAS_HARIAN})`,
@@ -57,6 +58,7 @@ export function KualitasHarianMenu() {
     {
       to: '/air',
       icon: Droplet,
+      ilustrasi: 'air' as const,
       title: 'Water Content Harian',
       desc: 'Pasta air setiap tangki pendam',
       status: st.tanpaTangki ? 'Database tangki belum diisi' : st.airSelesai ? (berair.length ? `Ada air: ${berair.map((t) => tankName(t.tankNo)).join(', ')}` : `Selesai ${st.air?.data.jam ?? ''}, nihil`) : lewat ? `Terlewat (batas ${BATAS_HARIAN})` : `Belum diperiksa (batas ${BATAS_HARIAN})`,

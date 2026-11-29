@@ -4,6 +4,7 @@
  * menurut hak akses peran (roles.ts) dan fasilitas SPBU.
  */
 import {
+  Archive,
   Ban,
   Banknote,
   Beaker,
@@ -41,6 +42,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useStokShift } from '@/components/bongkaran/stok-gate'
+import type { NamaIlustrasi } from '@/components/ui/ikon-ilustrasi'
 import { kondisiSemua, hasilCek } from '@/lib/apar'
 import { useApp } from '@/lib/app-state'
 import { qqRecordId, type AparRecord } from '@/lib/daily'
@@ -64,6 +66,8 @@ export interface ItemMenu {
   /** Path untuk cek hak akses & penanda aktif. */
   path: string
   icon: LucideIcon
+  /** Ikon ilustrasi 3D di kartu menu (bila ada); ikon garis tetap dipakai di daftar & sidebar. */
+  ilustrasi?: NamaIlustrasi
   title: string
   desc: string
   status: string
@@ -137,7 +141,7 @@ export function useMenu(): GrupMenu[] {
       desc: 'Stok, totalizer, kualitas harian (density & water content), bongkaran, uji takaran, perawatan & housekeeping',
       items: [
         {
-          to: '/stok',
+          to: '/stok', ilustrasi: 'stok' as const,
           path: '/stok',
           icon: Fuel,
           title: 'Stok Awal Shift',
@@ -146,7 +150,7 @@ export function useMenu(): GrupMenu[] {
           badge: !stok.tanpaTangki && stok.missing ? 1 : 0,
         },
         {
-          to: '/input/bongkar',
+          to: '/input/bongkar', ilustrasi: 'bongkar' as const,
           path: '/input/bongkar',
           icon: Truck,
           title: 'Input Bongkaran',
@@ -155,7 +159,7 @@ export function useMenu(): GrupMenu[] {
           info: drafts,
         },
         {
-          to: '/kualitas',
+          to: '/kualitas', ilustrasi: 'kualitas' as const,
           path: '/kualitas',
           icon: FlaskConical,
           title: 'Kualitas Harian',
@@ -165,7 +169,7 @@ export function useMenu(): GrupMenu[] {
           nada: diuji ? 'ok' : lewat10 ? 'anomali' : 'pengingat',
         },
         {
-          to: '/sample',
+          to: '/sample', ilustrasi: 'pasca' as const,
           path: '/sample',
           icon: TestTube,
           title: 'Kualitas Pasca Penerimaan',
@@ -174,7 +178,7 @@ export function useMenu(): GrupMenu[] {
           badge: sample.length,
         },
         {
-          to: '/kaleng',
+          to: '/kaleng', ilustrasi: 'kaleng' as const,
           path: '/kaleng',
           icon: Cylinder,
           title: 'Kaleng Sample',
@@ -182,7 +186,7 @@ export function useMenu(): GrupMenu[] {
           status: `${app.reports.filter((r) => r.status === 'selesai').length} bongkaran selesai`,
         },
         {
-          to: '/stop-penyaluran',
+          to: '/stop-penyaluran', ilustrasi: 'stop' as const,
           path: '/stop-penyaluran',
           icon: Ban,
           title: 'Stop Penyaluran',
@@ -192,7 +196,7 @@ export function useMenu(): GrupMenu[] {
           nada: hentiAktif.length ? 'anomali' : 'ok',
         },
         {
-          to: '/totalizer',
+          to: '/totalizer', ilustrasi: 'totalizer' as const,
           path: '/totalizer',
           icon: Gauge,
           title: 'Totalizer',
@@ -201,7 +205,7 @@ export function useMenu(): GrupMenu[] {
           nada: (s.nozzles ?? []).length ? 'ok' : 'pengingat',
         },
         {
-          to: '/takaran',
+          to: '/takaran', ilustrasi: 'takaran' as const,
           path: '/takaran',
           icon: Beaker,
           title: 'Uji Takaran',
@@ -213,7 +217,7 @@ export function useMenu(): GrupMenu[] {
         ...(adaOpsOperasional && formKategori(app.role, s, 'rawat').length
           ? [
               {
-                to: '/ops?grup=operasional&kategori=rawat',
+                to: '/ops?grup=operasional&kategori=rawat', ilustrasi: 'perawatan' as const,
                 path: '/ops',
                 icon: Wrench,
                 title: 'Perawatan',
@@ -225,7 +229,7 @@ export function useMenu(): GrupMenu[] {
         ...(adaOpsOperasional && formKategori(app.role, s, 'hk').length
           ? [
               {
-                to: '/ops/kalender?kategori=hk',
+                to: '/ops/kalender?kategori=hk', ilustrasi: 'hk' as const,
                 path: '/ops/kalender',
                 icon: BrushCleaning,
                 title: 'Housekeeping',
@@ -235,7 +239,7 @@ export function useMenu(): GrupMenu[] {
             ]
           : []),
         {
-          to: '/personil',
+          to: '/personil', ilustrasi: 'jadwal' as const,
           path: '/personil',
           icon: Users,
           title: 'Personil & Jadwal Shift',
@@ -244,7 +248,7 @@ export function useMenu(): GrupMenu[] {
           nada: (s.personil ?? []).some((p) => p.aktif) ? 'ok' : 'pengingat',
         },
         {
-          to: '/absen',
+          to: '/absen', ilustrasi: 'absensi' as const,
           path: '/absen',
           icon: ScanLine,
           title: 'Absensi Personil',
@@ -262,7 +266,7 @@ export function useMenu(): GrupMenu[] {
       desc: 'Plan pengiriman dan tracking SO & LO',
       items: [
         {
-          to: '/plan',
+          to: '/plan', ilustrasi: 'plan' as const,
           path: '/plan',
           icon: ClipboardList,
           title: 'Plan & Tracking LO',
@@ -274,14 +278,13 @@ export function useMenu(): GrupMenu[] {
     },
     {
       key: 'hsse',
-      label: 'HSSE & Guard Patrol System',
-      labelPendek: 'HSSE & Patrol',
+      label: 'HSSE',
       href: '/hsse',
       icon: ShieldCheck,
       desc: 'Proteksi kebakaran, lapor kejadian, pantauan lingkungan, guard patrol (sampling penyaluran subsidi, whistleblowing)',
       items: [
         {
-          to: '/apar',
+          to: '/apar', ilustrasi: 'apar' as const,
           path: '/apar',
           icon: FireExtinguisher,
           title: 'Inspeksi APAR & APAB',
@@ -291,7 +294,7 @@ export function useMenu(): GrupMenu[] {
           nada: !unitApar || aparBelum ? 'pengingat' : 'ok',
         },
         {
-          to: '/insiden/baru',
+          to: '/insiden/baru', ilustrasi: 'kejadian' as const,
           path: '/insiden/baru',
           icon: ShieldAlert,
           title: 'Lapor Kejadian',
@@ -301,7 +304,7 @@ export function useMenu(): GrupMenu[] {
           nada: insidenTerbuka ? 'anomali' : 'ok',
         },
         {
-          to: '/grounding',
+          to: '/grounding', ilustrasi: 'grounding' as const,
           path: '/grounding',
           icon: Zap,
           title: 'Pengukuran Grounding',
@@ -309,7 +312,7 @@ export function useMenu(): GrupMenu[] {
           status: 'Titik ukur otomatis dari data SPBU',
         },
         {
-          to: '/patrol',
+          to: '/patrol', ilustrasi: 'patrol' as const,
           path: '/patrol',
           icon: ScanEye,
           title: 'Guard Patrol System',
@@ -319,7 +322,7 @@ export function useMenu(): GrupMenu[] {
         ...(adaOpsLingkungan
           ? [
               {
-                to: '/ops?grup=lingkungan',
+                to: '/ops?grup=lingkungan', ilustrasi: 'sumur' as const,
                 path: '/ops',
                 icon: Waves,
                 title: 'Sumur Pantau & Oil Catcher',
@@ -338,7 +341,7 @@ export function useMenu(): GrupMenu[] {
       desc: 'Closing shift (setoran tepat), petty cash / pengajuan anggaran: pengajuan, settlement, realisasi dengan akun COA dan voucher',
       items: [
         {
-          to: '/finance/closing',
+          to: '/finance/closing', ilustrasi: 'closing' as const,
           path: '/finance/closing',
           icon: Banknote,
           title: 'Closing Shift',
@@ -346,7 +349,7 @@ export function useMenu(): GrupMenu[] {
           status: 'Kepala shift, setiap akhir shift',
         },
         {
-          to: '/finance/petty',
+          to: '/finance/petty', ilustrasi: 'petty' as const,
           path: '/finance/petty',
           icon: HandCoins,
           title: namaModulPetty(app.role),
@@ -356,7 +359,7 @@ export function useMenu(): GrupMenu[] {
         ...(['admin', 'abh'].includes(app.role)
           ? [
               {
-                to: '/finance/petty/realisasi',
+                to: '/finance/petty/realisasi', ilustrasi: 'realisasi' as const,
                 path: '/finance/petty/realisasi',
                 icon: ReceiptText,
                 title: 'Realisasi Petty Cash',
@@ -372,13 +375,14 @@ export function useMenu(): GrupMenu[] {
       label: 'Report',
       href: '/laporan',
       icon: FileText,
-      desc: 'Riwayat, stock opname, export file, dan berita acara',
+      desc: 'Riwayat, stock opname, export file, arsip foto, dan berita acara',
       items: [
-        { to: '/laporan/riwayat', path: '/laporan/riwayat', icon: History, title: 'Riwayat', desc: 'Bongkaran, kualitas, APAR, uji takaran, insiden', status: nTerbuka ? `${nTerbuka} riwayat belum closing` : temuanApar ? `${temuanApar} temuan APAR perlu ditindaklanjuti` : 'Semua sudah closing', badge: nTerbuka + temuanApar },
-        { to: '/laporan/so', path: '/laporan/so', icon: ClipboardList, title: 'Laporan Stock Opname', desc: 'BA Laporan Bulanan: SO tangki, totalisator, arus minyak, penerimaan, tera, cash opname', status: 'Excel BA per bulan' },
-        { to: '/laporan/export', path: '/laporan/export', icon: FileDown, title: 'Export File', desc: 'Catatan persediaan BBM & laporan operasional (Excel)', status: 'Excel & PDF' },
+        { to: '/laporan/riwayat', ilustrasi: 'riwayat' as const, path: '/laporan/riwayat', icon: History, title: 'Riwayat', desc: 'Bongkaran, kualitas, APAR, uji takaran, insiden', status: nTerbuka ? `${nTerbuka} riwayat belum closing` : temuanApar ? `${temuanApar} temuan APAR perlu ditindaklanjuti` : 'Semua sudah closing', badge: nTerbuka + temuanApar },
+        { to: '/laporan/so', ilustrasi: 'so' as const, path: '/laporan/so', icon: ClipboardList, title: 'Laporan Stock Opname', desc: 'BA Laporan Bulanan: SO tangki, totalisator, arus minyak, penerimaan, tera, cash opname', status: 'Excel BA per bulan' },
+        { to: '/laporan/export', ilustrasi: 'export' as const, path: '/laporan/export', icon: FileDown, title: 'Export File', desc: 'Catatan persediaan BBM & laporan operasional (Excel)', status: 'Excel & PDF' },
+        { to: '/laporan/arsip', ilustrasi: 'arsip' as const, path: '/laporan/arsip', icon: Archive, title: 'Arsip Foto', desc: 'Foto bukti per bulan & per modul. Unduh ZIP sebelum foto lama terhapus otomatis pada cut-off tanggal 5.', status: 'Unduh ZIP per bulan' },
         {
-          to: '/laporan/ba',
+          to: '/laporan/ba', ilustrasi: 'ba' as const,
           path: '/laporan/ba',
           icon: BookOpenCheck,
           title: 'Berita Acara',
@@ -399,7 +403,7 @@ export function useMenu(): GrupMenu[] {
 export function patrolItems(can: (p: string) => boolean): ItemMenu[] {
   const items: ItemMenu[] = [
     {
-      to: '/gts',
+      to: '/gts', ilustrasi: 'patrol' as const,
       path: '/gts',
       icon: ScanEye,
       title: 'Sampling Penyaluran Subsidi',
@@ -407,7 +411,7 @@ export function patrolItems(can: (p: string) => boolean): ItemMenu[] {
       status: `Slot berjalan ${labelSlot(slotKini().slot)}`,
     },
     {
-      to: '/wbs',
+      to: '/wbs', ilustrasi: 'wbs' as const,
       path: '/wbs',
       icon: Megaphone,
       title: 'Whistleblowing System',

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Archive, Download, LoaderCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Archive, ChevronRight, Download, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ekspor } from '@/lib/ekspor'
 import { useApp } from '@/lib/app-state'
@@ -96,10 +97,18 @@ export function ArsipFotoBanner({ className }: { className?: string }) {
           </span>
         </div>
       </div>
-      <Button variant="danger" size="pill" className="self-start" disabled={!!proses} onClick={() => void unduh()}>
-        {proses ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}
-        {proses ?? 'Unduh arsip ZIP'}
-      </Button>
+      <div className="flex flex-wrap items-center gap-space-sm">
+        <Button variant="danger" size="pill" disabled={!!proses} onClick={() => void unduh()}>
+          {proses ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}
+          {proses ?? 'Unduh arsip ZIP'}
+        </Button>
+        {app.can('/laporan/arsip') && (
+          <Link to="/laporan/arsip" className="flex min-h-11 items-center gap-1 rounded-full px-3 text-body-md font-semibold text-on-error-container underline-offset-2 hover:underline">
+            Arsip per bulan
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </Link>
+        )}
+      </div>
       {error && <span className="text-body-sm text-on-error-container">{error}</span>}
     </div>
   )

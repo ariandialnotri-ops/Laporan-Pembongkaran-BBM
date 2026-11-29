@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
+import { IkonIlustrasi, type NamaIlustrasi } from '@/components/ui/ikon-ilustrasi'
 import { InfoPop } from '@/components/ui/info-pop'
 import { cn } from '@/lib/utils'
 
 export type MenuItem = {
   to: string
   icon: LucideIcon
+  /** Ikon ilustrasi 3D; bila kosong dipakai ikon garis dalam kotak biru. */
+  ilustrasi?: NamaIlustrasi
   title: string
   desc: string
   /** Kondisi saat ini, mis. "2 berjalan". */
@@ -38,9 +41,13 @@ export function MenuCard({ m, index = 0 }: { m: MenuItem; index?: number }) {
     <div className={cn('relative', ENTRANCE[index])}>
       <Link to={m.to} className="glass-2 rim-light flex h-full min-h-36 flex-col gap-space-sm rounded-lg p-space-md transition-transform duration-200 active:scale-[0.98]">
         <div className="flex items-start gap-2">
-          <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-md bg-primary text-on-primary shadow-sm">
-            <Icon className="size-5" />
-          </span>
+          {m.ilustrasi ? (
+            <IkonIlustrasi nama={m.ilustrasi} className="-my-1 -ml-1 size-14" />
+          ) : (
+            <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-md bg-primary text-on-primary shadow-sm">
+              <Icon className="size-5" />
+            </span>
+          )}
           {!!m.badge && (
             <span className={cn('tabular flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-body-sm font-bold', LENCANA[nada])} aria-label={`${m.badge} ${nada === 'anomali' ? 'anomali' : 'perlu dikerjakan'}`}>
               {m.badge}

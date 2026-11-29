@@ -71,6 +71,25 @@ export interface FotoArsip {
   batas: string
 }
 
+/** Ringkasan foto per bulan (WIB) & modul untuk Report > Arsip Foto. */
+export interface FotoRingkas {
+  /** Hari pertama bulan, YYYY-MM-DD. */
+  bulan: string
+  /** Kunci modul dari folder penyimpanan, mis. "r_", "daily-apar", "totalizer-", "lainnya". */
+  modul: string
+  jumlah: number
+  ukuran: number
+  /** Foto yang diunggah sebelum batas ini dihapus pada cut-off berikutnya. */
+  batas: string
+}
+
+export interface FotoBulan {
+  path: string
+  modul: string
+  ukuran: number
+  dibuat: string
+}
+
 export interface SessionInfo {
   user: { id: string; email: string } | null
   /** null = login berhasil tetapi belum terdaftar sebagai anggota. */
@@ -160,6 +179,10 @@ export interface Backend {
   absenQr(baru?: boolean): Promise<string>
   /** Foto yang akan terhapus pada cut-off tanggal 5 berikutnya (mode Supabase; lokal: kosong). */
   fotoArsip(): Promise<FotoArsip[]>
+  /** Ringkasan semua foto di server per bulan & modul (mode Supabase; lokal: kosong). */
+  fotoRingkas(): Promise<FotoRingkas[]>
+  /** Daftar foto satu bulan (YYYY-MM-01), opsional satu modul, untuk ZIP arsip. */
+  fotoBulan(bulan: string, modul?: string | null): Promise<FotoBulan[]>
   /** Unduh isi foto berdasarkan path penyimpanan (arsip ZIP). */
   unduhFoto(path: string): Promise<Blob | null>
 

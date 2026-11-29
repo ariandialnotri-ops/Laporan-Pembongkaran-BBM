@@ -11,4 +11,4 @@ import type { Backend } from './types'
  */
 export const backend: Backend = pantau(supabase ? createSupabaseBackend(supabase) : localBackend)
 
-export type { Backend, FotoArsip, Member, RingkasanUnit, Role, SessionInfo, Spbu } from './types'
+export type { Backend, FotoArsip, FotoBulan, FotoRingkas, Member, RingkasanUnit, Role, SessionInfo, Spbu } from './types'

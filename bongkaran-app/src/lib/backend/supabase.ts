@@ -475,6 +475,14 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
       const rows = check(await sb.rpc('bbm_foto_arsip', { p_spbu: aktif() })) as { name: string; ukuran: number; dibuat: string; batas: string }[] | null
       return (rows ?? []).map((r) => ({ path: r.name, ukuran: Number(r.ukuran) || 0, dibuat: r.dibuat, batas: r.batas }))
     },
+    async fotoRingkas() {
+      const rows = check(await sb.rpc('bbm_foto_ringkas', { p_spbu: aktif() })) as { bulan: string; modul: string; jumlah: number; ukuran: number; batas: string }[] | null
+      return (rows ?? []).map((r) => ({ bulan: String(r.bulan).slice(0, 10), modul: r.modul, jumlah: Number(r.jumlah) || 0, ukuran: Number(r.ukuran) || 0, batas: r.batas }))
+    },
+    async fotoBulan(bulan, modul) {
+      const rows = check(await sb.rpc('bbm_foto_bulan', { p_spbu: aktif(), p_bulan: bulan, p_modul: modul ?? null })) as { name: string; modul: string; ukuran: number; dibuat: string }[] | null
+      return (rows ?? []).map((r) => ({ path: r.name, modul: r.modul, ukuran: Number(r.ukuran) || 0, dibuat: r.dibuat }))
+    },
     unduhFoto: unduh,
 
     async uploadPhoto(reportId, blob, name) {

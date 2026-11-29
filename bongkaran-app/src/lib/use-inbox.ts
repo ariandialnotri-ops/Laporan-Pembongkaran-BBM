@@ -71,10 +71,10 @@ export function useInbox(): ItemInbox[] {
   for (const u of [...(s.apar ?? []), ...(s.apab ?? [])]) {
     const isi = statusKedaluwarsa(u.kedaluwarsa, hariIni)
     if (isi === 'lewat' || isi === 'segera')
-      out.push({ id: `apar:${u.id}`, jenis: 'berlaku', judul: `Isi ulang ${u.kode}`, detail: `${u.lokasi || '-'} · ${isi === 'lewat' ? 'kedaluwarsa sejak' : 'kedaluwarsa'} ${u.kedaluwarsa}`, to: app.can('/apar/data') ? '/apar/data' : '/apar', grup: 'HSSE & Guard Patrol System', tingkat: isi })
+      out.push({ id: `apar:${u.id}`, jenis: 'berlaku', judul: `Isi ulang ${u.kode}`, detail: `${u.lokasi || '-'} · ${isi === 'lewat' ? 'kedaluwarsa sejak' : 'kedaluwarsa'} ${u.kedaluwarsa}`, to: app.can('/apar/data') ? '/apar/data' : '/apar', grup: 'HSSE', tingkat: isi })
     const ins = u.periksaInstansi ? statusTanggal(berlakuSertifikat(u.periksaInstansi), hariIni) : null
     if (ins === 'lewat' || ins === 'segera')
-      out.push({ id: `instansi:${u.id}`, jenis: 'berlaku', judul: `Pemeriksaan instansi ${u.kode}`, detail: `${u.instansi || 'Instansi berwenang'} · berlaku s.d. ${berlakuSertifikat(u.periksaInstansi)}`, to: app.can('/apar/data') ? '/apar/data' : '/apar', grup: 'HSSE & Guard Patrol System', tingkat: ins })
+      out.push({ id: `instansi:${u.id}`, jenis: 'berlaku', judul: `Pemeriksaan instansi ${u.kode}`, detail: `${u.instansi || 'Instansi berwenang'} · berlaku s.d. ${berlakuSertifikat(u.periksaInstansi)}`, to: app.can('/apar/data') ? '/apar/data' : '/apar', grup: 'HSSE', tingkat: ins })
   }
   if (ops && app.role) out.push(...inboxOps(app.role, app.settings, ops, hariIni))
   out.push(...inboxPersetujuan(app, petty?.kunci === kunciPetty ? petty.recs : []))

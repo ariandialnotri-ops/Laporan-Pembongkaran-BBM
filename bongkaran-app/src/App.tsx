@@ -60,6 +60,7 @@ const MenuFinance = lazy(() => import('@/pages/MenuGrup').then((m) => ({ default
 const MenuReport = lazy(() => import('@/pages/MenuGrup').then((m) => ({ default: m.MenuReport })))
 const MenuRiwayat = lazy(() => import('@/pages/MenuGrup').then((m) => ({ default: m.MenuRiwayat })))
 const MenuExport = lazy(() => import('@/pages/MenuGrup').then((m) => ({ default: m.MenuExport })))
+const ArsipFoto = lazy(() => import('@/pages/ArsipFoto').then((m) => ({ default: m.ArsipFoto })))
 const HalamanKaleng = lazy(() => import('@/pages/MenuGrup').then((m) => ({ default: m.HalamanKaleng })))
 const OpsMenu = lazy(() => import('@/pages/Operasional').then((m) => ({ default: m.OpsMenu })))
 const OpsIsi = lazy(() => import('@/pages/Operasional').then((m) => ({ default: m.OpsIsi })))
@@ -219,6 +220,7 @@ function Gate() {
           <Route path="/laporan" element={<MenuReport />} />
           <Route path="/laporan/riwayat" element={<MenuRiwayat />} />
           <Route path="/laporan/export" element={<MenuExport />} />
+          <Route path="/laporan/arsip" element={<ArsipFoto />} />
           <Route path="/laporan/persediaan" element={<Persediaan />} />
           <Route path="/laporan/ba" element={<BeritaAcara />} />
           <Route path="/laporan/bongkaran" element={<RiwayatBongkaran />} />
