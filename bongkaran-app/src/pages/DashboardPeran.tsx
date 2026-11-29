@@ -62,7 +62,7 @@ export function KartuInsiden() {
   const semua = app.daily.filter((d): d is InsidenRecord => d.kind === 'insiden' && d.data.jenis !== 'henti').sort((a, b) => b.tanggal.localeCompare(a.tanggal) || b.updatedAt - a.updatedAt)
   const n = (s: string) => semua.filter((r) => r.data.status === s).length
   return (
-    <Kartu icon={ShieldAlert} judul="Lapor kejadian" sub={JENIS_INSIDEN.map((j) => `${semua.filter((r) => r.data.jenis === j.value).length} ${j.label.toLowerCase()}`).join(' · ')} ke="/laporan/insiden" aksi="Riwayat">
+    <Kartu icon={ShieldAlert} judul="Lapor kejadian" sub={JENIS_INSIDEN.map((j) => `${semua.filter((r) => r.data.jenis === j.value).length} ${j.label.toLowerCase()}`).join(' · ')} ke="/laporan/insiden" aksi="Arsip">
       <Angka
         items={[
           ['Terbuka', n('terbuka'), n('terbuka') > 0],
@@ -272,7 +272,7 @@ export function DashboardSecurity() {
       <KartuBertugas className="animate-entrance-1" />
       <KartuStopPenyaluran className="animate-entrance-1" />
       <KartuGuardTour className="animate-entrance-1" />
-      <Kartu icon={Truck} judul="Laporan pembongkaran" sub={`${bulanIni.length} bongkaran bulan ini · ${bongkar.filter((r) => r.status === 'draft').length} sedang berjalan`} ke="/laporan/bongkaran" aksi="Riwayat">
+      <Kartu icon={Truck} judul="Laporan pembongkaran" sub={`${bulanIni.length} bongkaran bulan ini · ${bongkar.filter((r) => r.status === 'draft').length} sedang berjalan`} ke="/laporan/bongkaran" aksi="Arsip">
         {bongkar.slice(0, 4).map((r) => (
           <div key={r.id} className="flex items-center gap-space-sm rounded-md bg-surface-container-low px-space-sm py-space-xs">
             <span className="flex min-w-0 flex-1 flex-col">

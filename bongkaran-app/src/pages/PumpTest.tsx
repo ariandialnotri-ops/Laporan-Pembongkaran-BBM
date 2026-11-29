@@ -25,7 +25,7 @@ const COLS: Col<BarisPumpTest>[] = [
   { header: 'Petugas', cell: (x) => x.petugas || '-', mobile: 'hide' },
 ]
 
-/** Report > Riwayat Pump Test: uji kualitas, uji kuantitas Q&Q, dan uji takaran per nozzle & produk. */
+/** Report > Arsip Pump Test: uji kualitas, uji kuantitas Q&Q, dan uji takaran per nozzle & produk. */
 export function RiwayatPumpTest() {
   const app = useApp()
   useSyncOnOpen()
@@ -101,7 +101,7 @@ export function RiwayatPumpTest() {
       )}
 
       <div className="animate-entrance-3">
-        <RecordTable title="Riwayat Pump Test" rows={rows} total={bulanIni.length} cols={COLS} rowKey={(x) => x.key} rowClass={(x) => (x.lewat ? BARIS_ORANYE : undefined)} empty="Belum ada pump test pada bulan ini." />
+        <RecordTable title="Arsip Pump Test" rows={rows} total={bulanIni.length} cols={COLS} rowKey={(x) => x.key} rowClass={(x) => (x.lewat ? BARIS_ORANYE : undefined)} empty="Belum ada pump test pada bulan ini." />
       </div>
     </div>
   )

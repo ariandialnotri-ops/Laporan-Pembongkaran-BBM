@@ -169,7 +169,7 @@ export function MenuFinance() {
   )
 }
 
-/** Report: Riwayat, Export File, dan Berita Acara. */
+/** Report: Arsip, Export File, dan Berita Acara. */
 export function MenuReport() {
   const app = useApp()
   const menu = useMenu()
@@ -184,7 +184,7 @@ export function MenuReport() {
       {items.length ? <Grid items={items} label="Menu Report" /> : <Kosong />}
       {riwayat.length > 0 && (
         <section aria-labelledby="rp-riwayat" className="flex flex-col gap-space-sm">
-          <SectionHeader id="rp-riwayat" title="Riwayat" />
+          <SectionHeader id="rp-riwayat" title="Arsip" />
           <Daftar items={riwayat} terbuka={terbuka} />
         </section>
       )}
@@ -231,7 +231,7 @@ function Daftar({ items, terbuka = {} }: { items: { path: string; icon: ItemMenu
   )
 }
 
-/** Report > Riwayat. */
+/** Report > Arsip. */
 export function MenuRiwayat() {
   const app = useApp()
   const terbuka = useRiwayatTerbuka()

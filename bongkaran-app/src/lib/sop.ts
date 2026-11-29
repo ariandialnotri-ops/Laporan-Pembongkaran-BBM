@@ -210,7 +210,7 @@ export interface Plan {
   /** Plan lama: Sold To. */
   soldTo: string
   los: PlanLo[]
-  /** Riwayat submit & perubahan (terbaru di akhir). */
+  /** Arsip submit & perubahan (terbaru di akhir). */
   riwayat?: JejakPlan[]
   /** Tanda revisi oleh super admin, dicap database (lihat lib/revisi). */
   revisiDev?: RevisiDev

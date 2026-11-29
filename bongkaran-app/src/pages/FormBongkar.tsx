@@ -393,7 +393,7 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
       path.startsWith(`/input/${report.id}/`) ||
       (!!report.data.grupMt && app.reports.some((r) => r.grupMt === report.data.grupMt && path === `/input/${encodeURIComponent(r.id)}`)),
   })
-  // Setelah diselesaikan, pindah ke Riwayat Pembongkaran (penyimpanan terakhir dijalankan saat halaman ditutup).
+  // Setelah diselesaikan, pindah ke Arsip Pembongkaran (penyimpanan terakhir dijalankan saat halaman ditutup).
   useEffect(() => {
     if (!keRiwayat || report.status === 'draft') return
     guard.bypass()
@@ -409,7 +409,7 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
       aksi: [
         ...(anomali ? [] : [{ to: `/sample/${encodeURIComponent(report.id)}`, label: 'Lanjut uji kualitas pasca penerimaan' }]),
         { to: '/laporan/ba', label: 'Berita Acara' },
-        { to: `/laporan/bongkaran?baru=${encodeURIComponent(report.id)}`, label: 'Riwayat pembongkaran' },
+        { to: `/laporan/bongkaran?baru=${encodeURIComponent(report.id)}`, label: 'Arsip pembongkaran' },
       ],
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps

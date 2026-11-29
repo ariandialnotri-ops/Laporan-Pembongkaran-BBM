@@ -59,7 +59,7 @@ const COLS: Col<Row>[] = [
   },
 ]
 
-/** Laporan > Riwayat Kualitas Harian: uji density harian per shift dan uji kualitas pasca penerimaan. */
+/** Laporan > Arsip Kualitas Harian: uji density harian per shift dan uji kualitas pasca penerimaan. */
 export function RiwayatKualitas() {
   const app = useApp()
   // Data yang baru dikirim dari Kualitas Harian / Uji Pasca Penerimaan disorot.
@@ -120,7 +120,7 @@ export function RiwayatKualitas() {
 
   return (
     <div className="flex flex-col gap-space-md">
-      {baru && <BannerTerkirim teks="Hasil uji tersimpan dan disorot di riwayat. Ketuk baris untuk melihat highlight data." />}
+      {baru && <BannerTerkirim teks="Hasil uji tersimpan dan disorot di arsip. Ketuk baris untuk melihat highlight data." />}
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <DateFilter id="kualitas-range" value={range} onChange={setRange} />
         <ChipFilter

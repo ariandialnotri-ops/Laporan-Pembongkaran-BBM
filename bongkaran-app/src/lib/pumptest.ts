@@ -1,5 +1,5 @@
 /**
- * Riwayat pump test: BBM yang dikeluarkan nozzle untuk pengujian (bukan penjualan), dari uji kualitas
+ * Arsip pump test: BBM yang dikeluarkan nozzle untuk pengujian (bukan penjualan), dari uji kualitas
  * harian (sampel density), uji kuantitas bejana di Q&Q, dan uji takaran 20 L. Dipakai untuk riwayat per
  * nozzle & produk dan rekap tera nozzle di BA stock opname.
  */

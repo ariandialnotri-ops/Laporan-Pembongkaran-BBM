@@ -375,9 +375,9 @@ export function useMenu(): GrupMenu[] {
       label: 'Report',
       href: '/laporan',
       icon: FileText,
-      desc: 'Riwayat, stock opname, export file, arsip foto, dan berita acara',
+      desc: 'Arsip laporan, arsip foto, stock opname, export file, dan berita acara',
       items: [
-        { to: '/laporan/riwayat', ilustrasi: 'riwayat' as const, path: '/laporan/riwayat', icon: History, title: 'Riwayat', desc: 'Bongkaran, kualitas, APAR, uji takaran, insiden', status: nTerbuka ? `${nTerbuka} riwayat belum closing` : temuanApar ? `${temuanApar} temuan APAR perlu ditindaklanjuti` : 'Semua sudah closing', badge: nTerbuka + temuanApar },
+        { to: '/laporan/riwayat', ilustrasi: 'riwayat' as const, path: '/laporan/riwayat', icon: History, title: 'Arsip', desc: 'Bongkaran, kualitas, APAR, uji takaran, insiden', status: nTerbuka ? `${nTerbuka} laporan belum closing` : temuanApar ? `${temuanApar} temuan APAR perlu ditindaklanjuti` : 'Semua sudah closing', badge: nTerbuka + temuanApar },
         { to: '/laporan/so', ilustrasi: 'so' as const, path: '/laporan/so', icon: ClipboardList, title: 'Laporan Stock Opname', desc: 'BA Laporan Bulanan: SO tangki, totalisator, arus minyak, penerimaan, tera, cash opname', status: 'Excel BA per bulan' },
         { to: '/laporan/export', ilustrasi: 'export' as const, path: '/laporan/export', icon: FileDown, title: 'Export File', desc: 'Catatan persediaan BBM & laporan operasional (Excel)', status: 'Excel & PDF' },
         { to: '/laporan/arsip', ilustrasi: 'arsip' as const, path: '/laporan/arsip', icon: Archive, title: 'Arsip Foto', desc: 'Foto bukti per bulan & per modul. Unduh ZIP sebelum foto lama terhapus otomatis pada cut-off tanggal 5.', status: 'Unduh ZIP per bulan' },
@@ -423,7 +423,7 @@ export function patrolItems(can: (p: string) => boolean): ItemMenu[] {
 }
 
 /**
- * Data yang belum closing per halaman riwayat (notifikasi di daftar Riwayat): bongkaran draft, uji pasca
+ * Data yang belum closing per halaman riwayat (notifikasi di daftar Arsip): bongkaran draft, uji pasca
  * penerimaan yang belum dilakukan, uji density harian yang belum selesai, insiden terbuka, penyaluran yang
  * masih berhenti, dan LO yang belum closed.
  */
@@ -448,25 +448,25 @@ export function useRiwayatTerbuka(): Record<string, string> {
   return out
 }
 
-/** Halaman riwayat (Report > Riwayat). */
+/** Halaman riwayat (Report > Arsip). */
 export function riwayatItems(can: (p: string) => boolean) {
   return RIWAYAT.filter((r) => can(r.path))
 }
 
 const RIWAYAT: { path: string; icon: LucideIcon; title: string; desc: string }[] = [
-  { path: '/laporan/bongkaran', icon: Truck, title: 'Riwayat Pembongkaran MT', desc: 'Nopol, volume, gain/loss, status' },
-  { path: '/laporan/kualitas', icon: FlaskConical, title: 'Riwayat Kualitas Harian', desc: 'Uji harian dan uji pasca penerimaan' },
-  { path: '/laporan/totalizer', icon: Gauge, title: 'Riwayat Totalizer', desc: 'Totalisator digital & manual per shift, penjualan per produk & nozzle, selisih digital vs manual' },
-  { path: '/laporan/air', icon: Droplet, title: 'Riwayat Water Content', desc: 'Air di dasar tangki pendam, sekali sehari (shift 1, maks. 10:00), tindakan' },
-  { path: '/laporan/apar', icon: FireExtinguisher, title: 'Riwayat Inspeksi APAR', desc: 'APAR, APAR cadangan, dan APAB' },
-  { path: '/laporan/pump-test', icon: TestTubes, title: 'Riwayat Pump Test', desc: 'Pump test uji kualitas, uji kuantitas & uji takaran per nozzle dan produk' },
-  { path: '/laporan/takaran', icon: Beaker, title: 'Riwayat Uji Takaran', desc: 'Bejana 20 L per nozzle, foto bercap waktu' },
-  { path: '/laporan/insiden', icon: ShieldAlert, title: 'Riwayat Lapor Kejadian', desc: 'Insiden, near miss, temuan, kerusakan, dan tindak lanjut' },
-  { path: '/laporan/henti', icon: Ban, title: 'Riwayat Stop Penyaluran', desc: 'Produk yang dihentikan sementara, jam berhenti sampai penyaluran kembali, lama berhenti' },
-  { path: '/laporan/gts', icon: ScanEye, title: 'Riwayat Sampling Penyaluran Subsidi', desc: 'Guard patrol: sampling JBT/JBKP per slot 2 jam, isian & kirim ulang teks WhatsApp' },
+  { path: '/laporan/bongkaran', icon: Truck, title: 'Arsip Pembongkaran MT', desc: 'Nopol, volume, gain/loss, status' },
+  { path: '/laporan/kualitas', icon: FlaskConical, title: 'Arsip Kualitas Harian', desc: 'Uji harian dan uji pasca penerimaan' },
+  { path: '/laporan/totalizer', icon: Gauge, title: 'Arsip Totalizer', desc: 'Totalisator digital & manual per shift, penjualan per produk & nozzle, selisih digital vs manual' },
+  { path: '/laporan/air', icon: Droplet, title: 'Arsip Water Content', desc: 'Air di dasar tangki pendam, sekali sehari (shift 1, maks. 10:00), tindakan' },
+  { path: '/laporan/apar', icon: FireExtinguisher, title: 'Arsip Inspeksi APAR', desc: 'APAR, APAR cadangan, dan APAB' },
+  { path: '/laporan/pump-test', icon: TestTubes, title: 'Arsip Pump Test', desc: 'Pump test uji kualitas, uji kuantitas & uji takaran per nozzle dan produk' },
+  { path: '/laporan/takaran', icon: Beaker, title: 'Arsip Uji Takaran', desc: 'Bejana 20 L per nozzle, foto bercap waktu' },
+  { path: '/laporan/insiden', icon: ShieldAlert, title: 'Arsip Lapor Kejadian', desc: 'Insiden, near miss, temuan, kerusakan, dan tindak lanjut' },
+  { path: '/laporan/henti', icon: Ban, title: 'Arsip Stop Penyaluran', desc: 'Produk yang dihentikan sementara, jam berhenti sampai penyaluran kembali, lama berhenti' },
+  { path: '/laporan/gts', icon: ScanEye, title: 'Arsip Sampling Penyaluran Subsidi', desc: 'Guard patrol: sampling JBT/JBKP per slot 2 jam, isian & kirim ulang teks WhatsApp' },
   { path: '/laporan/wbs', icon: Megaphone, title: 'Laporan WBS', desc: 'Whistleblowing system: rahasia, khusus ABH' },
   { path: '/plan', icon: Route, title: 'Plan & Tracking LO', desc: 'Status SO & LO dari permintaan MS2 sampai closed' },
-  { path: '/grounding', icon: Zap, title: 'Riwayat Pengukuran Grounding', desc: 'Tahanan pentanahan per titik, titik di atas batas & tindak lanjut' },
+  { path: '/grounding', icon: Zap, title: 'Arsip Pengukuran Grounding', desc: 'Tahanan pentanahan per titik, titik di atas batas & tindak lanjut' },
 ]
 
 /** File yang dapat diunduh (Report > Export File). */

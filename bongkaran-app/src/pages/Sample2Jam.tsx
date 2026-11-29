@@ -251,7 +251,7 @@ export function Sample2JamForm() {
         ],
         aksi: [
           { to: '/sample', label: 'Penerimaan lain' },
-          { to: `/laporan/kualitas?baru=${encodeURIComponent(`p.${next.id}`)}`, label: 'Lihat riwayat kualitas' },
+          { to: `/laporan/kualitas?baru=${encodeURIComponent(`p.${next.id}`)}`, label: 'Lihat arsip kualitas' },
         ],
       })
     } catch (e) {

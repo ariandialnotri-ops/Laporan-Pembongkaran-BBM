@@ -77,7 +77,7 @@ export function GroundingMenu() {
       </GlassCard>
 
       <section aria-labelledby="gr-riwayat" className="flex flex-col gap-space-sm">
-        <SectionHeader id="gr-riwayat" title={`Riwayat pengukuran (${urut.length})`} />
+        <SectionHeader id="gr-riwayat" title={`Arsip pengukuran (${urut.length})`} />
         {recs === null ? (
           <Loading />
         ) : !urut.length ? (
@@ -200,7 +200,7 @@ export function GroundingForm() {
         ],
         aksi: [
           ...(r.buruk ? [{ to: '/insiden/baru/kerusakan', label: 'Laporkan kerusakan grounding' }] : []),
-          { to: '/grounding', label: 'Riwayat pengukuran' },
+          { to: '/grounding', label: 'Arsip pengukuran' },
         ],
       })
     } catch (e) {

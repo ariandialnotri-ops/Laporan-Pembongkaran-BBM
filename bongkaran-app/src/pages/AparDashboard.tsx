@@ -91,7 +91,7 @@ export function AparDashboard() {
           ) : app.can('/laporan/apar') ? (
             <Link to="/laporan/apar" className={buttonVariants({ variant: 'glass' })}>
               <History aria-hidden="true" />
-              Riwayat
+              Arsip
             </Link>
           ) : null}
           {app.can('/apar/data') && (

@@ -230,7 +230,7 @@ function Gate() {
           <Route path="/plan/lo/:planId/:loId" element={<DetailLo />} />
           <Route path="/laporan/kualitas" element={<RiwayatKualitas />} />
           <Route path="/laporan/kualitas/:kunci" element={<KualitasDetail />} />
-          {/* Riwayat tera lama kini Riwayat Uji Takaran. */}
+          {/* Arsip tera lama kini Arsip Uji Takaran. */}
           <Route path="/laporan/tera" element={<Navigate to="/laporan/takaran" replace />} />
           <Route path="/laporan/apar" element={<RiwayatApar />} />
           <Route path="/ops" element={<OpsMenu />} />

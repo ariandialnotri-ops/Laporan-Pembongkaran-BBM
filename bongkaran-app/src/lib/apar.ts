@@ -171,7 +171,7 @@ export const statusInstansi = statusSertifikat
 
 export type StatusUnit = 'baik' | 'temuan' | 'belum'
 
-/** Riwayat pemeriksaan satu unit (terbaru dulu): hanya isian yang semua butirnya terisi. */
+/** Arsip pemeriksaan satu unit (terbaru dulu): hanya isian yang semua butirnya terisi. */
 export function riwayatUnit(unitId: string, records: { tanggal: string; data: AparData }[]) {
   return records
     .flatMap((r) => {

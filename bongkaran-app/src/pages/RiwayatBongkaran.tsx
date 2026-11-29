@@ -136,7 +136,7 @@ const COLS: Col<Row>[] = [
   },
 ]
 
-/** Laporan > Riwayat Pembongkaran MT. */
+/** Laporan > Arsip Pembongkaran MT. */
 export function RiwayatBongkaran() {
   const app = useApp()
   const [range, setRange] = useDateRange('month')

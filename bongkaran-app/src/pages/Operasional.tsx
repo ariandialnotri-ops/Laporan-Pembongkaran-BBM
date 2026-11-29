@@ -244,7 +244,7 @@ export function OpsIsi({ sematan }: { sematan?: { form: string; tanggal: string;
   const valid = !!f || form === FORM_SUMUR || form === FORM_OIL
   const tanggal = f ? tanggalSimpan(f, tanggalPilih) : tanggalPilih
   const id = opsId(form, tanggal)
-  // Riwayat untuk jadwal aktivitas berkala (mingguan/bulanan): 2 bulan, form bulanan 13 bulan.
+  // Arsip untuk jadwal aktivitas berkala (mingguan/bulanan): 2 bulan, form bulanan 13 bulan.
   const sejak = todayIso(addDays(new Date(`${tanggal}T00:00:00`), f?.periode === 'bulanan' ? -400 : -62))
   const { recs: riwayat, error: errMuat } = useOps(sejak, tanggal)
   const recs = useMemo(() => riwayat?.filter((r) => r.tanggal === tanggal) ?? null, [riwayat, tanggal])
@@ -586,7 +586,7 @@ function Checklist({
                     <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', NADA_JADWAL(j.jadwal))}>{j.jadwal}</span>
                     {j.jadwal !== 'harian' && j.selang !== null && (
                       <span className={cn('text-[12px]', j.tempo ? 'font-semibold text-amber-800' : 'text-on-surface-variant')}>
-                        {j.tempo ? `Jatuh tempo${j.terakhir ? ` · terakhir ${tglPendek(j.terakhir)}` : ' · belum tercatat'}` : j.berikut ? `Berikutnya ${tglPendek(j.berikut)} · terakhir ${tglPendek(j.terakhir!)}` : 'Belum tercatat dalam riwayat'}
+                        {j.tempo ? `Jatuh tempo${j.terakhir ? ` · terakhir ${tglPendek(j.terakhir)}` : ' · belum tercatat'}` : j.berikut ? `Berikutnya ${tglPendek(j.berikut)} · terakhir ${tglPendek(j.terakhir!)}` : 'Belum tercatat dalam arsip'}
                       </span>
                     )}
                   </span>

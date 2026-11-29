@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Ban, History, LoaderCircle, Plus, Send } from 'lucide-react'
-import { Choice, Field } from '@/components/bongkaran/form-bits'
+import { History, LoaderCircle, Plus, Send } from 'lucide-react'
+import { Field } from '@/components/bongkaran/form-bits'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { PhotoSlot } from '@/components/bongkaran/photo-slot'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { HentiInfo, PilihNozzle, PilihProduk } from '@/components/insiden/henti'
+import { Bagian, Pelapor, PilihChip, PilihRisiko, Tanya } from '@/components/insiden/form-ui'
+import { IkonIlustrasi } from '@/components/ui/ikon-ilustrasi'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -17,7 +19,7 @@ import { DEFAULT_AREAS, lokasiOptions } from '@/lib/apar'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
 import { formatBulanTahun, formatTanggalIso, todayIso } from '@/lib/date'
 import { compressImage, genId } from '@/lib/image'
-import { hentiDari, JENIS_HENTI, KATEGORI_INSIDEN, LOKASI_DEPOT, labelMenit, labelWaktu, produkSpbu, ringkasHenti, TINGKAT_INSIDEN, waktuLokal, type InsidenData } from '@/lib/insiden'
+import { hentiDari, KATEGORI_INSIDEN, LOKASI_DEPOT, labelMenit, labelWaktu, produkSpbu, ringkasHenti, waktuLokal, type InsidenData } from '@/lib/insiden'
 import { ambilMedia } from '@/lib/lapor-media'
 import { shiftKey } from '@/lib/shift'
 import type { Photo } from '@/lib/sop'
@@ -60,7 +62,7 @@ export function StopPenyaluranMenu() {
           </Link>
           <Link to="/laporan/henti" className={buttonVariants({ size: 'lg', variant: 'glass' })}>
             <History aria-hidden="true" />
-            Riwayat
+            Arsip
           </Link>
         </div>
       </GlassCard>
@@ -254,85 +256,80 @@ export function StopPenyaluranBaru() {
 
   return (
     <div className="flex flex-col gap-space-md">
-      <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <span className="flex items-center gap-space-xs text-tag uppercase text-error">
-          <Ban aria-hidden="true" className="size-4" />
-          {JENIS_HENTI.label}
+      <div className="animate-entrance-1 flex items-center gap-space-sm px-space-xs">
+        <IkonIlustrasi nama="stop" className="size-14" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-headline-md font-bold leading-tight text-on-surface">Lapor stop penyaluran</span>
+          <span className="text-body-sm text-on-surface-variant">Penyaluran dibuka kembali lewat tindak lanjut, dengan jam penyaluran kembali.</span>
         </span>
-        <span className="text-body-sm text-on-surface-variant">{JENIS_HENTI.desc}. Penyaluran dibuka kembali lewat tindak lanjut (isi jam penyaluran kembali).</span>
-        <Field label="Produk yang dihentikan">
-          <PilihProduk
-            value={produk}
-            onChange={(v) => {
-              setError(null)
-              // Produk baru: semua nozzle-nya langsung tercentang; produk yang dilepas: centangnya dibuang.
-              const baru = v.filter((p) => !produk.includes(p))
-              const ids = (s.nozzles ?? []).filter((n) => v.includes(n.produk)).map((n) => n.id)
-              setNozzle((x) => [...new Set([...x, ...(s.nozzles ?? []).filter((n) => baru.includes(n.produk)).map((n) => n.id)])].filter((id) => ids.includes(id)))
-              setProduk(v)
-            }}
-            options={produkSpbu(s)}
-          />
-        </Field>
-        <PilihNozzle produk={produk} nozzles={s.nozzles ?? []} value={nozzle} onChange={(v) => (setError(null), setNozzle(v))} />
-        <div className="grid grid-cols-2 gap-space-sm">
-          <Field label="Mulai berhenti" htmlFor="sp-mulai" className="col-span-2">
-            <Input id="sp-mulai" type="datetime-local" max={waktuLokal()} value={mulai} onChange={(e) => (setError(null), setMulai(e.target.value))} />
-          </Field>
-          <Field label="Alasan" htmlFor="sp-alasan-pilih" className="col-span-2">
-            <Select value={d.kategori} onValueChange={(v) => set({ kategori: v })}>
-              <SelectTrigger id="sp-alasan-pilih">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {KATEGORI_INSIDEN.henti.map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {k}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label="Lokasi" htmlFor="sp-lokasi">
-            <Select value={d.lokasi || undefined} onValueChange={(v) => set({ lokasi: v, aset: '', ...(v === LOKASI_DEPOT ? { kategori: LOKASI_DEPOT } : {}) })}>
-              <SelectTrigger id="sp-lokasi">
-                <SelectValue placeholder="Pilih lokasi" />
-              </SelectTrigger>
-              <SelectContent>
-                {lokasi.map((l) => (
-                  <SelectItem key={l} value={l}>
-                    {l}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label={depot ? 'Depot / Fuel Terminal' : 'Dispenser / nozzle (opsional)'} htmlFor="sp-aset">
-            <Input id="sp-aset" list="sp-aset-list" autoComplete="off" placeholder={depot ? 'Mis. FT Kediri' : 'Mis. Nozzle 2'} value={d.aset} onChange={(e) => set({ aset: e.target.value })} />
-            <datalist id="sp-aset-list">
-              {aset.map((a) => (
-                <option key={a} value={a} />
-              ))}
-            </datalist>
-          </Field>
-        </div>
-      </GlassCard>
+      </div>
 
-      <GlassCard level={2} className="animate-entrance-2 flex flex-col gap-space-sm p-space-md">
-        <Field label="Uraian / penyebab" htmlFor="sp-uraian">
-          <Textarea id="sp-uraian" placeholder="Mis. nozzle 2 Pertalite bocor di selang, penyaluran Pertalite di pulau 1 dihentikan" value={d.uraian} onChange={(e) => set({ uraian: e.target.value })} />
-        </Field>
-        <Field label="Tindakan yang sudah dilakukan" htmlFor="sp-tindakan">
+      <Bagian no={1} judul="Produk apa yang berhenti?" className="animate-entrance-2">
+        <PilihProduk
+          value={produk}
+          onChange={(v) => {
+            setError(null)
+            // Produk baru: semua nozzle-nya langsung tercentang; produk yang dilepas: centangnya dibuang.
+            const baru = v.filter((p) => !produk.includes(p))
+            const ids = (s.nozzles ?? []).filter((n) => v.includes(n.produk)).map((n) => n.id)
+            setNozzle((x) => [...new Set([...x, ...(s.nozzles ?? []).filter((n) => baru.includes(n.produk)).map((n) => n.id)])].filter((id) => ids.includes(id)))
+            setProduk(v)
+          }}
+          options={produkSpbu(s)}
+        />
+        <PilihNozzle produk={produk} nozzles={s.nozzles ?? []} value={nozzle} onChange={(v) => (setError(null), setNozzle(v))} />
+        <Tanya label="Mulai berhenti" htmlFor="sp-mulai">
+          <Input id="sp-mulai" type="datetime-local" max={waktuLokal()} value={mulai} onChange={(e) => (setError(null), setMulai(e.target.value))} />
+        </Tanya>
+      </Bagian>
+
+      <Bagian no={2} judul="Kenapa berhenti?" className="animate-entrance-3">
+        <Tanya label="Alasan">
+          <PilihChip label="Alasan" value={d.kategori} onChange={(v) => set({ kategori: v })} options={KATEGORI_INSIDEN.henti} />
+        </Tanya>
+        <Tanya label="Lokasi" htmlFor="sp-lokasi">
+          <Select value={d.lokasi || undefined} onValueChange={(v) => set({ lokasi: v, aset: '', ...(v === LOKASI_DEPOT ? { kategori: LOKASI_DEPOT } : {}) })}>
+            <SelectTrigger id="sp-lokasi">
+              <SelectValue placeholder="Pilih lokasi" />
+            </SelectTrigger>
+            <SelectContent>
+              {lokasi.map((l) => (
+                <SelectItem key={l} value={l}>
+                  {l}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Tanya>
+        <Tanya label={depot ? 'Depot / Fuel Terminal' : 'Dispenser / nozzle'} opsional={!depot} htmlFor="sp-aset">
+          <Input id="sp-aset" list="sp-aset-list" autoComplete="off" placeholder={depot ? 'Mis. FT Kediri' : 'Mis. Nozzle 2'} value={d.aset} onChange={(e) => set({ aset: e.target.value })} />
+          <datalist id="sp-aset-list">
+            {aset.map((a) => (
+              <option key={a} value={a} />
+            ))}
+          </datalist>
+        </Tanya>
+        <Tanya label="Ceritakan penyebabnya" htmlFor="sp-uraian" hint="Mis. nozzle 2 Pertalite bocor di selang, penyaluran Pertalite di pulau 1 dihentikan.">
+          <Textarea id="sp-uraian" value={d.uraian} onChange={(e) => set({ uraian: e.target.value })} />
+        </Tanya>
+      </Bagian>
+
+      <Bagian no={3} judul="Penanganan" className="animate-entrance-4">
+        <Tanya label="Apa yang sudah dilakukan?" htmlFor="sp-tindakan">
           <Textarea id="sp-tindakan" className="min-h-[64px]" placeholder="Mis. nozzle diberi tanda, pelanggan diarahkan ke pulau 2, teknisi dihubungi" value={d.tindakanSegera} onChange={(e) => set({ tindakanSegera: e.target.value })} />
-        </Field>
-        <Field label="Dampak ke pelayanan (opsional)" htmlFor="sp-dampak">
+        </Tanya>
+        <Tanya label="Dampak ke pelayanan" opsional htmlFor="sp-dampak">
           <Input id="sp-dampak" autoComplete="off" placeholder="Mis. antrean, pelanggan dialihkan" value={d.dampak} onChange={(e) => set({ dampak: e.target.value })} />
-        </Field>
-        <Field label="Tingkat risiko">
-          <Choice label="Tingkat risiko" value={d.tingkat} onChange={(v) => set({ tingkat: v })} options={TINGKAT_INSIDEN} />
-        </Field>
+        </Tanya>
+        <Tanya label="Tingkat risiko">
+          <PilihRisiko value={d.tingkat} onChange={(v) => set({ tingkat: v })} />
+        </Tanya>
+      </Bagian>
+
+      <Bagian no={4} judul="Foto" sub="Tidak wajib, tapi memudahkan pengecekan.">
         <PhotoSlot
-          label="Foto (opsional)"
+          label="Foto stop penyaluran"
+          sembunyiJudul
           photos={d.foto}
           required={false}
           busy={busy === 'foto'}
@@ -344,9 +341,10 @@ export function StopPenyaluranBaru() {
             if (t) void app.backend.deletePhoto(t).catch(() => {})
           }}
         />
-        <Field label="Pelapor" htmlFor="sp-pelapor">
-          <Input id="sp-pelapor" value={d.pelapor} onChange={(e) => set({ pelapor: e.target.value })} />
-        </Field>
+      </Bagian>
+
+      <GlassCard level={2} className="flex flex-col gap-space-md p-space-md">
+        <Pelapor id="sp-pelapor" value={d.pelapor} onChange={(v) => set({ pelapor: v })} />
         <ErrorBox text={error} />
         <Button size="lg" variant="danger" disabled={busy !== null} onClick={() => void kirim()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}

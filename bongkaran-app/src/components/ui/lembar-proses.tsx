@@ -73,7 +73,7 @@ function teksProses(k: KeadaanProses) {
     if (k.aktif === 'hapus') return { judul: 'Menghapus…', detail: 'Data sedang dihapus dari server' }
     return { judul: 'Memproses…', detail: 'Data sedang dikirim, jangan tutup aplikasi' }
   }
-  if (k.jenis.has('hapus') && !k.jenis.has('simpan')) return { judul: 'Berhasil dihapus', detail: 'Data sudah dihapus dari riwayat' }
+  if (k.jenis.has('hapus') && !k.jenis.has('simpan')) return { judul: 'Berhasil dihapus', detail: 'Data sudah dihapus dari arsip' }
   if (k.jenis.has('simpan')) return { judul: 'Berhasil!', detail: k.unggah ? `Data dan ${k.unggah} file lampiran tersimpan` : 'Data berhasil disimpan' }
   return { judul: 'Unggahan berhasil', detail: `${k.unggah} file berhasil diunggah` }
 }

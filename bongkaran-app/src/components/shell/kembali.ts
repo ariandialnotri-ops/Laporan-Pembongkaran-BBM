@@ -24,7 +24,7 @@ export function tandaiForm(pathname: string) {
 }
 
 /**
- * Tujuan tombol kembali: halaman sebelumnya bila itu memang halaman asal (mis. Riwayat), selain itu
+ * Tujuan tombol kembali: halaman sebelumnya bila itu memang halaman asal (mis. Arsip), selain itu
  * menu induk (atau beranda peran yang tidak punya Dashboard). null = menu utama (Dashboard, Operation,
  * Delivery, HSSE, Finance, Report, Profil) dan halaman Terkirim: tanpa tombol kembali.
  */

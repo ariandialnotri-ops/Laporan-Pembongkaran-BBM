@@ -36,7 +36,7 @@ export function UnitCard({
 }) {
   const h = hasilCek(u)
   const exp = statusKedaluwarsa(u.kedaluwarsa, hariIni)
-  // Riwayat lama (sebelum ada data instansi) tidak menampilkan baris ini.
+  // Arsip lama (sebelum ada data instansi) tidak menampilkan baris ini.
   const inst = u.periksaInstansi === undefined ? null : statusInstansi(u.periksaInstansi, hariIni)
   return (
     <GlassCard id={`unit-${u.unitId}`} level={2} className={cn('flex scroll-mt-24 flex-col gap-space-sm p-space-md', h.temuan.length > 0 && 'ring-1 ring-error/40')}>

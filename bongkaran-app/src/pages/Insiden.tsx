@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { Ban, ChevronRight, CircleCheck, Clock, FileText, History, LoaderCircle, Paperclip, Plus, ScanSearch, Send, ShieldAlert, TriangleAlert, UserCheck, Wrench, X } from 'lucide-react'
+import { FileText, LoaderCircle, Paperclip, Plus, Send, UserCheck, X } from 'lucide-react'
 import { BannerTerkirim } from '@/components/bongkaran/banner-terkirim'
 import { ChipFilter } from '@/components/bongkaran/chip-filter'
 import { DateFilter, inRange, useDateRange } from '@/components/bongkaran/date-filter'
-import { Choice, Field } from '@/components/bongkaran/form-bits'
-import { HentiInfo } from '@/components/insiden/henti'
+import { Field } from '@/components/bongkaran/form-bits'
+import { HentiInfo, PilihNozzle, PilihProduk } from '@/components/insiden/henti'
+import { Bagian, Pelapor, PilihChip, PilihRisiko, PilihYaTidak, Tanya } from '@/components/insiden/form-ui'
 import { FotoWajib, type FotoLokal } from '@/components/bongkaran/foto-lokal'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { PhotoSlot } from '@/components/bongkaran/photo-slot'
-import { KartuPilih } from '@/components/bongkaran/pilih-status'
 import { BARIS_BARU, BARIS_ORANYE, RecordTable, type Col } from '@/components/bongkaran/record-table'
 import { TandaRevisi } from '@/components/ui/tanda-revisi'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -23,7 +23,8 @@ import { Stepper, type Langkah } from '@/components/ui/stepper'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
-import { InfoHalaman } from '@/components/ui/info-pop'
+import { InfoPop } from '@/components/ui/info-pop'
+import { IkonIlustrasi, type NamaIlustrasi } from '@/components/ui/ikon-ilustrasi'
 import { DEFAULT_AREAS, lokasiOptions } from '@/lib/apar'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
 import type { InsidenRecord } from '@/lib/daily'
@@ -36,12 +37,12 @@ import {
   JENIS_INSIDEN,
   jenisLabel,
   labelWaktu,
+  produkSpbu,
   waktuLokal,
   KATEGORI_INSIDEN,
   STATUS_INSIDEN,
   statusMeta,
   statusSetelahTindakLanjut,
-  TINGKAT_INSIDEN,
   type HentiPenyaluran,
   type InsidenData,
   type InsidenLangkah,
@@ -73,113 +74,58 @@ function StatusPill({ s }: { s: StatusInsiden }) {
   return <Pill tone={m.tone}>{m.label}</Pill>
 }
 
-const IKON_JENIS: Record<JenisInsiden, typeof Ban> = { insiden: ShieldAlert, nearmiss: TriangleAlert, temuan: ScanSearch, kerusakan: Wrench, henti: Ban }
-
-/** Keterangan ikon status di ujung kanan kartu. */
-/** Pintasan Riwayat pelaporan di menu Lapor Kejadian: semua laporan, atau langsung per jenis. */
-function PintasanRiwayat() {
-  const semua = useInsiden().filter(bukanHenti)
-  const terbuka = semua.filter((r) => r.data.status !== 'selesai').length
-  return (
-    <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-      <Link to="/laporan/insiden" className="flex min-h-11 items-center gap-space-sm">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-          <History aria-hidden="true" className="size-5" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-body-md font-bold text-on-surface">Riwayat pelaporan</span>
-          <span className="text-body-sm text-on-surface-variant">
-            {semua.length} laporan · {terbuka ? `${terbuka} belum closed` : 'semua sudah closed'}
-          </span>
-        </span>
-        <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
-      </Link>
-      <div className="flex flex-wrap gap-space-xs">
-        {JENIS_INSIDEN.map((j) => {
-          const n = semua.filter((r) => r.data.jenis === j.value).length
-          const buka = semua.filter((r) => r.data.jenis === j.value && r.data.status !== 'selesai').length
-          return (
-            <Link
-              key={j.value}
-              to={`/laporan/insiden?jenis=${j.value}`}
-              className={cn(
-                'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-body-sm font-semibold ring-1',
-                buka ? 'bg-orange-50 text-orange-800 ring-orange-200' : 'bg-surface-container-low text-on-surface-variant ring-outline-variant/50',
-              )}
-            >
-              {j.label}
-              <span className="tabular">{n}</span>
-            </Link>
-          )
-        })}
-      </div>
-    </GlassCard>
-  )
-}
-
-function LegendaIkon() {
-  return (
-    <div className="flex flex-wrap items-center gap-x-space-sm gap-y-1 px-space-xs text-body-sm text-on-surface-variant">
-      <span className="flex items-center gap-1.5">
-        <CircleCheck aria-hidden="true" className="size-4 text-emerald-600" />
-        Semua selesai
-      </span>
-      <span className="flex items-center gap-1.5">
-        <Clock aria-hidden="true" className="size-4 text-orange-500" />
-        Ada laporan terbuka
-      </span>
-    </div>
-  )
+const ILUS_JENIS: Record<JenisInsiden, NamaIlustrasi> = { insiden: 'insiden', nearmiss: 'kejadian', temuan: 'temuan', kerusakan: 'kerusakan', henti: 'stop' }
+/** Keterangan singkat untuk tile pilihan (penjelasan lengkap ada di JENIS_INSIDEN). */
+const SINGKAT: Record<JenisInsiden, string> = {
+  insiden: 'Ada cedera, api, tumpahan, atau kerugian',
+  nearmiss: 'Hampir celaka, belum ada kerugian',
+  temuan: 'Kondisi atau tindakan tidak sesuai standar',
+  kerusakan: 'Peralatan atau fasilitas rusak',
+  henti: 'Produk berhenti disalurkan',
 }
 
 const tingkatTone = (t: TingkatInsiden) => (t === 'tinggi' ? 'text-error' : t === 'sedang' ? 'text-amber-700' : 'text-on-surface-variant')
 
-/** Lapor Kejadian: form satu laporan insiden / near miss / temuan / kerusakan. Kirim lalu ke riwayat. */
+const ENTRANCE = ['animate-entrance-2', 'animate-entrance-2', 'animate-entrance-3', 'animate-entrance-3']
+
 /** HSSE > Lapor Kejadian: pilih jenis kejadian, lalu isi form di halaman berikutnya. */
 export function PilihJenisInsiden() {
   const app = useApp()
   if (!app.loaded) return <Loading />
-  const terbuka = (j: JenisInsiden) => app.daily.filter((x): x is InsidenRecord => x.kind === 'insiden' && x.data.jenis === j && x.data.status !== 'selesai').length
-  const henti = app.daily.filter((x): x is InsidenRecord => x.kind === 'insiden' && !!x.data.henti && !x.data.henti.selesai)
+  const semua = app.daily.filter((x): x is InsidenRecord => x.kind === 'insiden')
+  const terbuka = (j: JenisInsiden) => semua.filter((x) => x.data.jenis === j && x.data.status !== 'selesai').length
+  const henti = semua.filter((x) => !!x.data.henti && !x.data.henti.selesai)
   return (
     <div className="flex flex-col gap-space-md">
-      <InfoHalaman judul="Lapor Kejadian">
-        <p>Pilih jenis kejadian yang akan dilaporkan.</p>
-      </InfoHalaman>
-      {app.can('/laporan/insiden') && <PintasanRiwayat />}
+      <h2 className="animate-entrance-1 px-space-xs text-headline-md font-bold text-on-surface">Apa yang ingin dilaporkan?</h2>
       {henti.map((r) => (
         <Link key={r.id} to={`/laporan/insiden/${encodeURIComponent(r.id)}`} className="animate-entrance-1">
           <HentiInfo h={r.data.henti!} />
         </Link>
       ))}
 
-      <div className="animate-entrance-2 flex flex-col gap-space-sm">
-        {JENIS_INSIDEN.map((j) => {
+      <nav aria-label="Jenis laporan" className="grid grid-cols-2 gap-space-sm">
+        {JENIS_INSIDEN.map((j, i) => {
           const n = terbuka(j.value)
           return (
-            <KartuPilih
-              key={j.value}
-              model="ikon"
-              ikon={IKON_JENIS[j.value]}
-              to={`/insiden/baru/${j.value}`}
-              status={n ? 'belum' : 'sudah'}
-              judul={j.label}
-              sub={j.desc}
-              keterangan={n ? `${n} laporan belum closed` : 'Tidak ada laporan terbuka'}
-            />
+            <div key={j.value} className={cn('relative', ENTRANCE[i])}>
+              <Link
+                to={`/insiden/baru/${j.value}`}
+                className="glass-2 rim-light flex h-full min-h-40 flex-col gap-space-xs rounded-lg p-space-md transition-transform duration-200 active:scale-[0.98]"
+              >
+                <IkonIlustrasi nama={ILUS_JENIS[j.value]} className="-ml-1 -mt-1 size-14" />
+                <span className="text-body-lg font-bold leading-tight text-on-surface">{j.label}</span>
+                <span className="flex-1 text-body-sm leading-snug text-on-surface-variant">{SINGKAT[j.value]}</span>
+                {n > 0 && <span className="self-start rounded-full bg-amber-100 px-2.5 py-0.5 text-body-sm font-semibold text-amber-900">{n} belum closed</span>}
+              </Link>
+              <InfoPop judul={j.label} className="absolute right-space-sm top-space-sm">
+                <p>{j.desc}.</p>
+                <p>Bila penyaluran BBM ikut berhenti, tandai di form agar jam berhenti dan penyaluran kembali tercatat.</p>
+              </InfoPop>
+            </div>
           )
         })}
-        <KartuPilih
-          model="ikon"
-          ikon={Ban}
-          to="/stop-penyaluran"
-          status={henti.length ? 'belum' : 'sudah'}
-          judul={JENIS_HENTI.label}
-          sub="Dilaporkan di menu tersendiri, dengan jam penyaluran kembali"
-          keterangan={henti.length ? `${henti.length} stop penyaluran masih berjalan` : 'Semua produk tersalurkan normal'}
-        />
-      </div>
-      <LegendaIkon />
+      </nav>
     </div>
   )
 }
@@ -209,6 +155,11 @@ export function InsidenBaru() {
     targetSelesai: '',
     riwayat: [],
   }))
+  // Apakah penyaluran BBM ikut berhenti (null = belum dijawab); bila ya: produk, nozzle, dan jam mulai berhenti.
+  const [henti, setHenti] = useState<boolean | null>(null)
+  const [produk, setProduk] = useState<string[]>([])
+  const [nozzle, setNozzle] = useState<string[]>([])
+  const [mulai, setMulai] = useState(() => waktuLokal())
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'foto' | 'kirim' | null>(null)
   const srcOf = usePhotoSrc([...d.foto, ...(d.video ?? [])])
@@ -269,14 +220,25 @@ export function InsidenBaru() {
     if (d.jenis === 'insiden' && !d.dampak.trim()) return setError('Isi dampak / korban kejadian.')
     if (!d.tindakanSegera.trim()) return setError('Isi tindakan yang sudah dilakukan.')
     if (fotoWajib && !d.foto.length && !d.video?.length) return setError('Foto atau video kejadian wajib diunggah.')
+    if (henti === null) return setError('Pilih apakah penyaluran BBM berhenti.')
+    if (henti) {
+      if (!produk.length) return setError('Pilih produk yang penyalurannya berhenti.')
+      const tanpaNozzle = produk.filter((p) => (s.nozzles ?? []).some((n) => n.produk === p) && !(s.nozzles ?? []).some((n) => n.produk === p && nozzle.includes(n.id)))
+      if (tanpaNozzle.length) return setError(`Centang nozzle ${tanpaNozzle.join(', ')} yang berhenti.`)
+      if (!mulai) return setError('Isi waktu mulai penyaluran berhenti.')
+      if (mulai > waktuLokal()) return setError('Waktu mulai berhenti tidak boleh di masa depan.')
+    }
     if (!d.pelapor.trim()) return setError('Isi nama pelapor.')
     setBusy('kirim')
     try {
       const shift = shiftKey(tanggal, d.jam)?.shift ?? 1
+      const namaNozzle = henti ? (s.nozzles ?? []).filter((n) => produk.includes(n.produk) && nozzle.includes(n.id)).map((n) => n.nama) : []
+      const catatanHenti = henti ? `; penyaluran ${produk.join(', ')}${namaNozzle.length ? ` (nozzle ${namaNozzle.join(', ')})` : ''} dihentikan sejak ${labelWaktu(mulai, formatTanggalIso)}` : ''
       const data: InsidenData = {
         ...d,
         pelapor: d.pelapor.trim(),
-        riwayat: [{ at: isoNow(), oleh: d.pelapor.trim(), status: 'terbuka', catatan: 'Laporan dibuat' }],
+        ...(henti ? { henti: { produk, nozzle: namaNozzle, mulai } } : {}),
+        riwayat: [{ at: isoNow(), oleh: d.pelapor.trim(), status: 'terbuka', catatan: `Laporan dibuat${catatanHenti}` }],
       }
       await app.saveDaily({ id, kind: 'insiden', tanggal, shift, data, createdAt: stamp(), updatedAt: stamp(), createdBy: app.session.user?.id ?? null })
       guard.bypass()
@@ -287,6 +249,7 @@ export function InsidenBaru() {
           ['Lokasi', d.lokasi],
           ...(d.aset.trim() ? ([['Peralatan', d.aset.trim()]] as [string, string][]) : []),
           ['Tingkat risiko', d.tingkat],
+          ['Penyaluran BBM', henti ? `Berhenti: ${produk.join(', ')}` : 'Tidak berhenti'],
           ['Foto', `${d.foto.length} foto${d.video?.length ? ` + ${d.video.length} video` : ''}`],
           ['Pelapor', d.pelapor.trim()],
         ],
@@ -301,87 +264,24 @@ export function InsidenBaru() {
     }
   }
 
+  const jenisNama = jenisLabel(d.jenis).toLowerCase()
   return (
     <div className="flex flex-col gap-space-md">
-      <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <span className="text-tag uppercase text-primary">Jenis kejadian</span>
-        <span className="text-headline-md font-bold text-on-surface">{jenisLabel(d.jenis)}</span>
-        <span className="text-body-sm text-on-surface-variant">{JENIS_INSIDEN.find((j) => j.value === d.jenis)?.desc}</span>
-        <div className="grid grid-cols-2 gap-space-sm">
-          <Field label="Kategori" htmlFor="ins-kategori" className="col-span-2">
-            <Select value={d.kategori} onValueChange={(v) => set({ kategori: v })}>
-              <SelectTrigger id="ins-kategori">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {KATEGORI_INSIDEN[d.jenis].map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {k}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label="Tanggal kejadian" htmlFor="ins-tgl">
-            <Input id="ins-tgl" type="date" max={todayIso()} value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
-          </Field>
-          <Field label="Jam kejadian" htmlFor="ins-jam">
-            <Input id="ins-jam" type="time" value={d.jam} onChange={(e) => set({ jam: e.target.value })} />
-          </Field>
-          <Field label="Lokasi" htmlFor="ins-lokasi">
-            <Select value={d.lokasi || undefined} onValueChange={(v) => set({ lokasi: v })}>
-              <SelectTrigger id="ins-lokasi">
-                <SelectValue placeholder="Pilih lokasi" />
-              </SelectTrigger>
-              <SelectContent>
-                {lokasi.map((l) => (
-                  <SelectItem key={l} value={l}>
-                    {l}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label={d.jenis === 'kerusakan' ? 'Peralatan yang rusak' : 'Peralatan terkait (opsional)'} htmlFor="ins-aset">
-            <Input id="ins-aset" list="ins-aset-list" autoComplete="off" placeholder="Mis. Nozzle 2" value={d.aset} onChange={(e) => set({ aset: e.target.value })} />
-            <datalist id="ins-aset-list">
-              {aset.map((a) => (
-                <option key={a} value={a} />
-              ))}
-            </datalist>
-          </Field>
-        </div>
-      </GlassCard>
+      <div className="animate-entrance-1 flex items-center gap-space-sm px-space-xs">
+        <IkonIlustrasi nama={ILUS_JENIS[d.jenis]} className="size-14" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-headline-md font-bold leading-tight text-on-surface">Laporan {jenisNama}</span>
+          <span className="text-body-sm text-on-surface-variant">{SINGKAT[d.jenis]}</span>
+        </span>
+        <Link to="/insiden/baru" className="flex min-h-11 items-center rounded-full px-3 text-body-sm font-semibold text-primary active:bg-surface-container-low">
+          Ganti jenis
+        </Link>
+      </div>
 
-      <GlassCard level={2} className="animate-entrance-2 flex flex-col gap-space-sm p-space-md">
-        <Field label="Uraian kejadian" htmlFor="ins-uraian">
-          <Textarea id="ins-uraian" placeholder="Apa yang terjadi, siapa yang terlibat, bagaimana kronologinya" value={d.uraian} onChange={(e) => set({ uraian: e.target.value })} />
-        </Field>
-        {d.jenis !== 'nearmiss' && (
-          <Field label={d.jenis === 'insiden' ? 'Dampak / korban' : 'Dampak ke operasional (opsional)'} htmlFor="ins-dampak">
-            <Textarea id="ins-dampak" className="min-h-[64px]" placeholder={d.jenis === 'insiden' ? 'Mis. 1 orang luka ringan, 5 L BBM tumpah' : 'Mis. nozzle tidak bisa dipakai'} value={d.dampak} onChange={(e) => set({ dampak: e.target.value })} />
-          </Field>
-        )}
-        <Field label="Dugaan penyebab (opsional)" htmlFor="ins-penyebab">
-          <Input id="ins-penyebab" autoComplete="off" value={d.penyebab} onChange={(e) => set({ penyebab: e.target.value })} />
-        </Field>
-        {d.jenis === 'kerusakan' && (
-          <Link to="/stop-penyaluran/baru" className="flex items-center gap-space-sm rounded-md bg-surface-container-low p-space-sm text-body-sm">
-            <Ban aria-hidden="true" className="size-5 shrink-0 text-error" />
-            <span className="min-w-0 flex-1 text-on-surface">
-              Kerusakan membuat penyaluran harus dihentikan? Laporkan juga di <b>Stop Penyaluran</b> agar jam berhenti & penyaluran kembali tercatat.
-            </span>
-            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
-          </Link>
-        )}
-        <Field label="Tindakan yang sudah dilakukan" htmlFor="ins-tindakan">
-          <Textarea id="ins-tindakan" className="min-h-[64px]" placeholder="Mis. area diamankan, tumpahan dibersihkan, nozzle dipasang tanda rusak" value={d.tindakanSegera} onChange={(e) => set({ tindakanSegera: e.target.value })} />
-        </Field>
-        <Field label="Tingkat risiko">
-          <Choice label="Tingkat risiko" value={d.tingkat} onChange={(v) => set({ tingkat: v })} options={TINGKAT_INSIDEN} />
-        </Field>
+      <Bagian no={1} judul="Foto kejadian" sub={fotoWajib ? 'Wajib. Ambil foto yang jelas menunjukkan kejadian.' : 'Tidak wajib untuk near miss.'} className="animate-entrance-2">
         <PhotoSlot
-          label={fotoWajib ? 'Foto kejadian (wajib)' : 'Foto kejadian (opsional)'}
+          label="Foto kejadian"
+          sembunyiJudul
           photos={d.foto}
           required={fotoWajib}
           busy={busy === 'foto'}
@@ -395,7 +295,7 @@ export function InsidenBaru() {
         />
         {(d.video ?? []).map((v, i) => (
           <div key={v.id} className="flex flex-col gap-space-xs">
-            <span className="text-tag uppercase text-on-surface-variant">Video kejadian</span>
+            <span className="text-body-sm font-semibold text-on-surface">Video kejadian</span>
             {srcOf(v) ? <video src={srcOf(v)} controls playsInline className="max-h-72 w-full rounded-md bg-black" /> : <span className="h-40 animate-pulse rounded-md bg-surface-container" />}
             <Button
               variant="ghost"
@@ -409,13 +309,99 @@ export function InsidenBaru() {
             </Button>
           </div>
         ))}
-        <Field label="Pelapor" htmlFor="ins-pelapor">
-          <Input id="ins-pelapor" value={d.pelapor} onChange={(e) => set({ pelapor: e.target.value })} />
-        </Field>
+      </Bagian>
+
+      <Bagian no={2} judul="Apa yang terjadi?" className="animate-entrance-3">
+        <Tanya label="Kategori">
+          <PilihChip label="Kategori" value={d.kategori} onChange={(v) => set({ kategori: v })} options={KATEGORI_INSIDEN[d.jenis]} />
+        </Tanya>
+        <Tanya label="Ceritakan kejadiannya" htmlFor="ins-uraian" hint="Apa yang terjadi, siapa yang terlibat, dan urutan kejadiannya.">
+          <Textarea id="ins-uraian" value={d.uraian} onChange={(e) => set({ uraian: e.target.value })} />
+        </Tanya>
+        {d.jenis !== 'nearmiss' && (
+          <Tanya label={d.jenis === 'insiden' ? 'Dampak atau korban' : 'Dampak ke operasional'} opsional={d.jenis !== 'insiden'} htmlFor="ins-dampak">
+            <Textarea id="ins-dampak" className="min-h-[64px]" placeholder={d.jenis === 'insiden' ? 'Mis. 1 orang luka ringan, 5 L BBM tumpah' : 'Mis. nozzle tidak bisa dipakai'} value={d.dampak} onChange={(e) => set({ dampak: e.target.value })} />
+          </Tanya>
+        )}
+        <Tanya label="Dugaan penyebab" opsional htmlFor="ins-penyebab">
+          <Input id="ins-penyebab" autoComplete="off" value={d.penyebab} onChange={(e) => set({ penyebab: e.target.value })} />
+        </Tanya>
+      </Bagian>
+
+      <Bagian no={3} judul="Apakah penyaluran BBM berhenti?" sub="Jawab ya bila ada produk atau nozzle yang tidak bisa melayani karena kejadian ini." className="animate-entrance-4">
+        <PilihYaTidak label="Apakah penyaluran BBM berhenti?" value={henti} onChange={(v) => (setError(null), setHenti(v))} tidak="Tidak, normal" ya="Ya, berhenti" />
+        {henti && (
+          <>
+            <Tanya label="Produk yang berhenti">
+              <PilihProduk
+                value={produk}
+                onChange={(v) => {
+                  setError(null)
+                  // Produk baru: semua nozzle-nya langsung tercentang; produk yang dilepas: centangnya dibuang.
+                  const baru = v.filter((p) => !produk.includes(p))
+                  const ids = (s.nozzles ?? []).filter((n) => v.includes(n.produk)).map((n) => n.id)
+                  setNozzle((x) => [...new Set([...x, ...(s.nozzles ?? []).filter((n) => baru.includes(n.produk)).map((n) => n.id)])].filter((id) => ids.includes(id)))
+                  setProduk(v)
+                }}
+                options={produkSpbu(s)}
+              />
+            </Tanya>
+            <PilihNozzle produk={produk} nozzles={s.nozzles ?? []} value={nozzle} onChange={(v) => (setError(null), setNozzle(v))} />
+            <Tanya label="Mulai berhenti" htmlFor="ins-mulai" hint="Penyaluran dibuka kembali lewat tindak lanjut, dengan jam penyaluran kembali.">
+              <Input id="ins-mulai" type="datetime-local" max={waktuLokal()} value={mulai} onChange={(e) => (setError(null), setMulai(e.target.value))} />
+            </Tanya>
+          </>
+        )}
+      </Bagian>
+
+      <Bagian no={4} judul="Kapan dan di mana?">
+        <div className="grid grid-cols-2 gap-space-sm">
+          <Tanya label="Tanggal" htmlFor="ins-tgl">
+            <Input id="ins-tgl" type="date" max={todayIso()} value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
+          </Tanya>
+          <Tanya label="Jam" htmlFor="ins-jam">
+            <Input id="ins-jam" type="time" value={d.jam} onChange={(e) => set({ jam: e.target.value })} />
+          </Tanya>
+        </div>
+        <Tanya label="Lokasi" htmlFor="ins-lokasi">
+          <Select value={d.lokasi || undefined} onValueChange={(v) => set({ lokasi: v })}>
+            <SelectTrigger id="ins-lokasi">
+              <SelectValue placeholder="Pilih lokasi" />
+            </SelectTrigger>
+            <SelectContent>
+              {lokasi.map((l) => (
+                <SelectItem key={l} value={l}>
+                  {l}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Tanya>
+        <Tanya label={d.jenis === 'kerusakan' ? 'Peralatan yang rusak' : 'Peralatan terkait'} opsional={d.jenis !== 'kerusakan'} htmlFor="ins-aset">
+          <Input id="ins-aset" list="ins-aset-list" autoComplete="off" placeholder="Mis. Nozzle 2" value={d.aset} onChange={(e) => set({ aset: e.target.value })} />
+          <datalist id="ins-aset-list">
+            {aset.map((a) => (
+              <option key={a} value={a} />
+            ))}
+          </datalist>
+        </Tanya>
+      </Bagian>
+
+      <Bagian no={5} judul="Penanganan">
+        <Tanya label="Apa yang sudah dilakukan?" htmlFor="ins-tindakan">
+          <Textarea id="ins-tindakan" className="min-h-[64px]" placeholder="Mis. area diamankan, tumpahan dibersihkan, nozzle diberi tanda rusak" value={d.tindakanSegera} onChange={(e) => set({ tindakanSegera: e.target.value })} />
+        </Tanya>
+        <Tanya label="Tingkat risiko">
+          <PilihRisiko value={d.tingkat} onChange={(v) => set({ tingkat: v })} />
+        </Tanya>
+      </Bagian>
+
+      <GlassCard level={2} className="flex flex-col gap-space-md p-space-md">
+        <Pelapor id="ins-pelapor" value={d.pelapor} onChange={(v) => set({ pelapor: v })} />
         <ErrorBox text={error} />
         <Button size="lg" disabled={busy !== null} onClick={kirim}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
-          Kirim laporan {jenisLabel(d.jenis).toLowerCase()}
+          Kirim laporan {jenisNama}
         </Button>
       </GlassCard>
       {guard.dialog}
@@ -425,24 +411,43 @@ export function InsidenBaru() {
 
 type Row = { r: InsidenRecord }
 const COLS: Col<Row>[] = [
-  { header: 'Tanggal', cell: (x) => <span className="tabular whitespace-nowrap">{`${formatTanggalIso(x.r.tanggal)} ${x.r.data.jam}`}</span>, mobile: 'sub' },
-  { header: 'Jenis', cell: (x) => <span className="font-semibold">{jenisLabel(x.r.data.jenis)}</span>, mobileCell: (x) => `${jenisLabel(x.r.data.jenis)}: ${x.r.data.kategori}`, mobile: 'title' },
-  { header: 'Kategori', cell: (x) => x.r.data.kategori, mobile: 'hide' },
-  { header: 'Lokasi', cell: (x) => `${x.r.data.lokasi}${x.r.data.aset ? `, ${x.r.data.aset}` : ''}`, mobile: 'sub' },
-  { header: 'Penyaluran', cell: (x) => (x.r.data.henti ? <span className={cn('font-semibold', !x.r.data.henti.selesai && 'text-error')}>{x.r.data.henti.selesai ? 'Sempat berhenti' : `Berhenti: ${x.r.data.henti.produk.join(', ')}`}</span> : '-'), mobile: 'hide' },
-  { header: 'Risiko', cell: (x) => <span className={cn('font-semibold capitalize', tingkatTone(x.r.data.tingkat))}>{x.r.data.tingkat}</span>, mobile: 'hide' },
-  { header: 'Pelapor', cell: (x) => x.r.data.pelapor || '-', mobile: 'hide' },
+  {
+    header: 'Tanggal',
+    cell: (x) => (
+      <span className="tabular flex flex-col whitespace-nowrap">
+        <span>{formatTanggalIso(x.r.tanggal)}</span>
+        <span className="text-on-surface-variant">{x.r.data.jam}</span>
+      </span>
+    ),
+    mobile: 'sub',
+  },
+  { header: 'Jenis', cell: (x) => <span className="whitespace-nowrap font-semibold">{jenisLabel(x.r.data.jenis)}</span>, mobileCell: (x) => `${jenisLabel(x.r.data.jenis)}: ${x.r.data.kategori}`, mobile: 'title' },
+  {
+    header: 'Penyaluran BBM',
+    cell: (x) =>
+      x.r.data.henti ? (
+        <span className={cn('font-semibold', !x.r.data.henti.selesai && 'text-error')}>{x.r.data.henti.selesai ? `Sempat berhenti (${durasiHenti(x.r.data.henti)})` : `Berhenti: ${x.r.data.henti.produk.join(', ')}`}</span>
+      ) : (
+        <span className="text-on-surface-variant">Tidak berhenti</span>
+      ),
+    mobile: 'hide',
+    className: 'min-w-32',
+  },
   { header: 'Status', cell: (x) => <StatusPill s={x.r.data.status} />, mobile: 'badge' },
+  { header: 'Risiko', cell: (x) => <span className={cn('font-semibold capitalize', tingkatTone(x.r.data.tingkat))}>{x.r.data.tingkat}</span>, mobile: 'hide' },
+  { header: 'Kategori', cell: (x) => x.r.data.kategori, mobile: 'hide', className: 'min-w-44' },
+  { header: 'Lokasi', cell: (x) => `${x.r.data.lokasi}${x.r.data.aset ? `, ${x.r.data.aset}` : ''}`, mobile: 'sub', className: 'min-w-40' },
+  { header: 'Pelapor', cell: (x) => x.r.data.pelapor || '-', mobile: 'hide', className: 'whitespace-nowrap' },
 ]
 
-/** Laporan > Riwayat Lapor Kejadian (insiden, near miss, temuan, kerusakan). */
+/** Laporan > Arsip Lapor Kejadian (insiden, near miss, temuan, kerusakan). */
 export function RiwayatInsiden() {
   const app = useApp()
   useSyncOnOpen()
   const [params] = useSearchParams()
   const baru = params.get('baru')
   const [range, setRange] = useDateRange('month')
-  // ?jenis= dari pintasan Riwayat di menu Lapor Kejadian.
+  // ?jenis= dari pintasan Arsip di menu Lapor Kejadian.
   const [jenis, setJenis] = useState<'semua' | JenisInsiden>(() => JENIS_INSIDEN.find((j) => j.value === params.get('jenis'))?.value ?? 'semua')
   const [status, setStatus] = useState<'semua' | StatusInsiden>('semua')
   const semua = useInsiden()
@@ -459,8 +464,10 @@ export function RiwayatInsiden() {
       {baru && <BannerTerkirim teks="Laporan terkirim dan disorot di bawah. Pengawas/ABH akan menindaklanjuti." />}
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <div className="flex items-center gap-space-sm">
-          <ShieldAlert aria-hidden="true" className="size-5 text-error" />
-          <span className="flex-1 text-body-md font-bold text-on-surface">{terbuka} laporan belum closed</span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-headline-md font-bold text-on-surface">Laporan kejadian</span>
+            <span className={cn('text-body-sm', terbuka ? 'font-semibold text-amber-800' : 'text-on-surface-variant')}>{terbuka ? `${terbuka} laporan belum closed` : 'Semua laporan sudah closed'}</span>
+          </span>
           {app.can('/insiden/baru') && (
             <Link to="/insiden/baru" className={buttonVariants({ size: 'sm' })}>
               <Plus aria-hidden="true" />
@@ -484,14 +491,15 @@ export function RiwayatInsiden() {
       </GlassCard>
       <div className="animate-entrance-2">
         <RecordTable
-          title="Riwayat Lapor Kejadian"
+          title="Daftar laporan"
           rows={rows}
           total={all.length}
           cols={COLS}
           rowKey={(x) => x.r.id}
           to={(x) => `/laporan/insiden/${encodeURIComponent(x.r.id)}`}
-          rowClass={(x) => (x.r.id === baru ? BARIS_BARU : x.r.data.status === 'terbuka' ? BARIS_ORANYE : undefined)}
+          rowClass={(x) => (x.r.id === baru ? BARIS_BARU : undefined)}
           empty="Belum ada laporan pada rentang ini."
+          tabelDiHp
         />
       </div>
     </div>
@@ -932,7 +940,7 @@ const COLS_HENTI: Col<RowHenti>[] = [
   { header: 'Status', cell: (x) => (x.h.selesai ? <Pill tone="success">Normal</Pill> : <Pill tone="error">Berhenti</Pill>), mobile: 'badge' },
 ]
 
-/** Report > Riwayat Stop Penyaluran: dari laporan stop penyaluran (dan laporan kerusakan lama yang memuat pemberhentian). */
+/** Report > Arsip Stop Penyaluran: dari laporan stop penyaluran (dan laporan kerusakan lama yang memuat pemberhentian). */
 export function RiwayatHenti() {
   const app = useApp()
   useSyncOnOpen()

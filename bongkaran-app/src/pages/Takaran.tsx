@@ -124,7 +124,7 @@ export function MenuTakaran() {
         {app.can('/laporan/takaran') && (
           <Link to="/laporan/takaran" className={buttonVariants({ variant: 'glass' })}>
             <History aria-hidden="true" />
-            Riwayat uji takaran
+            Arsip uji takaran
           </Link>
         )}
       </section>
@@ -246,7 +246,7 @@ export function UjiTakaran() {
         aksi: [
           ...(lainBelum ? [{ to: q(lain), label: `Lanjut uji ${opsiLabel(lain)} nozzle ${data.nozzle}` }] : []),
           { to: '/takaran', label: 'Pilih nozzle lain' },
-          { to: '/laporan/takaran', label: 'Riwayat uji takaran' },
+          { to: '/laporan/takaran', label: 'Arsip uji takaran' },
         ],
       })
       return
@@ -380,7 +380,7 @@ function DetailTakar({ r, onClose }: { r: TakarRecord | null; onClose: () => voi
   const d = r.data
   const bolehHapus = app.canManage || (r.createdBy === app.session.user?.id && r.tanggal === todayIso())
   const hapusHasil = async () => {
-    if (!(await konfirmasi({ judul: 'Hapus hasil uji takaran?', pesan: <>Hasil <b>Nozzle {d.nozzle} {opsiLabel(d.opsi)} ({formatMl(d.hasilMl)})</b> akan dihapus dari riwayat.</> }))) return
+    if (!(await konfirmasi({ judul: 'Hapus hasil uji takaran?', pesan: <>Hasil <b>Nozzle {d.nozzle} {opsiLabel(d.opsi)} ({formatMl(d.hasilMl)})</b> akan dihapus dari arsip.</> }))) return
     setHapus(true)
     try {
       await app.deleteDaily(r)
@@ -428,7 +428,7 @@ function DetailTakar({ r, onClose }: { r: TakarRecord | null; onClose: () => voi
 
 type Saring = 'semua' | 'lewat' | 'ok'
 
-/** Laporan > Riwayat Uji Takaran: semua hasil per nozzle & opsi, sorot yang melebihi toleransi. */
+/** Laporan > Arsip Uji Takaran: semua hasil per nozzle & opsi, sorot yang melebihi toleransi. */
 export function RiwayatTakaran() {
   const app = useApp()
   useSyncOnOpen()

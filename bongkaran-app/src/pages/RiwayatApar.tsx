@@ -27,7 +27,7 @@ const COLS: Col<Row>[] = [
   { header: 'Hasil', cell: (x) => (x.temuan.length ? <Pill tone="error">{x.temuan.length} temuan</Pill> : <Pill tone="success">Baik</Pill>), mobile: 'badge' },
 ]
 
-/** Laporan > Riwayat Inspeksi APAR & APAB: satu baris per unit per inspeksi selesai. */
+/** Laporan > Arsip Inspeksi APAR & APAB: satu baris per unit per inspeksi selesai. */
 export function RiwayatApar() {
   const app = useApp()
   const navigate = useNavigate()
@@ -61,7 +61,7 @@ export function RiwayatApar() {
             { value: 'temuan' as const, label: `Ada temuan ${nTemuan}` },
           ]}
         />
-        <span className="text-body-sm text-on-surface-variant">Ketuk baris untuk membuka data & riwayat unit.</span>
+        <span className="text-body-sm text-on-surface-variant">Ketuk baris untuk membuka data & arsip unit.</span>
       </GlassCard>
       <div className="animate-entrance-2">
         <RecordTable

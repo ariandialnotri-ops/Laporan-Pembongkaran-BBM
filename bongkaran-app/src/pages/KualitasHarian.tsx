@@ -76,7 +76,7 @@ export function KualitasHarianMenu() {
       <KirimLaporan st={st} />
       {app.can('/laporan/kualitas') && (
         <Link to="/laporan/kualitas" className={buttonVariants({ variant: 'glass' })}>
-          Riwayat kualitas harian
+          Arsip kualitas harian
         </Link>
       )}
     </div>

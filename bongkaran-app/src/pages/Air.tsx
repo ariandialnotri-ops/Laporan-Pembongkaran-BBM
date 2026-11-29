@@ -69,7 +69,7 @@ export function AirMenu() {
       />
       {app.can('/laporan/air') && (
         <Link to="/laporan/air" className={buttonVariants({ variant: 'glass' })}>
-          Riwayat water content
+          Arsip water content
         </Link>
       )}
     </div>
@@ -221,7 +221,7 @@ export function AirForm() {
         peringatan: berair.length ? `Ada air di ${berair.map((t) => tankName(t.tankNo)).join(', ')}: lakukan penyedotan/pengurasan dan laporkan ke pengawas` : undefined,
         aksi: [
           { to: '/kualitas', label: 'Kirim laporan ke grup WA' },
-          ...(app.can('/laporan/air') ? [{ to: '/laporan/air', label: 'Lihat riwayat water content' }] : []),
+          ...(app.can('/laporan/air') ? [{ to: '/laporan/air', label: 'Lihat arsip water content' }] : []),
         ],
       })
     } catch (e) {
@@ -313,7 +313,7 @@ export function AirForm() {
   )
 }
 
-/** Report > Riwayat Water Content: per bulan, temuan air disorot, foto stik pasta air. */
+/** Report > Arsip Water Content: per bulan, temuan air disorot, foto stik pasta air. */
 export function LaporanAir() {
   const app = useApp()
   const konfirmasi = useKonfirmasi()
@@ -340,7 +340,7 @@ export function LaporanAir() {
   }
   const bolehHapus = app.role === 'abh' || app.role === 'pengawas'
   const hapus = async (r: AirRecord) => {
-    if (!(await konfirmasi({ judul: 'Hapus water content?', pesan: <>Catatan water content <b>{formatTanggalIso(r.tanggal)} {shiftLabel(r.shift)}</b> akan dihapus dari riwayat.</> }))) return
+    if (!(await konfirmasi({ judul: 'Hapus water content?', pesan: <>Catatan water content <b>{formatTanggalIso(r.tanggal)} {shiftLabel(r.shift)}</b> akan dihapus dari arsip.</> }))) return
     try {
       await app.backend.deleteAir(r.id)
       for (const t of Object.values(r.data.tangki)) for (const p of t.foto) void app.backend.deletePhoto(p).catch(() => {})

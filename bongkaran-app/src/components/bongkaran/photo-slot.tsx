@@ -18,6 +18,7 @@ export function PhotoSlot({
   onAdd,
   onRemove,
   onBeforePick,
+  sembunyiJudul = false,
 }: {
   label: string
   photos: Photo[]
@@ -29,12 +30,14 @@ export function PhotoSlot({
   onRemove: (index: number) => void
   /** Dipanggil tepat sebelum kamera/galeri terbuka: saat itu halaman bisa dimatikan oleh sistem. */
   onBeforePick?: () => void
+  /** Judul & penanda wajib hanya untuk pembaca layar (judul sudah ditampilkan oleh bagian form). */
+  sembunyiJudul?: boolean
 }) {
   const id = useId()
   const done = photos.length > 0
   return (
     <div className="flex flex-col gap-space-xs">
-      <div className="flex items-center justify-between gap-2">
+      <div className={cn('flex items-center justify-between gap-2', sembunyiJudul && 'sr-only')}>
         <span id={`${id}-label`} className="text-tag uppercase text-on-surface-variant">
           {label}
         </span>

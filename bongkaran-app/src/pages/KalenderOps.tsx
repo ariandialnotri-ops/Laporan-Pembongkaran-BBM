@@ -47,7 +47,7 @@ export function KalenderOps() {
   const [isi, setIsi] = useState<string | null>(null)
   const pilihan = (['hk', 'rawat'] as Kategori[]).filter((k) => formKategori(app.role, app.settings, k).length)
   const kat = (params.get('kategori') as Kategori | null) ?? (app.role === 'cs' ? 'hk' : (pilihan[0] ?? 'rawat'))
-  // Riwayat 2 bulan sebelumnya: untuk jadwal aktivitas berkala (mingguan) yang jatuh tempo.
+  // Arsip 2 bulan sebelumnya: untuk jadwal aktivitas berkala (mingguan) yang jatuh tempo.
   const dari = todayIso(addDays(new Date(`${bulan}-01T00:00:00`), -62))
   const { recs, error, muat } = useOps(dari, akhirBulan(bulan))
   const forms = useMemo(() => formKategori(app.role, app.settings, kat), [app.role, app.settings, kat])

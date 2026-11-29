@@ -70,7 +70,7 @@ function KartuGrounding() {
   const jatuh = terakhir ? tambahBulan(terakhir, SELANG_BULAN) : ''
   const lewat = !terakhir || jatuh < hariIni
   return (
-    <Kartu icon={Zap} judul="Pengukuran grounding" sub={`Ukur ulang tiap ${SELANG_BULAN} bulan`} ke="/grounding" aksi="Riwayat">
+    <Kartu icon={Zap} judul="Pengukuran grounding" sub={`Ukur ulang tiap ${SELANG_BULAN} bulan`} ke="/grounding" aksi="Arsip">
       {recs === null ? (
         <span className="text-body-sm text-on-surface-variant">Memuat…</span>
       ) : (
@@ -144,7 +144,7 @@ export function DashboardHsse({ periode }: { periode: Periode }) {
           />
         </Kartu>
       )}
-      <Kartu icon={ShieldAlert} judul="Lapor kejadian" sub={`${ins.length} laporan pada periode`} ke="/laporan/insiden" aksi="Riwayat" className="animate-entrance-2">
+      <Kartu icon={ShieldAlert} judul="Lapor kejadian" sub={`${ins.length} laporan pada periode`} ke="/laporan/insiden" aksi="Arsip" className="animate-entrance-2">
         <BarChart data={batangIns} warna={KATEGORI[1]} satuan=" laporan" format={(v) => String(Math.round(v))} label={`Laporan insiden per ${jumlahHari(periode) > HARIAN_MAKS ? 'pekan' : 'hari'}`} />
       </Kartu>
       <GrafikHenti periode={periode} />

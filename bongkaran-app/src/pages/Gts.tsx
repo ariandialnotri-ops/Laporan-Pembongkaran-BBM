@@ -395,7 +395,7 @@ export function GtsForm() {
   )
 }
 
-/** Report > Riwayat Sampling Penyaluran Subsidi: kepatuhan slot dan isian sampling per tanggal (pengawas/ABH/security); foto dikirim lewat WhatsApp. */
+/** Report > Arsip Sampling Penyaluran Subsidi: kepatuhan slot dan isian sampling per tanggal (pengawas/ABH/security); foto dikirim lewat WhatsApp. */
 export function LaporanGts() {
   const app = useApp()
   const konfirmasi = useKonfirmasi()
@@ -414,7 +414,7 @@ export function LaporanGts() {
   const bolehHapus = app.role === 'abh' || app.role === 'pengawas'
 
   const hapus = async (r: GtsRecord) => {
-    if (!(await konfirmasi({ judul: 'Hapus sampling?', pesan: <>Sampling <b>{r.jenis} {r.data.nopol}</b> akan dihapus dari riwayat Guard Tour.</> }))) return
+    if (!(await konfirmasi({ judul: 'Hapus sampling?', pesan: <>Sampling <b>{r.jenis} {r.data.nopol}</b> akan dihapus dari arsip Guard Tour.</> }))) return
     try {
       await app.backend.deleteGts(r.id)
       for (const f of FOTO_GTS) for (const p of r.data.foto?.[f.key] ?? []) void app.backend.deletePhoto(p).catch(() => {})

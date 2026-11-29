@@ -191,11 +191,11 @@ export function DetailLo() {
         />
       </GlassCard>
 
-      {/* Riwayat submit & perubahan */}
+      {/* Arsip submit & perubahan */}
       <GlassCard level={2} className="animate-entrance-2 flex flex-col gap-space-sm p-space-md">
         <h2 className="flex items-center gap-2 text-body-md font-bold text-on-surface">
           <History aria-hidden="true" className="size-4 text-primary" />
-          Riwayat submit & perubahan
+          Arsip submit & perubahan
         </h2>
         {riwayat.length ? (
           <ul className="flex flex-col divide-y divide-outline-variant/40">

@@ -78,7 +78,7 @@ export function QqHarianMenu() {
 type FotoUmum = 'struk'
 /** Foto struk pump test: disimpan di riwayat aplikasi, tidak pernah ikut kolase WhatsApp grup SPBU. */
 const FOTO_UMUM: { key: FotoUmum; label: string; hint: string }[] = [
-  { key: 'struk', label: 'Foto struk pump test', hint: 'Struk pump test uji kualitas terbaca. Disimpan di riwayat aplikasi, tidak ikut kolase WhatsApp grup SPBU.' },
+  { key: 'struk', label: 'Foto struk pump test', hint: 'Struk pump test uji kualitas terbaca. Disimpan di arsip aplikasi, tidak ikut kolase WhatsApp grup SPBU.' },
 ]
 
 /**
@@ -132,7 +132,7 @@ export function QqHarian() {
           Uji kualitas harian diisi sekali sehari pada hari yang sama, shift 1, paling lambat pukul {BATAS_HARIAN}.{existing?.data.selesaiAt ? ` Uji tanggal ini selesai pukul ${existing.data.jam}.` : ''}
         </span>
         <Link to="/laporan/kualitas" className={buttonVariants({ variant: 'glass' })}>
-          Lihat riwayat kualitas
+          Lihat arsip kualitas
         </Link>
       </GlassCard>
     )
@@ -276,7 +276,7 @@ export function QqHarian() {
         peringatan: lewat.length ? `${lewat.join(', ')} melebihi toleransi density` : undefined,
         aksi: [
           { to: '/kualitas', label: 'Kirim laporan ke grup WA' },
-          { to: `/laporan/kualitas?baru=${encodeURIComponent(`h.${id}.`)}`, label: 'Lihat riwayat kualitas' },
+          { to: `/laporan/kualitas?baru=${encodeURIComponent(`h.${id}.`)}`, label: 'Lihat arsip kualitas' },
         ],
       })
     } catch (e) {

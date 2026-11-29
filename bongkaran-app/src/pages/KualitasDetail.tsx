@@ -5,7 +5,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
 
-/** Laporan > Riwayat Kualitas Harian > satu hasil uji: hanya highlight data, bukan form input. */
+/** Laporan > Arsip Kualitas Harian > satu hasil uji: hanya highlight data, bukan form input. */
 export function KualitasDetail() {
   const app = useApp()
   useSyncOnOpen()

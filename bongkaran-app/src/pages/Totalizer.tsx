@@ -91,7 +91,7 @@ export function TotalizerMenu() {
       />
       {app.can('/laporan/totalizer') && (
         <Link to="/laporan/totalizer" className={buttonVariants({ variant: 'glass' })}>
-          Riwayat totalizer
+          Arsip totalizer
         </Link>
       )}
     </div>
@@ -282,7 +282,7 @@ export function TotalizerForm() {
           judul: `Totalizer ${namaShift} lengkap`,
           detail: `${formatTanggalIso(tanggal)}, ${shiftLabel(shift)} · akhir shift ini menjadi awal ${shiftLabel(sesudah.shift).split(' (')[0]}`,
           baris: [...jualPerProduk([baru], pumpTest).map((x): [string, string] => [x.produk, formatLiter(x.liter, 2)]), ['Kepala shift', baru.data.petugas], ['Security (manual)', baru.data.petugasManual || '-']],
-          aksi: [{ to: '/totalizer', label: 'Pilih shift lain' }, ...(app.can('/laporan/totalizer') ? [{ to: '/laporan/totalizer', label: 'Riwayat totalizer' }] : [])],
+          aksi: [{ to: '/totalizer', label: 'Pilih shift lain' }, ...(app.can('/laporan/totalizer') ? [{ to: '/laporan/totalizer', label: 'Arsip totalizer' }] : [])],
         })
       } else toast(`${labelNozzle(n.nama)}: totalisator digital akhir tersimpan`)
     } catch (e) {
@@ -507,7 +507,7 @@ export function TotalizerForm() {
 
 type BarisTot = { r: TotalizerRecord; jual: { produk: string; liter: number }[]; lengkap: boolean }
 
-/** Report > Riwayat Totalizer: per bulan, penjualan per produk per shift dan per nozzle. */
+/** Report > Arsip Totalizer: per bulan, penjualan per produk per shift dan per nozzle. */
 export function RiwayatTotalizer() {
   const app = useApp()
   // Penjualan bersih = selisih totalisator − pump test shift yang sama.
@@ -536,7 +536,7 @@ export function RiwayatTotalizer() {
     perNozzle.set(nid, y)
   }
   const hapus = async (r: TotalizerRecord) => {
-    if (!(await konfirmasi({ judul: 'Hapus totalizer?', pesan: <>Totalizer <b>{formatTanggalIso(r.tanggal)} {shiftLabel(r.shift as Shift)}</b> akan dihapus dari riwayat.</> }))) return
+    if (!(await konfirmasi({ judul: 'Hapus totalizer?', pesan: <>Totalizer <b>{formatTanggalIso(r.tanggal)} {shiftLabel(r.shift as Shift)}</b> akan dihapus dari arsip.</> }))) return
     try {
       await app.backend.deleteCatatan('totalizer', r.id)
       toast('Catatan totalizer dihapus')

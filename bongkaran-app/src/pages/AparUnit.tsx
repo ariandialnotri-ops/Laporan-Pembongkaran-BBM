@@ -149,7 +149,7 @@ export function AparUnit() {
 
       {riwayat.length > 0 && (
         <section aria-labelledby="unit-riwayat" className="animate-entrance-3 flex flex-col gap-space-xs">
-          <SectionHeader id="unit-riwayat" title="Riwayat inspeksi" />
+          <SectionHeader id="unit-riwayat" title="Arsip inspeksi" />
           <GlassCard level={1} className="flex flex-col divide-y divide-outline-variant/40">
             {riwayat.slice(0, 12).map((r, i) => (
               <div key={`${r.tanggal}_${i}`} className="flex min-h-12 items-center gap-space-sm px-space-sm py-space-xs">

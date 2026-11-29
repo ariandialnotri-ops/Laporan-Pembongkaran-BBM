@@ -149,7 +149,7 @@ export function InspeksiApar() {
               <KartuUnit key={k.unit.id} k={k} today={today} ke={app.can('/apar/unit/') ? `/apar/unit/${encodeURIComponent(k.unit.id)}` : undefined} />
             ))}
           </div>
-          <span className="text-center text-body-sm text-on-surface-variant">Inspeksi dibuka dari label QR atau kode unit, agar dilakukan di lokasi unit. Ketuk kartu untuk data & riwayat unit.</span>
+          <span className="text-center text-body-sm text-on-surface-variant">Inspeksi dibuka dari label QR atau kode unit, agar dilakukan di lokasi unit. Ketuk kartu untuk data & arsip unit.</span>
         </section>
       )}
 

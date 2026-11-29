@@ -660,7 +660,7 @@ function DashboardUtama({ periode: periodeDash }: { periode: PeriodeDashboard })
         {ujiKunci && <KualitasHighlight kunci={ujiKunci} />}
         {ujiKunci && app.can('/laporan/kualitas') && (
           <Link to="/laporan/kualitas" className={buttonVariants({ variant: 'glass' })}>
-            Riwayat kualitas harian
+            Arsip kualitas harian
           </Link>
         )}
       </Sheet>
@@ -855,7 +855,7 @@ function KartuPumpTest({ periode }: { periode: PeriodeDashboard }) {
         </div>
         {app.can('/laporan/pump-test') && (
           <Link to="/laporan/pump-test" className="touch-44 flex shrink-0 items-center gap-0.5 text-body-sm font-semibold text-primary">
-            Riwayat
+            Arsip
             <ChevronRight aria-hidden="true" className="size-4" />
           </Link>
         )}
@@ -1040,7 +1040,7 @@ function KartuTakaran({ hariIni }: { hariIni: string }) {
       className="animate-entrance-5"
       action={
         <Link to={app.can('/laporan/takaran') ? '/laporan/takaran' : '/takaran'} className="touch-44 flex items-center gap-0.5 whitespace-nowrap text-xs font-bold text-primary">
-          Riwayat <ChevronRight aria-hidden="true" className="size-4" />
+          Arsip <ChevronRight aria-hidden="true" className="size-4" />
         </Link>
       }
     >

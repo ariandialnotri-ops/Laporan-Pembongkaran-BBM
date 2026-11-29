@@ -117,7 +117,7 @@ function Form({ unit, tipe }: { unit: AparUnit; tipe: AparTipe }) {
         ],
         aksi: [
           { to: '/apar/inspeksi', label: 'Pindai unit berikutnya' },
-          { to: '/laporan/apar', label: 'Riwayat inspeksi APAR' },
+          { to: '/laporan/apar', label: 'Arsip inspeksi APAR' },
         ],
       })
     } catch (e) {
@@ -176,7 +176,7 @@ function Form({ unit, tipe }: { unit: AparUnit; tipe: AparTipe }) {
       )}
 
       <Link to={`/apar/unit/${encodeURIComponent(unit.id)}`} className="text-center text-body-sm font-semibold text-primary">
-        Lihat data & riwayat unit
+        Lihat data & arsip unit
       </Link>
       {guard.dialog}
     </div>
