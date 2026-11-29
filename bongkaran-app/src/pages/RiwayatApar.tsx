@@ -66,6 +66,7 @@ export function RiwayatApar() {
       <div className="animate-entrance-2">
         <RecordTable
           title="Inspeksi APAR & APAB"
+          tabelDiHp
           rows={rows}
           total={all.length}
           cols={COLS}

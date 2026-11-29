@@ -576,7 +576,7 @@ export function RiwayatTotalizer() {
         <Loading />
       ) : (
         <div className="animate-entrance-2">
-          <RecordTable title="Totalizer per shift" rows={rows} total={rows.length} cols={cols} rowKey={(x) => x.r.id} onRow={(x) => setBuka(buka === x.r.id ? null : x.r.id)} empty="Belum ada catatan totalizer bulan ini." />
+          <RecordTable title="Totalizer per shift" rows={rows} total={rows.length} cols={cols} rowKey={(x) => x.r.id} onRow={(x) => setBuka(buka === x.r.id ? null : x.r.id)} empty="Belum ada catatan totalizer bulan ini." tabelDiHp />
         </div>
       )}
       {terbuka && (

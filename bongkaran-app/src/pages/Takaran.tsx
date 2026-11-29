@@ -481,6 +481,7 @@ export function RiwayatTakaran() {
       <div className="animate-entrance-3">
         <RecordTable
           title="Uji takaran 20 L"
+          tabelDiHp
           rows={rows}
           total={diRentang.length}
           cols={cols}

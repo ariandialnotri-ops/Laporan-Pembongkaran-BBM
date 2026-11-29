@@ -167,7 +167,7 @@ export function RiwayatBongkaran() {
         </span>
       </GlassCard>
       <div className="animate-entrance-2">
-        <RecordTable title="Pembongkaran MT" rows={rows} total={app.reports.length} cols={COLS} rowKey={(r) => r.id} to={(r) => `/input/${r.id}`} rowClass={(r) => (r.id === baru ? BARIS_BARU : undefined)} empty="Tidak ada bongkaran pada rentang ini." />
+        <RecordTable title="Pembongkaran MT" rows={rows} total={app.reports.length} cols={COLS} rowKey={(r) => r.id} to={(r) => `/input/${r.id}`} rowClass={(r) => (r.id === baru ? BARIS_BARU : undefined)} empty="Tidak ada bongkaran pada rentang ini." tabelDiHp />
       </div>
     </div>
   )

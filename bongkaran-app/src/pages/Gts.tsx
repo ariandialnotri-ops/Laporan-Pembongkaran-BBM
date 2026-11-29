@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { RecordTable } from '@/components/bongkaran/record-table'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Camera, ChevronRight, LoaderCircle, Save, ScanEye, Send, Trash2 } from 'lucide-react'
@@ -412,6 +413,7 @@ export function LaporanGts() {
   const lewat = status.filter((s) => s !== 'nanti').length
   const lengkap = status.filter((s) => s === 'sudah').length
   const bolehHapus = app.role === 'abh' || app.role === 'pengawas'
+  const adaFoto = data.some((r) => FOTO_GTS.some((f) => r.data.foto?.[f.key]?.length))
 
   const hapus = async (r: GtsRecord) => {
     if (!(await konfirmasi({ judul: 'Hapus sampling?', pesan: <>Sampling <b>{r.jenis} {r.data.nopol}</b> akan dihapus dari arsip Guard Tour.</> }))) return
@@ -460,37 +462,72 @@ export function LaporanGts() {
         </div>
       )}
 
-      <section aria-labelledby="lgts-daftar" className="flex flex-col gap-space-sm">
-        <SectionHeader id="lgts-daftar" title={`Sampling (${data.length})`} />
-        {!data.length && (
-          <GlassCard level={1} className="p-space-md text-center text-body-md text-on-surface-variant">
-            Belum ada sampling pada tanggal ini.
-          </GlassCard>
-        )}
-        {[...data]
-          .sort((a, b) => a.slot - b.slot || a.createdAt - b.createdAt)
-          .map((r) => (
-            <GlassCard key={r.id} level={2} className="flex flex-col gap-space-sm p-space-md">
-              <div className="flex items-start justify-between gap-space-sm">
-                <span className="flex min-w-0 flex-col">
-                  <span className="tabular text-tag uppercase text-on-surface-variant">
-                    Slot {labelSlot(r.slot)} · {r.data.jam}
+      <section aria-label="Daftar sampling" className="flex flex-col gap-space-sm">
+        {/* Foto hanya ada di catatan lama (catatan baru mengirim foto lewat WhatsApp). */}
+        <RecordTable
+          title="Sampling penyaluran subsidi"
+          rows={[...data].sort((a, b) => a.slot - b.slot || a.createdAt - b.createdAt)}
+          total={data.length}
+          rowKey={(r) => r.id}
+          rowClass={(r) => (r.data.sesuai === 'Tidak sesuai' ? 'bg-error-container/30' : undefined)}
+          empty="Belum ada sampling pada tanggal ini."
+          tabelDiHp
+          cols={[
+            {
+              header: 'Slot',
+              cell: (r) => (
+                <span className="tabular flex flex-col whitespace-nowrap">
+                  <span>{labelSlot(r.slot)}</span>
+                  <span className="text-on-surface-variant">
+                    {r.data.jam}
                     {r.data.shift ? ` · Shift ${r.data.shift}` : ''}
                   </span>
-                  <span className="tabular text-body-md font-bold text-on-surface">
-                    {r.data.nopol}
-                    {r.data.jenisKendaraan ? ` · ${r.data.jenisKendaraan}` : ''}
-                  </span>
-                  <span className="text-body-sm text-on-surface-variant">
-                    {r.data.produk}
-                    {r.data.liter ? ` · ${parseAngka(r.data.liter) ?? r.data.liter} L` : ''} · {r.data.petugas}
-                    {r.data.catatan ? ` · ${r.data.catatan}` : ''}
-                  </span>
-                  {r.data.sesuai === 'Tidak sesuai' && <span className="text-body-sm font-semibold text-error">Tidak sesuai ketentuan{r.data.keterangan ? `: ${r.data.keterangan}` : ''}</span>}
                 </span>
-                <span className="flex items-center gap-1">
-                  <Pill tone={r.jenis === 'JBT' ? 'cyan' : 'primary'}>{r.jenis}</Pill>
-                  {r.data.sesuai && <Pill tone={r.data.sesuai === 'Sesuai' ? 'success' : 'error'}>{r.data.sesuai}</Pill>}
+              ),
+            },
+            { header: 'Nopol', cell: (r) => <span className="tabular whitespace-nowrap font-semibold">{r.data.nopol}</span> },
+            { header: 'Jenis', cell: (r) => <Pill tone={r.jenis === 'JBT' ? 'cyan' : 'primary'}>{r.jenis}</Pill> },
+            {
+              header: 'Kesesuaian',
+              cell: (r) =>
+                r.data.sesuai ? (
+                  <span className="flex min-w-28 flex-col gap-1">
+                    <Pill tone={r.data.sesuai === 'Sesuai' ? 'success' : 'error'}>{r.data.sesuai}</Pill>
+                    {r.data.sesuai === 'Tidak sesuai' && r.data.keterangan && <span className="text-error">{r.data.keterangan}</span>}
+                  </span>
+                ) : (
+                  '-'
+                ),
+            },
+            { header: 'Kendaraan', cell: (r) => <span className="whitespace-nowrap">{r.data.jenisKendaraan || '-'}</span> },
+            { header: 'Produk', cell: (r) => <span className="whitespace-nowrap">{r.data.produk}</span> },
+            { header: 'Liter', align: 'right', cell: (r) => (r.data.liter ? `${parseAngka(r.data.liter) ?? r.data.liter}` : '-') },
+            ...(adaFoto
+              ? [
+                {
+                  header: 'Foto',
+                  cell: (r: GtsRecord) => (
+                    <span className="flex gap-1">
+                      {FOTO_GTS.map((f) => {
+                        const p = r.data.foto?.[f.key]?.[0]
+                        const src = p ? srcOf(p) : undefined
+                        return src ? (
+                          <a key={f.key} href={src} target="_blank" rel="noreferrer" title={f.label}>
+                            <img src={src} alt={`${f.label} ${r.data.nopol}`} className="size-10 rounded-md bg-black object-cover" />
+                          </a>
+                        ) : null
+                      })}
+                    </span>
+                  ),
+                },
+                ]
+              : []),
+            { header: 'Petugas', cell: (r) => <span className="whitespace-nowrap">{r.data.petugas}</span> },
+            { header: 'Catatan', cell: (r) => r.data.catatan || '-', className: 'min-w-40' },
+            {
+              header: 'Aksi',
+              cell: (r) => (
+                <span className="flex items-center">
                   <a
                     href={`https://wa.me/?text=${encodeURIComponent(teksWaGts(r, app.settings, r.data.jam < '06:00' ? tanggalBesok(r.tanggal) : r.tanggal, zonaWaktu()))}`}
                     target="_blank"
@@ -506,29 +543,10 @@ export function LaporanGts() {
                     </Button>
                   )}
                 </span>
-              </div>
-              {FOTO_GTS.some((f) => r.data.foto?.[f.key]?.length) && (
-                <div className="grid grid-cols-3 gap-space-xs">
-                  {FOTO_GTS.map((f) => {
-                    const p = r.data.foto?.[f.key]?.[0]
-                    const src = p ? srcOf(p) : undefined
-                    return (
-                      <figure key={f.key} className="flex flex-col gap-1">
-                        {src ? (
-                          <a href={src} target="_blank" rel="noreferrer">
-                            <img src={src} alt={`${f.label} ${r.data.nopol}`} className="aspect-[3/4] w-full rounded-md bg-black object-cover" />
-                          </a>
-                        ) : (
-                          <span className="aspect-[3/4] w-full rounded-md bg-surface-container" />
-                        )}
-                        <figcaption className="text-center text-xs text-on-surface-variant">{f.label.replace('Foto ', '')}</figcaption>
-                      </figure>
-                    )
-                  })}
-                </div>
-              )}
-            </GlassCard>
-          ))}
+              ),
+            },
+          ]}
+        />
       </section>
     </div>
   )

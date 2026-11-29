@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ChevronRight, EyeOff, LoaderCircle, LockKeyhole, Megaphone, Send } from 'lucide-react'
+import { RecordTable } from '@/components/bongkaran/record-table'
 import { ChipFilter } from '@/components/bongkaran/chip-filter'
 import { CheckRow, Choice, Field } from '@/components/bongkaran/form-bits'
 import { FotoWajib, type FotoLokal } from '@/components/bongkaran/foto-lokal'
@@ -237,27 +238,22 @@ export function LaporanWbs() {
         />
         <ErrorBox text={error} />
       </GlassCard>
-      {!rows.length ? (
-        <GlassCard level={1} className="p-space-md text-center text-body-md text-on-surface-variant">
-          Belum ada laporan.
-        </GlassCard>
-      ) : (
-        <GlassCard level={2} className="flex flex-col divide-y divide-outline-variant/40 overflow-hidden">
-          {rows.map((r) => (
-            <Link key={r.id} to={`/laporan/wbs/${encodeURIComponent(r.id)}`} className="flex min-h-16 items-center gap-space-sm px-space-md py-space-sm active:bg-surface-container-low">
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="tabular text-tag uppercase text-on-surface-variant">
-                  {r.id} · {formatTanggalIso(r.createdAt.slice(0, 10))}
-                </span>
-                <span className="text-body-md font-semibold text-on-surface">{kategoriWbs(r.data.kategori)?.label ?? r.data.kategori}</span>
-                <span className="truncate text-body-sm text-on-surface-variant">{r.data.uraian}</span>
-              </span>
-              <Pill tone={statusWbs(r.status).tone}>{statusWbs(r.status).label}</Pill>
-              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
-            </Link>
-          ))}
-        </GlassCard>
-      )}
+      <RecordTable
+        title="Laporan WBS"
+        rows={rows}
+        total={recs.length}
+        rowKey={(r) => r.id}
+        to={(r) => `/laporan/wbs/${encodeURIComponent(r.id)}`}
+        empty="Belum ada laporan."
+        tabelDiHp
+        cols={[
+          { header: 'Tanggal', cell: (r) => <span className="tabular whitespace-nowrap">{formatTanggalIso(r.createdAt.slice(0, 10))}</span> },
+          { header: 'Kategori', cell: (r) => <span className="font-semibold">{kategoriWbs(r.data.kategori)?.label ?? r.data.kategori}</span>, className: 'min-w-40' },
+          { header: 'Status', cell: (r) => <Pill tone={statusWbs(r.status).tone}>{statusWbs(r.status).label}</Pill> },
+          { header: 'Uraian', cell: (r) => <span className="line-clamp-2">{r.data.uraian}</span>, className: 'min-w-56' },
+          { header: 'No. laporan', cell: (r) => <span className="tabular whitespace-nowrap text-on-surface-variant">{r.id}</span> },
+        ]}
+      />
     </div>
   )
 }

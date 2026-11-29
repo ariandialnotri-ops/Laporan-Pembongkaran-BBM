@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { RecordTable } from '@/components/bongkaran/record-table'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
 import { Camera, Droplet, LoaderCircle, Send, Trash2 } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
@@ -8,7 +9,6 @@ import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { PilihHarian } from '@/components/bongkaran/pilih-harian'
-import { SectionHeader } from '@/components/bongkaran/section-header'
 import { SimpanBaris } from '@/components/bongkaran/simpan-baris'
 import { TangkiBelumAda } from '@/components/bongkaran/stok-gate'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -376,8 +376,7 @@ export function LaporanAir() {
         <ErrorBox text={error} />
       </GlassCard>
 
-      <section aria-labelledby="lair-daftar" className="flex flex-col gap-space-sm">
-        <SectionHeader id="lair-daftar" title={`Pengecekan (${data.length})`} />
+      <section aria-label="Daftar pengecekan water content" className="flex flex-col gap-space-sm">
         {recs === null ? (
           <Loading />
         ) : !data.length ? (
@@ -385,57 +384,66 @@ export function LaporanAir() {
             Belum ada pengecekan water content pada bulan ini.
           </GlassCard>
         ) : (
-          data.map((r) => {
-            const berair = tangkiBerair(r, TANKS).length > 0
-            return (
-              <GlassCard key={r.id} level={2} className={cn('flex flex-col gap-space-sm p-space-md', berair && 'border border-error/40')}>
-                <div className="flex items-start justify-between gap-space-sm">
-                  <span className="flex min-w-0 flex-col">
-                    <span className="text-body-md font-bold text-on-surface">
-                      {formatTanggalIso(r.tanggal)} · {shiftLabel(r.shift).split(' (')[0]}
+          <RecordTable
+            title="Pengecekan water content"
+            rows={data}
+            total={data.length}
+            rowKey={(r) => r.id}
+            rowClass={(r) => (tangkiBerair(r, TANKS).length ? 'bg-error-container/30' : undefined)}
+            empty="Belum ada pengecekan water content pada bulan ini."
+            tabelDiHp
+            cols={[
+              {
+                header: 'Tanggal',
+                cell: (r) => (
+                  <span className="tabular flex flex-col whitespace-nowrap">
+                    <span>{formatTanggalIso(r.tanggal)}</span>
+                    <span className="text-on-surface-variant">
+                      {shiftLabel(r.shift).split(' (')[0]} · {r.data.jam}
                       {r.data.terlambat ? ' · terlambat' : ''}
                     </span>
-                    <span className="text-body-sm text-on-surface-variant">
-                      {r.data.petugas || '-'} · {r.data.jam}
-                      {r.data.catatan ? ` · ${r.data.catatan}` : ''}
+                  </span>
+                ),
+              },
+              { header: 'Hasil', cell: (r) => (tangkiBerair(r, TANKS).length ? <Pill tone="error">Ada air</Pill> : <Pill tone="success">Nihil</Pill>) },
+              ...TANKS.map((t) => ({
+                header: namaTangki(t),
+                cell: (r: AirRecord) => {
+                  const x = r.data.tangki[t.id]
+                  const st = statusAir(x)
+                  const foto = x?.foto[0]
+                  const src = foto ? srcOf(foto) : undefined
+                  return (
+                    <span className="flex min-w-28 items-center gap-2">
+                      {src && (
+                        <a href={src} target="_blank" rel="noreferrer" className="shrink-0">
+                          <img src={src} alt={`Pasta air ${namaTangki(t)}`} className="size-10 rounded-md object-cover" />
+                        </a>
+                      )}
+                      <span className="flex flex-col">
+                        <span className={cn('tabular whitespace-nowrap font-bold', st === 'ada' ? 'text-error' : st === 'nihil' ? 'text-on-tertiary-fixed-variant' : 'text-on-surface-variant')}>{keteranganMm(x, t)}</span>
+                        {x?.tindakan && <span className="text-on-surface-variant">{x.tindakan}</span>}
+                      </span>
                     </span>
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Pill tone={berair ? 'error' : 'success'}>{berair ? 'Ada air' : 'Nihil'}</Pill>
-                    {bolehHapus && (
-                      <Button variant="ghost" size="icon" aria-label="Hapus" onClick={() => void hapus(r)}>
-                        <Trash2 aria-hidden="true" />
-                      </Button>
-                    )}
-                  </span>
-                </div>
-                <div className="flex flex-col divide-y divide-outline-variant/40 rounded-md bg-surface-container-low/60">
-                  {TANKS.map((t) => {
-                    const x = r.data.tangki[t.id]
-                    const st = statusAir(x)
-                    const foto = x?.foto[0]
-                    const src = foto ? srcOf(foto) : undefined
-                    return (
-                      <div key={t.id} className="flex items-center gap-space-sm px-space-sm py-space-xs">
-                        {src ? (
-                          <a href={src} target="_blank" rel="noreferrer" className="shrink-0">
-                            <img src={src} alt={`Pasta air ${namaTangki(t)}`} className="size-12 rounded-md object-cover" />
-                          </a>
-                        ) : (
-                          <span className="size-12 shrink-0 rounded-md bg-surface-container" />
-                        )}
-                        <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="text-body-sm font-semibold text-on-surface">{namaTangki(t)}</span>
-                          {x?.tindakan && <span className="text-body-sm text-on-surface-variant">Tindakan: {x.tindakan}</span>}
-                        </span>
-                        <span className={cn('tabular shrink-0 text-body-sm font-bold', st === 'ada' ? 'text-error' : st === 'nihil' ? 'text-on-tertiary-fixed-variant' : 'text-on-surface-variant')}>{keteranganMm(x, t)}</span>
-                      </div>
-                    )
-                  })}
-                </div>
-              </GlassCard>
-            )
-          })
+                  )
+                },
+              })),
+              { header: 'Petugas', cell: (r) => <span className="whitespace-nowrap">{r.data.petugas || '-'}</span> },
+              { header: 'Catatan', cell: (r) => r.data.catatan || '-', className: 'min-w-40' },
+              ...(bolehHapus
+                ? [
+                    {
+                      header: 'Hapus',
+                      cell: (r: AirRecord) => (
+                        <Button variant="ghost" size="icon" aria-label={`Hapus water content ${formatTanggalIso(r.tanggal)}`} onClick={() => void hapus(r)}>
+                          <Trash2 aria-hidden="true" />
+                        </Button>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         )}
       </section>
     </div>

@@ -980,6 +980,7 @@ export function RiwayatHenti() {
       <div className="animate-entrance-2">
         <RecordTable
           title="Stop Penyaluran"
+          tabelDiHp
           rows={rows}
           total={all.length}
           cols={COLS_HENTI}

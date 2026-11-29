@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Check, ChevronRight, Plus, Send, Trash2, Zap } from 'lucide-react'
+import { Check, Plus, Send, Trash2, Zap } from 'lucide-react'
+import { RecordTable } from '@/components/bongkaran/record-table'
 import { Field } from '@/components/bongkaran/form-bits'
 import { FotoWajib, type FotoLokal } from '@/components/bongkaran/foto-lokal'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
@@ -76,32 +77,33 @@ export function GroundingMenu() {
         <ErrorBox text={error} />
       </GlassCard>
 
-      <section aria-labelledby="gr-riwayat" className="flex flex-col gap-space-sm">
-        <SectionHeader id="gr-riwayat" title={`Arsip pengukuran (${urut.length})`} />
+      <section aria-label="Arsip pengukuran grounding" className="flex flex-col gap-space-sm">
         {recs === null ? (
           <Loading />
-        ) : !urut.length ? (
-          <GlassCard level={1} className="p-space-md text-center text-body-sm text-on-surface-variant">
-            Belum ada pengukuran.
-          </GlassCard>
-        ) : (
-          <GlassCard level={2} className="flex flex-col divide-y divide-outline-variant/40 overflow-hidden">
-            {urut.map((r) => {
-              const x = ringkasGrounding(r.data)
-              return (
-                <Link key={r.id} to={`/grounding/${r.tanggal}`} className="flex items-center gap-space-sm px-space-md py-space-sm active:bg-surface-container-low">
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-body-md font-semibold text-on-surface">{formatTanggalIso(r.tanggal)}</span>
-                    <span className="truncate text-body-sm text-on-surface-variant">
-                      {x.diukur} titik diukur · alat {r.data.alat || '-'} · {r.data.petugas}
-                    </span>
-                  </span>
-                  {x.buruk ? <Pill tone="error">{x.buruk} di atas {r.data.batasOhm} Ω</Pill> : <Pill tone="success">Semua baik</Pill>}
-                  <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
-                </Link>
-              )
-            })}
-          </GlassCard>
+) : (
+          <RecordTable
+            title="Pengukuran grounding"
+            rows={urut}
+            total={urut.length}
+            rowKey={(r) => r.id}
+            to={(r) => `/grounding/${r.tanggal}`}
+            rowClass={(r) => (ringkasGrounding(r.data).buruk ? 'bg-error-container/30' : undefined)}
+            empty="Belum ada pengukuran."
+            tabelDiHp
+            cols={[
+              { header: 'Tanggal', cell: (r) => <span className="tabular whitespace-nowrap">{formatTanggalIso(r.tanggal)}</span> },
+              {
+                header: 'Hasil',
+                cell: (r) => {
+                  const x = ringkasGrounding(r.data)
+                  return x.buruk ? <Pill tone="error">{x.buruk} di atas {r.data.batasOhm} Ω</Pill> : <Pill tone="success">Semua baik</Pill>
+                },
+              },
+              { header: 'Titik diukur', align: 'right', cell: (r) => ringkasGrounding(r.data).diukur },
+              { header: 'Alat', cell: (r) => <span className="whitespace-nowrap">{r.data.alat || '-'}</span> },
+              { header: 'Petugas', cell: (r) => <span className="whitespace-nowrap">{r.data.petugas || '-'}</span> },
+            ]}
+          />
         )}
       </section>
     </div>

@@ -141,6 +141,7 @@ export function RiwayatKualitas() {
       <div className="animate-entrance-2">
         <RecordTable
           title="Kualitas Harian"
+          tabelDiHp
           rows={rows}
           total={all.length}
           cols={COLS}

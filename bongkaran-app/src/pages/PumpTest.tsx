@@ -101,7 +101,7 @@ export function RiwayatPumpTest() {
       )}
 
       <div className="animate-entrance-3">
-        <RecordTable title="Arsip Pump Test" rows={rows} total={bulanIni.length} cols={COLS} rowKey={(x) => x.key} rowClass={(x) => (x.lewat ? BARIS_ORANYE : undefined)} empty="Belum ada pump test pada bulan ini." />
+        <RecordTable title="Arsip Pump Test" rows={rows} total={bulanIni.length} cols={COLS} rowKey={(x) => x.key} rowClass={(x) => (x.lewat ? BARIS_ORANYE : undefined)} empty="Belum ada pump test pada bulan ini." tabelDiHp />
       </div>
     </div>
   )
