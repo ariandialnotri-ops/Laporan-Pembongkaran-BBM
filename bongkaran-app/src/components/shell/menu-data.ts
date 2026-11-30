@@ -5,6 +5,7 @@
  */
 import {
   Archive,
+  TrendingDown,
   Ban,
   Banknote,
   Beaker,
@@ -130,6 +131,8 @@ export function useMenu(): GrupMenu[] {
   const adaOpsLingkungan = opsGrup.some((g) => g.judul === 'Pantauan lingkungan')
 
   const nTerbuka = Object.keys(terbuka).filter((p) => app.can(p)).length
+  // Bongkaran bulan ini dengan transport loss (nilai negatif).
+  const lossBulan = app.reports.filter((r) => r.status !== 'draft' && r.tanggal >= bulan && typeof r.transportLoss === 'number' && r.transportLoss < 0).length
 
   const grup: GrupMenu[] = [
     { key: 'dashboard', label: 'Dashboard', href: '/', icon: ChartNoAxesCombined, desc: 'Ringkasan operasional SPBU', items: [] },
@@ -263,7 +266,7 @@ export function useMenu(): GrupMenu[] {
       label: 'Delivery',
       href: '/delivery',
       icon: Route,
-      desc: 'Plan pengiriman dan tracking SO & LO',
+      desc: 'Plan pengiriman, tracking SO & LO, dan dashboard losses',
       items: [
         {
           to: '/plan', ilustrasi: 'plan' as const,
@@ -273,6 +276,15 @@ export function useMenu(): GrupMenu[] {
           desc: 'Permintaan MS2, nomor SO & LO per produk, dan tahap pengiriman sampai closed',
           status: besok ? 'Plan besok belum dibuat' : proses ? `${proses} LO belum terbit` : kirim ? `${kirim} LO sedang dikirim` : `${loAktif} LO aktif`,
           badge: (besok ? 1 : 0) + proses,
+        },
+        {
+          to: '/losses', ilustrasi: 'bongkar' as const,
+          path: '/losses',
+          icon: TrendingDown,
+          title: 'Dashboard Losses',
+          desc: 'Transport loss & discharge loss bongkaran, ranking loss tertinggi per supir dan nopol MT',
+          status: lossBulan ? `${lossBulan} bongkaran loss bulan ini` : 'Ranking supir & nopol MT',
+          nada: lossBulan ? 'pengingat' : 'ok',
         },
       ],
     },

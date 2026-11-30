@@ -62,6 +62,7 @@ const PAGES: { href: string; title: string; parent: string }[] = [
   { href: '/laporan/riwayat', title: 'Arsip', parent: '/laporan' },
   { href: '/laporan/export', title: 'Export File', parent: '/laporan' },
   { href: '/laporan/arsip', title: 'Arsip Foto', parent: '/laporan' },
+  { href: '/losses', title: 'Dashboard Losses', parent: '/delivery' },
   { href: '/laporan/persediaan', title: 'Catatan Persediaan BBM', parent: '/laporan/export' },
   { href: '/laporan/ba', title: 'Berita Acara', parent: '/laporan' },
   { href: '/laporan/bongkaran', title: 'Arsip Pembongkaran MT', parent: '/laporan/riwayat' },

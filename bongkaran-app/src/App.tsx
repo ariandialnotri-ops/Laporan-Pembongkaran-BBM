@@ -60,6 +60,7 @@ const MenuFinance = lazy(() => import('@/pages/MenuGrup').then((m) => ({ default
 const MenuReport = lazy(() => import('@/pages/MenuGrup').then((m) => ({ default: m.MenuReport })))
 const MenuRiwayat = lazy(() => import('@/pages/MenuGrup').then((m) => ({ default: m.MenuRiwayat })))
 const MenuExport = lazy(() => import('@/pages/MenuGrup').then((m) => ({ default: m.MenuExport })))
+const DashboardLosses = lazy(() => import('@/pages/DashboardLosses').then((m) => ({ default: m.DashboardLosses })))
 const ArsipFoto = lazy(() => import('@/pages/ArsipFoto').then((m) => ({ default: m.ArsipFoto })))
 const HalamanKaleng = lazy(() => import('@/pages/MenuGrup').then((m) => ({ default: m.HalamanKaleng })))
 const OpsMenu = lazy(() => import('@/pages/Operasional').then((m) => ({ default: m.OpsMenu })))
@@ -170,6 +171,7 @@ function Gate() {
           <Route path="/input" element={<Navigate to="/operation" replace />} />
           <Route path="/operation" element={<MenuOperation />} />
           <Route path="/delivery" element={<MenuGrup grup="delivery" />} />
+          <Route path="/losses" element={<DashboardLosses />} />
           <Route path="/hsse" element={<MenuGrup grup="hsse" />} />
           <Route path="/patrol" element={<MenuPatrol />} />
           <Route path="/finance" element={<MenuFinance />} />
