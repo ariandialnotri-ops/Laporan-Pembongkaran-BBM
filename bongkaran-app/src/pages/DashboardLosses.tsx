@@ -178,7 +178,7 @@ export function DashboardLosses() {
         <GlassCard level={2} className="animate-entrance-3 flex flex-col gap-space-sm p-space-md">
           <div className="flex flex-wrap items-baseline justify-between gap-x-space-sm">
             <h2 className="text-body-lg font-bold text-on-surface">
-              {top.length < 10 ? `Top ${top.length}` : 'Top 10'} {namaJenis.toLowerCase()} per {dasar === 'supir' ? 'supir' : 'nopol'}
+              Grafik {namaJenis.toLowerCase()} per {dasar === 'supir' ? 'supir' : 'nopol'}
             </h2>
             <ChipFilter label="Urutkan" value={urut} onChange={setUrut} options={[{ value: 'liter' as const, label: 'Liter' }, { value: 'persen' as const, label: '% dari DO' }]} />
           </div>
@@ -229,8 +229,8 @@ export function DashboardLosses() {
 
       <div className="animate-entrance-4">
         <RecordTable
-          title={`Ranking ${namaJenis.toLowerCase()} per ${dasar === 'supir' ? 'supir' : 'nopol'}`}
-          rows={grup.map((g, i) => ({ ...g, rank: i + 1 }))}
+          title={`Top 10 ${namaJenis.toLowerCase()} per ${dasar === 'supir' ? 'supir' : 'nopol'}`}
+          rows={grup.slice(0, 10).map((g, i) => ({ ...g, rank: i + 1 }))}
           total={grup.length}
           rowKey={(g) => g.kunci}
           onRow={(g) => setPilih(pilih === g.kunci ? null : g.kunci)}
