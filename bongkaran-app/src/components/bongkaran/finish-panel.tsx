@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { CircleCheck, Clock, Copy, Download, FileSpreadsheet, FileText, ImageIcon, LoaderCircle, RotateCcw, Send, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { ExportKind } from '@/lib/report/export'
-import { Field, Ladder } from '@/components/bongkaran/form-bits'
-import { SignersSection } from '@/components/bongkaran/sop-steps'
+import { Ladder } from '@/components/bongkaran/form-bits'
+import { Tanya as Field } from '@/components/insiden/form-ui'
 import { StatusBanner } from '@/components/bongkaran/status-banner'
 import { TandaRevisi } from '@/components/ui/tanda-revisi'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -12,7 +12,6 @@ import { Pill } from '@/components/ui/pill'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
-import { useApp } from '@/lib/app-state'
 import { formatTanggalIso } from '@/lib/date'
 import { formatLiter, formatNumber, formatSigned, parseAngka } from '@/lib/format'
 import { shiftLabel } from '@/lib/shift'
@@ -77,20 +76,7 @@ export function FinishPanel({
   generating: ExportKind | null
   waText: string
 }) {
-  const toast = useToast()
-  const app = useApp()
-  const [copied, setCopied] = useState(false)
-  const [format, setFormat] = useState<ExportKind>(formatAwal)
-  const pilihFormat = (v: string) => {
-    setFormat(v as ExportKind)
-    try {
-      localStorage.setItem(KUNCI_FORMAT, v)
-    } catch {
-      // abaikan
-    }
-  }
   const unduh: Record<ExportKind, () => void> = { xlsx: onXlsx, 'pdf-ba': onPdfBa, pdf: onPdf, jpg: onJpg }
-  const fmt = FORMAT_BA.find((f) => f.kind === format)!
   // Lama proses: mulai tahap 1 (laporan dibuat) sampai laporan ditutup; draf dihitung sampai saat ini.
   const [sekarang] = useState(() => Date.now())
   const lama = lamaProses({ createdAt: report.createdAt, finishedAt: report.finishedAt, status: report.status }, sekarang)
@@ -98,10 +84,7 @@ export function FinishPanel({
   const x = evaluation.derived
   const anomaly = evaluation.densityAnomaly || report.status === 'anomali'
   const finished = report.status !== 'draft'
-  // Closing = sudah ditandatangani pengawas & ABH; hanya pengawas/ABH yang dapat menandatangani slot itu.
-  const kurangClosing = TTD_CLOSING.filter((k) => !d.ttd?.[k]?.img)
-  const closing = finished && kurangClosing.length === 0
-  const bolehTtdClosing = ['abh', 'pengawas'].includes(app.role ?? '')
+  const closing = finished && TTD_CLOSING.every((k) => d.ttd?.[k]?.img)
   const densityOk = x.densityResults.length > 0 && x.densityResults.every((r) => r.ok)
   const rules = effectiveRules(settings.rules)
   const lewat = (v: number | null, batas: number) => v !== null && Math.abs(v) > batas
@@ -119,27 +102,11 @@ export function FinishPanel({
   )
   const merah = (on: boolean) => cn('flex flex-col gap-space-xs rounded-lg', on && 'bg-error-container/40 p-space-xs ring-2 ring-error')
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(waText)
-    } catch {
-      const ta = document.createElement('textarea')
-      ta.value = waText
-      document.body.appendChild(ta)
-      ta.select()
-      document.execCommand('copy')
-      document.body.removeChild(ta)
-    }
-    setCopied(true)
-    toast('Teks laporan disalin')
-    setTimeout(() => setCopied(false), 1800)
-  }
-
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-tag uppercase text-primary">Finish proses</span>
+          <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Selesaikan bongkaran</span>
           {finished && (closing ? <Pill tone="success">Closing</Pill> : <Pill tone="neutral">Belum closing</Pill>)}
           {report.status === 'anomali' && <Pill tone="error">Anomali</Pill>}
           {!finished && <Pill>Belum ditutup</Pill>}
@@ -155,7 +122,7 @@ export function FinishPanel({
               <Clock className="size-5" />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">{finished ? 'Lama proses bongkaran' : 'Berjalan sejak tahap 1'}</span>
+              <span className="text-body-sm font-semibold text-on-surface">{finished ? 'Lama proses bongkaran' : 'Berjalan sejak tahap 1'}</span>
               <span className="tabular text-body-sm text-on-surface-variant">
                 Mulai {formatTanggalIso(tglIso(report.createdAt))}, {jamMenit(report.createdAt)}
                 {report.finishedAt ? ` → selesai ${tglIso(report.finishedAt) === tglIso(report.createdAt) ? '' : `${formatTanggalIso(tglIso(report.finishedAt))}, `}${jamMenit(report.finishedAt)}` : ''}
@@ -172,7 +139,7 @@ export function FinishPanel({
       </GlassCard>
 
       <GlassCard level={2} className="animate-entrance-2 flex flex-col gap-space-md p-space-md">
-        <span className="text-tag uppercase text-primary">Rekap quantity</span>
+        <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Rekap quantity</span>
         {transportLebih && (
           <StatusBanner
             tone="error"
@@ -198,7 +165,7 @@ export function FinishPanel({
           ]}
           total={['Discharge gain/loss', x.gainLoss !== null ? `${formatSigned(x.gainLoss, 0, ' L')} (${formatSigned(x.gainLossPct ?? 0, 2, '%')} dari volume DO)` : '-']}
         />
-        <span className="text-tag uppercase text-on-surface-variant">Selisih ATG vs deepstick</span>
+        <span className="text-body-md font-semibold text-on-surface">Selisih ATG vs deepstick</span>
         <Ladder
           rows={[
             ['Sebelum: ATG / deepstick', `${mm(d.atgBefore.tinggi)} / ${mm(d.dipBeforeMm)}`],
@@ -233,24 +200,6 @@ export function FinishPanel({
         </fieldset>
       </GlassCard>
 
-      {finished && !closing && (
-        <StatusBanner
-          tone="warn"
-          title={`Belum closing: menunggu tanda tangan ${kurangClosing.map((k) => (k === 'abh' ? 'ABH' : 'pengawas')).join(' & ')}`}
-          detail="Laporan berstatus Closing setelah ditandatangani pengawas dan ABH. Berita Acara tetap dapat diunduh sekarang (mis. oleh kepala shift)."
-        />
-      )}
-      {finished && (
-        <SignersSection
-          report={report}
-          setData={setData}
-          readOnly={readOnly}
-          bolehTtd={bolehTtdClosing}
-          keys={['pengawas', 'abh']}
-          title="Tanda tangan pengawas & ABH (closing)"
-        />
-      )}
-
       {!finished ? (
         <Button size="lg" variant={anomaly ? 'danger' : 'primary'} className="w-full" onClick={() => onFinish(anomaly ? 'anomali' : 'selesai')}>
           {anomaly ? <TriangleAlert aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
@@ -258,54 +207,8 @@ export function FinishPanel({
         </Button>
       ) : (
         <>
-          <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-            <span className="text-tag uppercase text-primary">Berita Acara Pembongkaran (Q&Q)</span>
-            <Field label="Pilih format unduhan" htmlFor="format-ba">
-              <Select value={format} onValueChange={pilihFormat} disabled={generating !== null}>
-                <SelectTrigger id="format-ba" className="[&_.fmt-desc]:hidden">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {FORMAT_BA.map((f) => (
-                    <SelectItem key={f.kind} value={f.kind}>
-                      <span className="flex items-center gap-2.5">
-                        <f.icon aria-hidden="true" className="size-5 shrink-0 text-primary" />
-                        <span className="flex flex-col">
-                          <span className="font-semibold">{f.label}</span>
-                          <span className="fmt-desc text-xs text-on-surface-variant">{f.desc}</span>
-                        </span>
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Button size="pill" disabled={generating !== null} onClick={unduh[format]}>
-              {generating !== null ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}
-              Unduh {fmt.label}
-            </Button>
-            <span className="text-body-sm text-on-surface-variant">Pilihan format diingat untuk unduhan berikutnya.</span>
-          </GlassCard>
-
-          <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-            <span className="text-tag uppercase text-primary">Laporan grup WhatsApp SPBU</span>
-            <pre className="inset-field tabular max-h-72 overflow-auto whitespace-pre-wrap rounded-md p-space-sm text-numeric-sm text-on-surface">{waText}</pre>
-            <div className="grid grid-cols-2 gap-space-xs">
-              <Button variant="glass" size="pill" onClick={copy}>
-                <Copy aria-hidden="true" />
-                {copied ? 'Tersalin' : 'Salin teks'}
-              </Button>
-              <a
-                href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
-                target="_blank"
-                rel="noreferrer"
-                className={cn(buttonVariants({ size: 'pill' }))}
-              >
-                <Send aria-hidden="true" />
-                Kirim WA
-              </a>
-            </div>
-          </GlassCard>
+          <UnduhBaKartu onExport={(k) => unduh[k]()} generating={generating} />
+          <WaKartu waText={waText} />
 
           {onReopen && (
             <Button variant="ghost" size="sm" className="self-center" onClick={onReopen}>
@@ -316,5 +219,83 @@ export function FinishPanel({
         </>
       )}
     </div>
+  )
+}
+
+/** Pilih format lalu unduh Berita Acara (format terakhir diingat di perangkat). */
+export function UnduhBaKartu({ onExport, generating }: { onExport: (kind: ExportKind) => void; generating: ExportKind | null }) {
+  const [format, setFormat] = useState<ExportKind>(formatAwal)
+  const pilihFormat = (v: string) => {
+    setFormat(v as ExportKind)
+    try {
+      localStorage.setItem(KUNCI_FORMAT, v)
+    } catch {
+      // abaikan
+    }
+  }
+  const fmt = FORMAT_BA.find((f) => f.kind === format)!
+  return (
+    <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
+      <h2 className="text-body-lg font-bold text-on-surface">Unduh Berita Acara</h2>
+      <Select value={format} onValueChange={pilihFormat} disabled={generating !== null}>
+        <SelectTrigger aria-label="Format unduhan" className="[&_.fmt-desc]:hidden">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {FORMAT_BA.map((f) => (
+            <SelectItem key={f.kind} value={f.kind}>
+              <span className="flex items-center gap-2.5">
+                <f.icon aria-hidden="true" className="size-5 shrink-0 text-primary" />
+                <span className="flex flex-col">
+                  <span className="font-semibold">{f.label}</span>
+                  <span className="fmt-desc text-xs text-on-surface-variant">{f.desc}</span>
+                </span>
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button size="pill" disabled={generating !== null} onClick={() => onExport(format)}>
+        {generating !== null ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}
+        Unduh {fmt.label}
+      </Button>
+    </GlassCard>
+  )
+}
+
+/** Teks laporan untuk grup WhatsApp SPBU: salin atau kirim langsung. */
+export function WaKartu({ waText }: { waText: string }) {
+  const toast = useToast()
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(waText)
+    } catch {
+      const ta = document.createElement('textarea')
+      ta.value = waText
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    setCopied(true)
+    toast('Teks laporan disalin')
+    setTimeout(() => setCopied(false), 1800)
+  }
+  return (
+    <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
+      <h2 className="text-body-lg font-bold text-on-surface">Laporan WhatsApp</h2>
+      <pre className="inset-field tabular max-h-72 overflow-auto whitespace-pre-wrap rounded-md p-space-sm text-numeric-sm text-on-surface">{waText}</pre>
+      <div className="grid grid-cols-2 gap-space-xs">
+        <Button variant="glass" size="pill" onClick={copy}>
+          <Copy aria-hidden="true" />
+          {copied ? 'Tersalin' : 'Salin teks'}
+        </Button>
+        <a href={`https://wa.me/?text=${encodeURIComponent(waText)}`} target="_blank" rel="noreferrer" className={cn(buttonVariants({ size: 'pill' }))}>
+          <Send aria-hidden="true" />
+          Kirim WA
+        </a>
+      </div>
+    </GlassCard>
   )
 }

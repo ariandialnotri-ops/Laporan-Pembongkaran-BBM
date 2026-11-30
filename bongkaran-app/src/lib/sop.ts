@@ -79,7 +79,7 @@ export interface Signature {
 }
 
 export const SIGNERS: { key: SignerKey; label: string; wajib: boolean }[] = [
-  { key: 'penerima', label: 'Penerima', wajib: true },
+  { key: 'penerima', label: 'Kepala Shift', wajib: true },
   { key: 'security', label: 'Security', wajib: true },
   { key: 'supir', label: 'Supir Tangki', wajib: true },
   { key: 'pengawas', label: 'Pengawas', wajib: false },
@@ -296,11 +296,11 @@ export interface ReportSummary {
   finishedAt?: number | null
 }
 
-/** Penanda tangan yang menutup (closing) laporan bongkaran; boleh menandatangani setelah laporan selesai. */
-export const TTD_CLOSING: SignerKey[] = ['pengawas', 'abh']
+/** Penanda tangan yang menutup (closing) laporan bongkaran: kepala shift (penerima), security, supir MT. Pengawas & ABH opsional, boleh menyusul setelah closing. */
+export const TTD_CLOSING: SignerKey[] = ['penerima', 'security', 'supir']
 
 /**
- * Laporan bongkaran berstatus Closing: sudah selesai/anomali DAN sudah ditandatangani pengawas serta ABH.
+ * Laporan bongkaran berstatus Closing: sudah selesai/anomali DAN sudah ditandatangani kepala shift, security, dan supir MT.
  * Tanpa catatan tanda tangan (`ttdKurang`) laporan TIDAK dianggap closing. Export BA tetap bisa sebelum closing
  * (mis. oleh kepala shift).
  */
@@ -535,7 +535,7 @@ export const STEPS: StepDef[] = [
   {
     id: 'dip_after',
     title: 'Dipping Manual Tangki Pendam (Sesudah)',
-    desc: 'Foto dipping manual tangki pendam setelah pembongkaran, isi ketinggian (mm), lalu tanda tangan penerima, security, dan supir tangki.',
+    desc: 'Foto dipping manual tangki pendam setelah pembongkaran, isi ketinggian (mm), lalu tanda tangan kepala shift, security, dan supir MT.',
     photos: [{ key: 'dip_after', label: 'Dipping tangki pendam setelah bongkar' }],
   },
 ]

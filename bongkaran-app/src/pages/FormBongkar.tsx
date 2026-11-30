@@ -6,6 +6,7 @@ import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { ekspor, muatFoto, type Lapor } from '@/lib/ekspor'
 import type { ExportKind } from '@/lib/report/export'
 import { FinishPanel } from '@/components/bongkaran/finish-panel'
+import { RingkasanBongkaran } from '@/components/bongkaran/ringkasan-bongkaran'
 import { LoadError, Loading } from '@/components/bongkaran/load-state'
 import { StepContent } from '@/components/bongkaran/sop-steps'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -452,6 +453,37 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
   const tabValue = phase?.id ?? 'selesai'
   const tabIndex = phase ? PHASES.indexOf(phase) : 3
 
+  // Bongkaran yang sudah ditutup: tampil sebagai ringkasan lengkap, bukan tahapan form.
+  if (readOnly)
+    return (
+      <div className="flex flex-col gap-space-md">
+        <GrupMtPanel report={report} readOnly busy={false} onTambah={() => {}} />
+        <RingkasanBongkaran
+          report={report}
+          evaluation={evaluation}
+          settings={app.settings}
+          setData={setData}
+          srcOf={srcOf}
+          onReopen={report.status === 'anomali' && app.canManage ? reopen : undefined}
+          onExport={(k) => void runExport(k)}
+          generating={generating}
+          waText={waText}
+        />
+        <div className="flex items-center justify-between gap-2 px-space-xs">
+          <Link to="/laporan/bongkaran" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+            <ArrowLeft aria-hidden="true" />
+            Arsip pembongkaran
+          </Link>
+          {app.canDeleteReport(report) && (
+            <Button variant="ghost" size="sm" className="text-error" onClick={hapus}>
+              <Trash2 aria-hidden="true" />
+              Hapus
+            </Button>
+          )}
+        </div>
+      </div>
+    )
+
   return (
     <div className="flex flex-col gap-space-md">
       <Tabs value={tabValue} onValueChange={pilihTab}>
@@ -501,12 +533,12 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
         <>
           <GlassCard level={2} className="animate-entrance-2 flex flex-col gap-space-sm p-space-md">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-tag uppercase text-primary">
+              <span className="tabular text-body-sm font-semibold text-on-surface-variant">
                 Langkah {index + 1} dari {ORDER.length}
               </span>
               {stepState!.anomaly ? <Pill tone="error">Anomali</Pill> : stepState!.complete ? <Pill tone="primary">Lengkap</Pill> : null}
             </div>
-            <span className="text-headline-md font-bold text-on-surface">{stepState!.title}</span>
+            <h1 className="text-headline-md font-bold leading-tight text-on-surface">{stepState!.title}</h1>
             <span className="text-body-sm text-on-surface-variant">{stepState!.desc}</span>
             <StepRail steps={evaluation.steps} view={view} onGo={go} />
           </GlassCard>
@@ -566,7 +598,7 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
         {readOnly ? (
           <span className="flex items-center gap-1.5 px-space-xs text-body-sm text-on-surface-variant">
             <Lock aria-hidden="true" className="size-4" />
-            {report.data.ttd?.pengawas?.img && report.data.ttd?.abh?.img ? 'Closing, data terkunci' : 'Bongkaran selesai, menunggu TTD pengawas & ABH'}
+            Bongkaran selesai, data terkunci
           </span>
         ) : (
           <Link to="/input/bongkar" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>

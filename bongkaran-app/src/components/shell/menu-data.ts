@@ -445,7 +445,7 @@ export function useRiwayatTerbuka(): Record<string, string> {
   const out: Record<string, string> = {}
   const drafts = app.reports.filter((r) => r.status === 'draft').length
   const belumClosing = app.reports.filter((r) => r.status !== 'draft' && !sudahClosing(r)).length
-  const bongkar = [drafts && `${drafts} bongkaran belum selesai`, belumClosing && `${belumClosing} menunggu TTD pengawas & ABH`].filter(Boolean)
+  const bongkar = [drafts && `${drafts} bongkaran belum selesai`, belumClosing && `${belumClosing} menunggu tanda tangan`].filter(Boolean)
   if (bongkar.length) out['/laporan/bongkaran'] = bongkar.join(' · ')
   const sample = sampleMenunggu(app.reports).length
   const qqSebagian = app.daily.filter((d) => d.kind === 'qq' && !d.data.selesaiAt && d.tanggal < hariIni).length

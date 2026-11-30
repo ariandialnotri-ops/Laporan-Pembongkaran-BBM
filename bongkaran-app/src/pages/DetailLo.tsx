@@ -82,9 +82,9 @@ function tahapLo(plan: Plan, lo: PlanLo, report: ReportSummary | undefined, stat
       waktu: status === 'closed' && report ? dariTanggalJam(report.tanggal, report.jamSelesai) : undefined,
       rinci: [
         status === 'closed'
-          ? `BA ditandatangani pengawas & ABH${report?.noBA ? ` · BA ${report.noBA}` : ''}`
+          ? `BA ditandatangani${report?.noBA ? ` · BA ${report.noBA}` : ''}`
           : report && report.status !== 'draft'
-            ? 'Bongkar selesai · menunggu tanda tangan pengawas & ABH'
+            ? 'Bongkar selesai · menunggu tanda tangan'
             : 'Menunggu bongkar & BA selesai',
       ],
       tag: status === 'closed' ? 'CLOSED' : undefined,

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CircleCheck, Plus, Repeat, Trash2, TriangleAlert } from 'lucide-react'
-import { CheckRow, Choice, Field, Ladder, TagInput } from '@/components/bongkaran/form-bits'
+import { CheckRow, Choice, Ladder, TagInput } from '@/components/bongkaran/form-bits'
+import { Tanya as Field } from '@/components/insiden/form-ui'
 import { SupplySelect } from '@/components/bongkaran/lo-fields'
 import { DensityBagikan } from '@/components/bongkaran/density-bagikan'
 import { PhotoSlot } from '@/components/bongkaran/photo-slot'
@@ -197,8 +198,8 @@ export function StepContent(props: StepProps) {
             <span className="text-body-sm text-on-surface-variant">Salin tinggi T2, kapasitas, dan kepekaan sesuai buku tera MT. Selisih liter = kepekaan x selisih mm deepstick (contoh 0,3 L/mm x -5 mm = -1,5 L).</span>
             {d.compartments.map((c) => (
               <div key={c.id} className="flex flex-col gap-space-xs">
-                <span className="text-tag uppercase text-primary">Kompartemen {c.no || '-'}</span>
-                <div className="grid grid-cols-2 gap-space-sm">
+                <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Kompartemen {c.no || '-'}</span>
+                <div className="flex flex-col gap-space-md">
                   <Field label="Tinggi T2 mobil tangki" htmlFor={`tera-${c.id}`} className="col-span-2">
                     <Num id={`tera-${c.id}`} suffix="mm" placeholder="dari buku tera" value={c.tinggiTera} onChange={(v) => setComp(c.id, { tinggiTera: v })} />
                   </Field>
@@ -265,7 +266,7 @@ export function StepContent(props: StepProps) {
               <h3 className="text-body-lg font-bold text-on-surface">{step.id === 'atg_before' ? 'Pembacaan berdasarkan ATG' : 'Pembacaan berdasarkan P-Insyst'}</h3>
               <span className="text-body-sm text-on-surface-variant">{step.id === 'atg_before' ? 'Sebelum bongkar, salin dari layar ATG.' : 'Setelah bongkar, salin dari layar Tank Delivery P-Insyst.'}</span>
             </div>
-            <div className="grid grid-cols-3 gap-space-sm">
+            <div className="flex flex-col gap-space-md">
               <Field label="Tinggi" htmlFor={`${key}-t`}>
                 <Num id={`${key}-t`} suffix="mm" bahaya={atgLebih} value={reading.tinggi} onChange={(v) => setReading({ tinggi: v })} />
               </Field>
@@ -320,7 +321,7 @@ export function StepContent(props: StepProps) {
                 <h3 className="text-body-lg font-bold text-on-surface">Penerimaan real P-Insyst</h3>
                 <span className="text-body-sm text-on-surface-variant">Salin angka penerimaan dari P-Insyst, langsung dibandingkan dengan penerimaan ATG.</span>
               </div>
-              <div className="grid grid-cols-2 gap-space-sm">
+              <div className="flex flex-col gap-space-md">
                 <Field label="Penerimaan P-Insyst" htmlFor="pinsyst">
                   <Num id="pinsyst" suffix="L" bahaya={lewat(x.cek.pinsyst, rules.batasPinsystL)} value={d.penerimaanPinsyst ?? ''} onChange={(v) => setData({ penerimaanPinsyst: v })} />
                 </Field>
@@ -376,7 +377,7 @@ export function StepContent(props: StepProps) {
         <>
           <StepPhotos {...props} />
           <Section>
-            <div className="grid grid-cols-2 gap-space-sm">
+            <div className="flex flex-col gap-space-md">
               <Field label={`Deepstick · ${x.tank ? x.tank.label : 'tangki belum dipilih'}`} htmlFor={key}>
                 <Num id={key} suffix="mm" bahaya={lebih} value={d[key]} onChange={(v) => setData({ [key]: v })} />
               </Field>
@@ -426,7 +427,7 @@ export function StepContent(props: StepProps) {
         <>
           <StepPhotos {...props} only={['water']} />
           <Section>
-            <span className="text-tag uppercase text-on-surface-variant">Hasil pasta air</span>
+            <span className="text-body-md font-semibold text-on-surface">Hasil pasta air</span>
             <div className="grid grid-cols-2 gap-space-sm">
               <Button size="lg" variant={d.airNihil === true ? 'primary' : 'glass'} onClick={() => setData({ airNihil: true })}>
                 <CircleCheck aria-hidden="true" />
@@ -464,8 +465,8 @@ export function StepContent(props: StepProps) {
           <StepPhotos {...props} />
           {x.compartments.map((c) => (
             <Section key={c.id}>
-              <span className="text-tag uppercase text-primary">Kompartemen {c.no}</span>
-              <div className="grid grid-cols-2 gap-space-sm">
+              <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Kompartemen {c.no}</span>
+              <div className="flex flex-col gap-space-md">
                 <Field label="Acuan T2 buku tera" htmlFor={`tera-fix-${c.id}`}>
                   <Input
                     id={`tera-fix-${c.id}`}
@@ -648,7 +649,7 @@ function LoStep(props: StepProps) {
     <>
       <StepPhotos {...props} />
       <Section>
-        <span className="text-tag uppercase text-primary">Nomor SO & LO</span>
+        <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Nomor SO & LO</span>
         {!props.readOnly && (
           <Choice
             label="Sumber nomor SO & LO"
@@ -710,8 +711,12 @@ function LoStep(props: StepProps) {
         )}
         {plan && !manual && (
           <div className="flex flex-col gap-space-xs">
-            <span className="text-tag uppercase text-on-surface-variant">Nomor LO yang datang</span>
-            {plan.los.map((lo) => {
+            <span className="text-body-md font-semibold text-on-surface">Nomor LO yang datang</span>
+            {/* LO yang sudah selesai dibongkar / dipakai laporan lain tidak ditampilkan lagi. */}
+            {plan.los.filter((lo) => d.loIds.includes(lo.id) || own(lo) || loPickable(lo, usedLoIds)).length === 0 && (
+              <span className="text-body-sm text-on-surface-variant">Semua LO di SO ini sudah dibongkar.</span>
+            )}
+            {plan.los.filter((lo) => d.loIds.includes(lo.id) || own(lo) || loPickable(lo, usedLoIds)).map((lo) => {
               const checked = d.loIds.includes(lo.id)
               const mine = own(lo)
               const st = loStatus(lo, usedLoIds)
@@ -742,7 +747,7 @@ function LoStep(props: StepProps) {
             })}
           </div>
         )}
-        <div className="grid grid-cols-2 gap-space-sm">
+        <div className="flex flex-col gap-space-md">
           <Field label="Tanggal datang" htmlFor="tgl-datang">
             <Input id="tgl-datang" type="date" value={d.tanggalDatang} onChange={(e) => setData({ tanggalDatang: e.target.value })} />
           </Field>
@@ -757,7 +762,7 @@ function LoStep(props: StepProps) {
 
 
       <Section>
-        <span className="text-tag uppercase text-primary">Data LO mobil tangki</span>
+        <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Data LO mobil tangki</span>
         <div className="inset-field tabular rounded-md px-3.5 py-3 text-body-md text-on-surface">MT {d.nopol || '-'}</div>
         <Field label="Nama lengkap driver" htmlFor="driver">
           <Input id="driver" autoComplete="off" value={d.namaDriver} onChange={(e) => setData({ namaDriver: e.target.value })} />
@@ -765,7 +770,7 @@ function LoStep(props: StepProps) {
         <Field label="Perusahaan pengangkut" htmlFor="pengangkut">
           <Input id="pengangkut" autoComplete="off" value={d.perusahaanPengangkut} onChange={(e) => setData({ perusahaanPengangkut: e.target.value })} />
         </Field>
-        <div className="grid grid-cols-2 gap-space-sm">
+        <div className="flex flex-col gap-space-md">
           <Field label="No. Sold To" htmlFor="soldto">
             <Input id="soldto" autoComplete="off" inputMode="numeric" placeholder="dari Profil" value={d.soldTo} onChange={(e) => setData({ soldTo: e.target.value })} />
           </Field>
@@ -788,8 +793,8 @@ function LoStep(props: StepProps) {
       </Section>
 
       <Section>
-        <span className="text-tag uppercase text-primary">Density depot & keberangkatan</span>
-        <div className="grid grid-cols-2 gap-space-sm">
+        <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Density depot & keberangkatan</span>
+        <div className="flex flex-col gap-space-md">
           <Field label="Density OBS depot" htmlFor="dobs-depot" hint="Contoh: 0,7450">
             <Num id="dobs-depot" value={d.densityObsDepot} onChange={(v) => setData({ densityObsDepot: v })} />
           </Field>
@@ -801,7 +806,7 @@ function LoStep(props: StepProps) {
           <Num id="d15-depot" value={d.density15Depot} onChange={(v) => setData({ density15Depot: v })} />
         </Field>
         <StatusBanner {...depotBanner} />
-        <div className="grid grid-cols-2 gap-space-sm">
+        <div className="flex flex-col gap-space-md">
           <Field label="Tanggal keluar depot" htmlFor="tgl-keluar">
             <Input id="tgl-keluar" type="date" value={d.tanggalKeluar} onChange={(e) => setData({ tanggalKeluar: e.target.value })} />
           </Field>
@@ -812,7 +817,7 @@ function LoStep(props: StepProps) {
       </Section>
 
       <Section>
-        <span className="text-tag uppercase text-primary">Kompartemen yang dibongkar</span>
+        <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Kompartemen yang dibongkar</span>
         <span className="text-body-sm text-on-surface-variant">Ketuk nomor kompartemen sesuai dokumen LO. Bisa lebih dari satu.</span>
         <div role="group" aria-label="Pilih kompartemen" className="grid grid-cols-6 gap-space-xs">
           {pilihanKomp.map((no) => {
@@ -856,7 +861,7 @@ function DensityStep(props: StepProps) {
     <>
       <GlassCard level={2} className="flex flex-col gap-space-xs p-space-md">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-tag uppercase text-primary">Density std. 15 °C dokumen DO depot</span>
+          <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Density std. 15 °C dokumen DO depot</span>
           <Pill tone="cyan">Toleransi ±{String(rules.densityTolerance).replace('.', ',')}</Pill>
         </div>
         <span className="tabular text-numeric-lg font-bold text-on-surface">{formatDensity(x.d15Depot)}</span>
@@ -868,7 +873,7 @@ function DensityStep(props: StepProps) {
       {x.densityResults.map((r, i) => (
         <Section key={r.id}>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-tag uppercase text-primary">Pengukuran {i + 1}</span>
+            <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Pengukuran {i + 1}</span>
             <Button variant="ghost" size="icon" aria-label="Hapus pengukuran" onClick={() => setData({ densityTests: d.densityTests.filter((t) => t.id !== r.id) })}>
               <Trash2 aria-hidden="true" />
             </Button>
@@ -887,7 +892,7 @@ function DensityStep(props: StepProps) {
               </SelectContent>
             </Select>
           </Field>
-          <div className="grid grid-cols-2 gap-space-sm">
+          <div className="flex flex-col gap-space-md">
             <Field label="Density observasi" htmlFor={`dobs-${r.id}`} hint="Contoh: 0,7452">
               <Num id={`dobs-${r.id}`} value={r.densityObs} onChange={(v) => setTest(r.id, { densityObs: v })} />
             </Field>
@@ -953,7 +958,7 @@ function ApprovalCard({ report, setData, settings, rules, evaluation }: StepProp
   return (
     <GlassCard level={3} className="flex flex-col gap-space-md p-space-md">
       <div className="flex flex-col gap-0.5">
-        <span className="text-tag uppercase text-error">Butuh izin penanggung jawab</span>
+        <span role="heading" aria-level={2} className="text-body-lg font-bold text-error">Butuh izin penanggung jawab</span>
         <span className="text-body-sm text-on-surface-variant">Kekurangan melebihi {formatNumber(rules.teraToleranceMm)} mm. Proses lanjut hanya atas izin atasan petugas.</span>
       </div>
       <Field label="Nama penanggung jawab" htmlFor="izin-nama">
@@ -988,7 +993,7 @@ function TotalisatorSection({ report, setData, settings, evaluation, readOnly, f
   return (
     <Section>
       <div className="flex flex-col">
-        <span className="text-tag uppercase text-primary">Penjualan selama pembongkaran</span>
+        <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Penjualan selama pembongkaran</span>
         <span className="text-body-sm text-on-surface-variant">
           {fase === 'awal' ? 'Catat totalisator awal setiap nozzle ' : 'Catat totalisator akhir setiap nozzle '}
           {d.produk || 'produk ini'}.
@@ -1000,7 +1005,7 @@ function TotalisatorSection({ report, setData, settings, evaluation, readOnly, f
         </span>
       )}
       {rows.map((r, i) => (
-        <div key={r.nozzleId} className="grid grid-cols-[1fr_1fr] items-end gap-space-sm">
+        <div key={r.nozzleId} className="flex flex-col gap-space-xs rounded-md bg-surface-container-low p-space-sm">
           {r.nozzleId.startsWith('manual') && !readOnly ? (
             <Field label="Nozzle" htmlFor={`nz-${r.nozzleId}`}>
               <Input id={`nz-${r.nozzleId}`} value={r.nozzle} placeholder="Nozzle 1" onChange={(e) => setRow(i, { nozzle: e.target.value })} />
@@ -1069,13 +1074,13 @@ function SegelStep(props: StepProps) {
       </div>
       <StepPhotos {...props} />
       <Section>
-        <span className="text-tag uppercase text-primary">Nomor segel per kompartemen</span>
+        <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Nomor segel per kompartemen</span>
         <datalist id="segel-lo">
           {daftar.map((n) => (
             <option key={n} value={n} />
           ))}
         </datalist>
-        <div className="grid grid-cols-2 gap-space-sm">
+        <div className="flex flex-col gap-space-md">
           {d.compartments.map((c, i) => (
             <Field key={c.id} label={`Kompartemen ${c.no || '-'}`} htmlFor={`segel-${c.id}`}>
               <Input
@@ -1111,7 +1116,7 @@ function SegelStep(props: StepProps) {
   )
 }
 
-/** Nama dan tanda tangan digital penerima, security, supir tangki, pengawas, dan ABH. */
+/** Nama dan tanda tangan digital kepala shift (penerima), security, supir tangki, pengawas, dan ABH. */
 export function SignersSection({
   report,
   setData,
@@ -1137,9 +1142,9 @@ export function SignersSection({
   return (
     <Section>
       <div className="flex flex-col">
-        <span className="text-tag uppercase text-primary">{title}</span>
+        <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">{title}</span>
         <span className="text-body-sm text-on-surface-variant">
-          {bolehTtd ? 'Penerima, security, dan supir tangki wajib. Pengawas dan ABH dapat menandatangani nanti dari laporan; laporan menjadi Closing setelah keduanya menandatangani.' : 'Tanda tangan closing hanya oleh pengawas dan ABH.'}
+          {bolehTtd ? 'Kepala shift, security, dan supir MT wajib. Pengawas dan ABH opsional.' : 'Hanya pengawas dan ABH yang dapat menandatangani di sini.'}
         </span>
       </div>
       {SIGNERS.filter((s) => keys.includes(s.key)).map((s) => {
@@ -1149,7 +1154,7 @@ export function SignersSection({
           <div key={s.key} className="flex flex-col gap-space-xs border-t border-outline-variant/50 pt-space-sm first:border-t-0 first:pt-0">
             <div className="flex items-center justify-between gap-2">
               <span className="text-body-md font-semibold text-on-surface">{s.label}</span>
-              {t?.img ? <Pill tone="success">Sudah tanda tangan</Pill> : <Pill tone={s.wajib ? 'error' : 'neutral'}>{s.wajib ? 'Wajib' : 'Bisa nanti'}</Pill>}
+              {t?.img ? <Pill tone="success">Sudah tanda tangan</Pill> : <Pill tone={s.wajib ? 'error' : 'neutral'}>{s.wajib ? 'Wajib' : 'Opsional'}</Pill>}
             </div>
             <Field label={`Nama ${s.label.toLowerCase()}`} htmlFor={`ttd-nama-${s.key}`}>
               <Input id={`ttd-nama-${s.key}`} autoComplete="off" disabled={!bolehTtd || (readOnly && !!t?.img)} value={nama} onChange={(e) => set(s.key, { nama: e.target.value })} />

@@ -42,7 +42,7 @@ const COLS: Col<ReportSummary>[] = [
     cell: (r) => {
       const s = STATUS[r.status]
       const Icon = s.icon
-      // Closing hanya bila pengawas & ABH sudah tanda tangan.
+      // Closing bila kepala shift, security & supir sudah tanda tangan.
       const closing = sudahClosing(r)
       return (
         <Pill tone={s.tone}>

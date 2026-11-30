@@ -29,12 +29,12 @@ function progress(r: ReportSummary) {
   if (r.status === 'draft') return `Tahap ${Math.min(r.doneCount + 1, STEPS.length)} dari ${STEPS.length}`
   if (r.status === 'anomali') return 'Tindak lanjut anomali'
   if (!r.sample2Jam) return 'Menunggu uji pasca penerimaan'
-  if (!sudahClosing(r)) return 'Menunggu TTD pengawas & ABH'
+  if (!sudahClosing(r)) return 'Menunggu tanda tangan'
   if (r.ttdKurang?.length) return 'Menunggu tanda tangan'
   return 'Closing'
 }
 
-/** Status: selesai/anomali baru menjadi Closing setelah ditandatangani pengawas & ABH. */
+/** Status: selesai/anomali baru menjadi Closing setelah ditandatangani kepala shift, security & supir. */
 const statusLaporan = (r: ReportSummary) => (r.status === 'draft' ? 'Berjalan' : sudahClosing(r) ? (r.status === 'anomali' ? 'Closing (anomali)' : 'Closing') : r.status === 'anomali' ? 'Anomali · belum closing' : 'Selesai · belum closing')
 
 type Row = ReportSummary & { sla: { permintaan: number | null; perjalanan: number | null } }

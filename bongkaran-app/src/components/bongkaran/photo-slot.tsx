@@ -38,7 +38,7 @@ export function PhotoSlot({
   return (
     <div className="flex flex-col gap-space-xs">
       <div className={cn('flex items-center justify-between gap-2', sembunyiJudul && 'sr-only')}>
-        <span id={`${id}-label`} className="text-tag uppercase text-on-surface-variant">
+        <span id={`${id}-label`} className="text-body-md font-semibold text-on-surface">
           {label}
         </span>
         {required ? <Pill tone={done ? 'primary' : 'neutral'}>{done ? `${photos.length} foto` : 'Wajib'}</Pill> : <Pill>Opsional</Pill>}
