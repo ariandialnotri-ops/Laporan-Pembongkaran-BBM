@@ -46,6 +46,7 @@ const PAGES: { href: string; title: string; parent: string }[] = [
   { href: '/laporan/totalizer', title: 'Arsip Totalizer', parent: '/laporan/riwayat' },
   { href: '/laporan/pump-test', title: 'Arsip Pump Test', parent: '/laporan/riwayat' },
   { href: '/laporan/so', title: 'Laporan Stock Opname', parent: '/laporan' },
+  { href: '/laporan/so/', title: 'Lembar Stock Opname', parent: '/laporan/so' },
   { href: '/laporan/air', title: 'Arsip Water Content', parent: '/laporan/riwayat' },
   { href: '/stok', title: 'Stok Awal Shift', parent: '/operation' },
   { href: '/stok/', title: 'Form Stok Awal', parent: '/stok' },

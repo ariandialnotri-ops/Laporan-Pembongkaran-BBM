@@ -113,6 +113,7 @@ const AKSES: Record<Exclude<Role, 'abh'>, string[]> = {
     '/laporan/takaran',
     '/laporan/pump-test',
     '/laporan/so',
+    '/laporan/so/',
     '/laporan/apar',
     '/finance',
     '/finance/',
@@ -130,7 +131,7 @@ const AKSES: Record<Exclude<Role, 'abh'>, string[]> = {
     '/kalkulator',
   ],
   security: ['/', '/laporan/bongkaran', '/laporan/lo', '/laporan/lo/', '/plan', '/plan/lo/', '/finance', '/finance/petty', '/finance/petty/pengajuan', '/finance/petty/pengajuan/', '/finance/petty/settlement/', '/input', '/totalizer', '/totalizer/', '/laporan/totalizer', '/gts', '/gts/', '/laporan/gts', '/apar', '/apar/inspeksi', '/apar/inspeksi/', '/apar/unit/', '/ops', '/ops/', '/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
-  admin: ['/', '/finance', '/finance/', '/laporan/totalizer', '/laporan/so', '/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
+  admin: ['/', '/finance', '/finance/', '/laporan/totalizer', '/laporan/so', '/laporan/so/', '/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
   cs: ['/', '/finance', '/finance/petty', '/finance/petty/pengajuan', '/finance/petty/pengajuan/', '/finance/petty/settlement/', '/input', '/ops', '/ops/', '/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
 }
 

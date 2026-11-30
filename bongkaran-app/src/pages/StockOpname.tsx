@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { ChevronDown, ChevronRight, CircleAlert, CircleCheck, FileSpreadsheet, FileText, LoaderCircle, Save, Sparkles, TriangleAlert } from 'lucide-react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, ChevronRight, CircleAlert, CircleCheck, FileSpreadsheet, FileText, LoaderCircle, Save, Sparkles, TriangleAlert } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
+import { IkonIlustrasi, type NamaIlustrasi } from '@/components/ui/ikon-ilustrasi'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
@@ -62,19 +63,81 @@ const literDariCm = (t: Tank, cm: string) => {
   return r.error === undefined ? String(Math.round(r.volume)) : ''
 }
 
-/** Kartu bagian yang dapat dilipat. */
-function Bagian({ no, judul, ringkas, children, buka, onBuka }: { no: number; judul: string; ringkas?: string; children: ReactNode; buka: boolean; onBuka: (v: boolean) => void }) {
+/** Lembar BA di halaman lembar: hanya lembar yang sedang dibuka yang dirender. */
+function Bagian({ no, judul, ringkas, children, aktif }: { no: number; judul: string; ringkas?: string; children: ReactNode; aktif: number | null }) {
+  if (aktif !== no) return null
   return (
-    <GlassCard level={2} id={`so-bagian-${no}`} className="flex scroll-mt-24 flex-col">
-      <button type="button" aria-expanded={buka} onClick={() => onBuka(!buka)} className="flex min-h-14 items-center gap-space-sm px-space-md py-space-sm text-left">
-        <span className="tabular flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-body-sm font-bold text-primary">{no}</span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-body-md font-bold text-on-surface">{judul}</span>
-          {ringkas && <span className="truncate text-body-sm text-on-surface-variant">{ringkas}</span>}
-        </span>
-        <ChevronDown aria-hidden="true" className={cn('size-5 shrink-0 text-on-surface-variant transition-transform', buka && 'rotate-180')} />
-      </button>
-      {buka && <div className="flex flex-col gap-space-sm px-space-md pb-space-md">{children}</div>}
+    <GlassCard level={2} id={`so-bagian-${no}`} aria-label={judul} className="animate-entrance-2 flex flex-col gap-space-sm p-space-md">
+      {ringkas && <span className="text-body-sm font-semibold text-on-surface-variant">{ringkas}</span>}
+      {children}
+    </GlassCard>
+  )
+}
+
+/** Lembar BA Laporan Bulanan: alamat, ikon, dan item periksa (modul lain) yang ikut menandai lembar ini. */
+const LEMBAR: { slug: string; no: number; judul: string; ikon: NamaIlustrasi; dari?: string[] }[] = [
+  { slug: 'tangki', no: 1, judul: 'Stock Opname Tangki & Meter Listrik', ikon: 'stok', dari: ['air'] },
+  { slug: 'totalisator', no: 2, judul: 'Totalisator', ikon: 'totalizer', dari: ['totalizer'] },
+  { slug: 'arus-minyak', no: 3, judul: 'Arus Minyak', ikon: 'kualitas', dari: ['stok', 'closing'] },
+  { slug: 'penerimaan', no: 4, judul: 'Penerimaan BBM & BBK', ikon: 'bongkar', dari: ['bongkaran'] },
+  { slug: 'tera', no: 5, judul: 'Rekap Tera Nozzle', ikon: 'takaran', dari: ['qq'] },
+  { slug: 'cash-bbm', no: 6, judul: 'Cash Opname Penjualan BBM & BBK', ikon: 'closing' },
+  { slug: 'cash-lpg', no: 7, judul: 'Cash Opname Penjualan LPG', ikon: 'closing' },
+  { slug: 'cash-enduro', no: 8, judul: 'Cash Opname Penjualan Enduro Express', ikon: 'closing' },
+  { slug: 'petty-cash', no: 9, judul: 'Cash Opname Petty Cash', ikon: 'petty' },
+  { slug: 'justifikasi', no: 10, judul: 'Justifikasi Sales, Losses & Pertamina Way', ikon: 'riwayat' },
+  { slug: 'pekerja', no: 11, judul: 'Update Pekerja SPBU', ikon: 'jadwal' },
+  { slug: 'penanda-tangan', no: 12, judul: 'Penanda Tangan BA', ikon: 'ba' },
+]
+const lembarDari = (x: ItemCek) => LEMBAR.find((l) => (x.bagian ? l.no === x.bagian : l.dari?.includes(x.key)))?.no ?? null
+
+/** Daftar lembar di halaman utama: ikon, status kelengkapan, ketuk untuk membuka lembar. */
+function DaftarLembar({ cek }: { cek: CekSo }) {
+  return (
+    <GlassCard level={2} className="animate-entrance-2 flex flex-col p-space-md">
+      <span className="text-body-lg font-bold text-on-surface">Lembar BA Laporan Bulanan</span>
+      <span className="text-body-sm text-on-surface-variant">Ketuk lembar untuk mengisi atau memeriksa.</span>
+      <ul className="mt-space-xs flex flex-col divide-y divide-outline-variant/40">
+        {LEMBAR.map((l) => {
+          const wajib = cek.wajib.filter((x) => !x.ok && lembarDari(x) === l.no).length
+          const saran = cek.saran.filter((x) => !x.ok && lembarDari(x) === l.no).length
+          return (
+            <li key={l.slug}>
+              <Link to={`/laporan/so/${l.slug}`} className="flex min-h-16 items-center gap-space-sm py-space-sm active:bg-surface-container-low">
+                <span className="relative shrink-0">
+                  <IkonIlustrasi nama={l.ikon} className="size-12" />
+                  {(wajib > 0 || saran > 0) && (
+                    <span aria-hidden="true" className={cn('absolute -right-0.5 -top-0.5 size-3.5 rounded-full ring-2 ring-surface-container-lowest', wajib ? 'bg-error' : 'bg-amber-500')} />
+                  )}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-body-md font-semibold leading-tight text-on-surface">
+                    <span className="tabular text-on-surface-variant">{l.no}. </span>
+                    {l.judul}
+                  </span>
+                  {wajib > 0 ? (
+                    <span className="flex items-center gap-1 text-body-sm font-semibold text-error">
+                      <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
+                      {wajib} data wajib belum diisi
+                    </span>
+                  ) : saran > 0 ? (
+                    <span className="flex items-center gap-1 text-body-sm font-semibold text-amber-800">
+                      <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+                      {saran} data disarankan belum diisi
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1 text-body-sm text-on-tertiary-fixed-variant">
+                      <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
+                      Lengkap
+                    </span>
+                  )}
+                </span>
+                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
     </GlassCard>
   )
 }
@@ -148,7 +211,9 @@ function PanelGenerate({
   keBagian,
   generate,
   error,
+  sisip,
 }: {
+  sisip?: ReactNode
   bulan: string
   setBulan: (b: string) => void
   cek: CekSo
@@ -230,6 +295,8 @@ function PanelGenerate({
         )}
         <ErrorBox text={error} />
       </GlassCard>
+
+      {sisip}
 
       <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
         <span className="text-tag uppercase text-primary">Rangkuman data tarikan</span>
@@ -314,15 +381,18 @@ export function LaporanStockOpname() {
   const air = useAir(`${bulan}-01`, bulanDepan(bulan))
   const [draft, setDraft] = useState<{ bulan: string; data: SoData } | null>(null)
   const [busy, setBusy] = useState<'simpan' | 'excel' | 'pdf' | null>(null)
-  const [buka, setBuka] = useState<Set<number>>(() => new Set())
-  const bg = (no: number) => ({ buka: buka.has(no), onBuka: (v: boolean) => setBuka((b) => { const n = new Set(b); if (v) n.add(no); else n.delete(no); return n }) })
+  const navigate = useNavigate()
+  // /laporan/so = daftar lembar; /laporan/so/<lembar> = isi satu lembar. Satu komponen agar isian draf tidak hilang saat pindah lembar.
+  const { '*': sub = '' } = useParams()
+  const lembar = LEMBAR.find((l) => l.slug === sub) ?? null
+  const aktif = lembar?.no ?? null
   const keBagian = (no: BagianSo) => {
-    setBuka((b) => new Set(b).add(no))
-    requestAnimationFrame(() => document.getElementById(`so-bagian-${no}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    const l = LEMBAR.find((x) => x.no === no)
+    if (l) navigate(`/laporan/so/${l.slug}`)
   }
   const [error, setError] = useState<string | null>(null)
   const bolehUbah = ['abh', 'pengawas', 'admin'].includes(app.role ?? '')
-  const guard = useLeaveGuard({ active: !!draft, title: 'Keluar tanpa menyimpan?', detail: 'Isian stock opname yang belum disimpan akan hilang.' })
+  const guard = useLeaveGuard({ active: !!draft, title: 'Keluar tanpa menyimpan?', detail: 'Isian stock opname yang belum disimpan akan hilang.', izinkan: (p) => p === '/laporan/so' || p.startsWith('/laporan/so/') })
 
   if (!app.loaded || !so.recs || !tot.recs || !closing.recs || !air.recs) return <Loading />
   const rec = so.recs.find((r) => r.id === bulan)
@@ -403,41 +473,69 @@ export function LaporanStockOpname() {
     </Field>
   )
 
+  if (sub && !lembar) return <Navigate to="/laporan/so" replace />
+  const berikut = lembar ? (LEMBAR[LEMBAR.indexOf(lembar) + 1] ?? null) : null
+
+  if (!lembar)
+    return (
+      <div className="flex flex-col gap-space-md">
+        <PanelGenerate
+          bulan={bulan}
+          setBulan={(b) => (setDraft(null), setBulan(b))}
+          cek={cek}
+          otomatis={otomatis}
+          jamSo={data.jamSo}
+          busy={busy}
+          bolehDraf={app.canManage || app.role === 'admin'}
+          keBagian={keBagian}
+          generate={(j, d) => void generate(j, d)}
+          error={error}
+          sisip={
+            <>
+              <DaftarLembar cek={cek} />
+              <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="text-tag uppercase text-primary">Isian hari SO · {labelBulan(bulan)}</span>
+                  {rec ? <Pill tone="success">Tersimpan {new Date(rec.updatedAt).toLocaleDateString('id-ID')}</Pill> : <Pill>Belum disimpan</Pill>}
+                </span>
+                <div className="grid grid-cols-2 gap-space-sm">
+                  <Field label="Tanggal SO" htmlFor="so-tgl">
+                    <Input id="so-tgl" type="date" disabled={!bolehUbah} value={data.tanggalSo} onChange={(e) => ubah({ tanggalSo: e.target.value })} />
+                  </Field>
+                  <Field label="Jam SO" htmlFor="so-jam">
+                    <Input id="so-jam" type="time" disabled={!bolehUbah} value={data.jamSo} onChange={(e) => ubah({ jamSo: e.target.value })} />
+                  </Field>
+                </div>
+                <span className="text-body-sm text-on-surface-variant">
+                  BA Laporan Bulanan sesuai dokumen SPBU. Ditarik otomatis: totalisator digital (Totalizer), penerimaan (Input Bongkaran), pump test/tera (Kualitas Harian & Uji Takaran), stok awal & D t-1 (SO {labelBulan(lalu)}{recLalu ? '' : ', belum ada'}).
+                </span>
+                {!bolehUbah && <span className="text-body-sm font-semibold text-on-surface-variant">Hanya dapat dilihat. Isian diisi ABH, pengawas, atau admin.</span>}
+              </GlassCard>
+            </>
+          }
+        />
+        {guard.dialog}
+      </div>
+    )
+
   return (
     <div className="flex flex-col gap-space-md">
-      <PanelGenerate
-        bulan={bulan}
-        setBulan={(b) => (setDraft(null), setBulan(b))}
-        cek={cek}
-        otomatis={otomatis}
-        jamSo={data.jamSo}
-        busy={busy}
-        bolehDraf={app.canManage || app.role === 'admin'}
-        keBagian={keBagian}
-        generate={(j, d) => void generate(j, d)}
-        error={error}
-      />
-
-      <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-        <span className="flex items-center justify-between gap-2">
-          <span className="text-tag uppercase text-primary">Isian hari SO · {labelBulan(bulan)}</span>
-          {rec ? <Pill tone="success">Tersimpan {new Date(rec.updatedAt).toLocaleDateString('id-ID')}</Pill> : <Pill>Belum disimpan</Pill>}
+      <div className="animate-entrance-1 flex items-center gap-space-sm px-space-xs">
+        <IkonIlustrasi nama={lembar.ikon} className="size-14" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-body-sm text-on-surface-variant">
+            Lembar {lembar.no} dari {LEMBAR.length} · SO {labelBulan(bulan)}
+          </span>
+          <span className="text-headline-md font-bold leading-tight text-on-surface">{lembar.judul}</span>
         </span>
-        <div className="grid grid-cols-2 gap-space-sm">
-          <Field label="Tanggal SO" htmlFor="so-tgl">
-            <Input id="so-tgl" type="date" disabled={!bolehUbah} value={data.tanggalSo} onChange={(e) => ubah({ tanggalSo: e.target.value })} />
-          </Field>
-          <Field label="Jam SO" htmlFor="so-jam">
-            <Input id="so-jam" type="time" disabled={!bolehUbah} value={data.jamSo} onChange={(e) => ubah({ jamSo: e.target.value })} />
-          </Field>
-        </div>
-        <span className="text-body-sm text-on-surface-variant">
-          BA Laporan Bulanan sesuai dokumen SPBU. Ditarik otomatis: totalisator digital (Totalizer), penerimaan (Input Bongkaran), pump test/tera (Kualitas Harian & Uji Takaran), stok awal & D t-1 (SO {labelBulan(lalu)}{recLalu ? '' : ', belum ada'}).
-        </span>
-        {!bolehUbah && <span className="text-body-sm font-semibold text-on-surface-variant">Hanya dapat dilihat. Isian diisi ABH, pengawas, atau admin.</span>}
-      </GlassCard>
+      </div>
+      <Link to="/laporan/so" className="flex min-h-11 items-center gap-1 self-start rounded-full px-space-xs text-body-sm font-semibold text-primary">
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        Semua lembar
+      </Link>
+      {!bolehUbah && <span className="px-space-xs text-body-sm font-semibold text-on-surface-variant">Hanya dapat dilihat. Isian diisi ABH, pengawas, atau admin.</span>}
 
-      <Bagian no={1} {...bg(1)} judul="Stock Opname Tangki Pendam & Meter Listrik" ringkas={`${TANKS.length} tangki · konsistensi maks. 2,5 cm`}>
+      <Bagian no={1} aktif={aktif} judul="Stock Opname Tangki Pendam & Meter Listrik" ringkas={`${TANKS.length} tangki · konsistensi maks. 2,5 cm`}>
         {TANKS.map((t) => {
           const x = data.tangki[t.id] ?? tangkiKosong()
           const h = hitungTangki(x)
@@ -476,7 +574,7 @@ export function LaporanStockOpname() {
         <Nilai k="Total pemakaian listrik" v={(() => { const a = parseAngka(data.listrikAwal); const b = parseAngka(data.listrikAkhir); return a !== null && b !== null ? `${formatNumber(b - a, 2)} kWh` : '-' })()} tebal />
       </Bagian>
 
-      <Bagian no={2} {...bg(2)} judul="Totalisator" ringkas={`${nozzles.length} nozzle · digital dari Totalizer (${tot.recs.length} catatan shift)`}>
+      <Bagian no={2} aktif={aktif} judul="Totalisator" ringkas={`${nozzles.length} nozzle · digital dari Totalizer (${tot.recs.length} catatan shift)`}>
         {nozzles.map((nz) => {
           const x = data.nozzle[nz.id] ?? nozzleKosong()
           const h = hitungNozzle(nz, x, tot.recs!)
@@ -510,7 +608,7 @@ export function LaporanStockOpname() {
         </Field>
       </Bagian>
 
-      <Bagian no={3} {...bg(3)} judul="Arus Minyak" ringkas={arus.map((a) => `${a.produk} ${a.h === null ? '-' : `${formatNumber(a.h, 2)}%`}`).join(' · ')}>
+      <Bagian no={3} aktif={aktif} judul="Arus Minyak" ringkas={arus.map((a) => `${a.produk} ${a.h === null ? '-' : `${formatNumber(a.h, 2)}%`}`).join(' · ')}>
         {arus.map((a) => (
           <div key={a.produk} className="flex flex-col gap-space-xs rounded-md bg-surface-container-low p-space-sm">
             <b className="text-body-md text-on-surface">{a.produk}</b>
@@ -530,7 +628,7 @@ export function LaporanStockOpname() {
         <span className="text-body-sm text-on-surface-variant">Kosongkan isian untuk memakai nilai otomatis (abu-abu).</span>
       </Bagian>
 
-      <Bagian no={4} {...bg(4)} judul="Penerimaan BBM & BBK" ringkas={`${penerimaan.length} penerimaan dari Input Bongkaran`}>
+      <Bagian no={4} aktif={aktif} judul="Penerimaan BBM & BBK" ringkas={`${penerimaan.length} penerimaan dari Input Bongkaran`}>
         {penerimaan.map(({ r, order, real }) => (
           <span key={r.id} className="tabular flex flex-col border-b border-outline-variant/40 pb-1 text-body-sm">
             <b>
@@ -544,7 +642,7 @@ export function LaporanStockOpname() {
         {!penerimaan.length && <span className="text-body-sm text-on-surface-variant">Belum ada penerimaan bulan ini.</span>}
       </Bagian>
 
-      <Bagian no={5} {...bg(5)} judul="Rekap Tera Nozzle" ringkas={`${formatLiter(pumpTest.reduce((n, r) => n + r.liter, 0), 1)} pump test bulan ini`}>
+      <Bagian no={5} aktif={aktif} judul="Rekap Tera Nozzle" ringkas={`${formatLiter(pumpTest.reduce((n, r) => n + r.liter, 0), 1)} pump test bulan ini`}>
         {rekapTera.map((x) => (
           <Nilai key={`${x.nozzle}|${x.produk}`} k={`${x.nozzle ? `Nozzle ${x.nozzle}` : 'Nozzle -'} · ${x.produk} · ${x.perHari.size} hari`} v={formatLiter(x.total, 1)} />
         ))}
@@ -555,7 +653,7 @@ export function LaporanStockOpname() {
         const x = data.cash[c.key] ?? kosongCash()
         const h = hitungCashSo(x, c.key)
         return (
-          <Bagian key={c.key} no={6 + i} {...bg(6 + i)} judul={c.judul.replace('Berita Acara ', '')} ringkas={`Fisik ${rp(h.fisik)} · selisih ${rp(h.selisih)}`}>
+          <Bagian key={c.key} no={6 + i} aktif={aktif} judul={c.judul.replace('Berita Acara ', '')} ringkas={`Fisik ${rp(h.fisik)} · selisih ${rp(h.selisih)}`}>
             <div className="grid grid-cols-2 gap-space-xs">
               <Field label="Tanggal transaksi" htmlFor={`so-ct-${c.key}`}>
                 <Input id={`so-ct-${c.key}`} type="date" disabled={!bolehUbah} value={x.tanggal} onChange={(e) => ubahCash(c.key, { tanggal: e.target.value })} />
@@ -579,7 +677,7 @@ export function LaporanStockOpname() {
         )
       })}
 
-      <Bagian no={10} {...bg(10)} judul="Justifikasi Sales, Losses & Pertamina Way">
+      <Bagian no={10} aktif={aktif} judul="Justifikasi Sales, Losses & Pertamina Way">
         {(
           [
             ['justifikasiSales', 'a. Justifikasi sales (kenaikan/penurunan)'],
@@ -593,7 +691,7 @@ export function LaporanStockOpname() {
         ))}
       </Bagian>
 
-      <Bagian no={11} {...bg(11)} judul="Update Pekerja SPBU" ringkas={`${JABATAN_SO.reduce((n, j) => n + (parseAngka(data.pekerja[j] ?? '') ?? 0), 0)} orang`}>
+      <Bagian no={11} aktif={aktif} judul="Update Pekerja SPBU" ringkas={`${JABATAN_SO.reduce((n, j) => n + (parseAngka(data.pekerja[j] ?? '') ?? 0), 0)} orang`}>
         <div className="grid grid-cols-2 gap-space-xs">
           {JABATAN_SO.map((j) => (
             <div key={j}>{angkaInput(`so-pk-${j}`, j, data.pekerja[j] ?? '', (v) => ubah({ pekerja: { ...data.pekerja, [j]: v } }))}</div>
@@ -601,8 +699,7 @@ export function LaporanStockOpname() {
         </div>
       </Bagian>
 
-      <GlassCard level={2} id="so-bagian-12" className="flex scroll-mt-24 flex-col gap-space-sm p-space-md">
-        <span className="text-tag uppercase text-primary">Penanda tangan BA</span>
+      <Bagian no={12} aktif={aktif} judul="Penanda Tangan BA" ringkas="Nama yang tercetak di semua lembar BA">
         <div className="grid grid-cols-2 gap-space-xs">
           {(
             [
@@ -617,12 +714,25 @@ export function LaporanStockOpname() {
             </Field>
           ))}
         </div>
+      </Bagian>
+
+      <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
         <ErrorBox text={error} />
         {bolehUbah && (
           <Button size="lg" disabled={busy !== null} onClick={() => void simpan()}>
             {busy === 'simpan' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Save aria-hidden="true" />}
-            Simpan stock opname {labelBulan(bulan)}
+            {draft ? 'Simpan perubahan' : 'Simpan stock opname'} {labelBulan(bulan)}
           </Button>
+        )}
+        {berikut ? (
+          <Link to={`/laporan/so/${berikut.slug}`} className="flex min-h-11 items-center justify-center gap-1 rounded-full text-body-md font-semibold text-primary active:bg-surface-container-low">
+            Lembar berikutnya: {berikut.judul}
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </Link>
+        ) : (
+          <Link to="/laporan/so" className="flex min-h-11 items-center justify-center gap-1 rounded-full text-body-md font-semibold text-primary active:bg-surface-container-low">
+            Kembali ke daftar lembar & generate
+          </Link>
         )}
       </GlassCard>
       {guard.dialog}

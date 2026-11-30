@@ -203,7 +203,7 @@ function Gate() {
           <Route path="/totalizer/:tanggal/:shift" element={<TotalizerForm />} />
           <Route path="/laporan/totalizer" element={<RiwayatTotalizer />} />
           <Route path="/laporan/pump-test" element={<RiwayatPumpTest />} />
-          <Route path="/laporan/so" element={<LaporanStockOpname />} />
+          <Route path="/laporan/so/*" element={<LaporanStockOpname />} />
           <Route path="/air" element={<AirMenu />} />
           <Route path="/air/isi" element={<AirForm />} />
           <Route path="/laporan/air" element={<LaporanAir />} />
