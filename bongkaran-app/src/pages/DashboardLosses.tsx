@@ -44,6 +44,8 @@ interface Grup {
   pct: number | null
   nLoss: number
   terkait: string[]
+  /** Loss per produk, loss terbesar dulu. */
+  perProduk: { produk: string; total: number; n: number }[]
 }
 
 /** Nilai loss satu bongkaran: transport = selisih liter kompartemen MT vs buku tera; discharge = selisih ATG vs stok teoritis. */
@@ -92,6 +94,14 @@ export function DashboardLosses() {
       const total = g.trips.reduce((n, t) => n + t.nilai, 0)
       const volume = g.trips.reduce((n, t) => n + (t.r.volumeDO ?? 0), 0)
       const terkait = [...new Set(g.trips.map((t) => (dasar === 'supir' ? tampilNopol(kunciNopol(t.r.nopol)) : kunciSupir(t.r.namaDriver))).filter(Boolean))]
+      const pp = new Map<string, { total: number; n: number }>()
+      for (const t of g.trips) {
+        const x = pp.get(t.r.produk || '-') ?? { total: 0, n: 0 }
+        x.total += t.nilai
+        x.n++
+        pp.set(t.r.produk || '-', x)
+      }
+      const perProduk = [...pp.entries()].map(([produk, x]) => ({ produk, ...x })).sort((a, b) => a.total - b.total)
       // Label: ejaan yang paling sering dipakai.
       const ejaan = [...g.ejaan.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
       return {
@@ -105,6 +115,7 @@ export function DashboardLosses() {
         pct: volume ? (total / volume) * 100 : null,
         nLoss: g.trips.filter((t) => t.nilai < 0).length,
         terkait,
+        perProduk,
       }
     })
     const nilaiUrut = (g: Grup) => (urut === 'persen' ? (g.pct ?? 0) : g.total)
@@ -128,6 +139,21 @@ export function DashboardLosses() {
     { header: 'Rank', cell: (g) => <span className="tabular font-bold">{g.rank}</span> },
     { header: namaDasar, cell: (g) => <span className="whitespace-nowrap font-semibold">{g.label}</span> },
     { header: 'Total', align: 'right', cell: (g) => <span className={cn('tabular whitespace-nowrap font-bold', nada(g.total))}>{liter(g.total)}</span> },
+    {
+      header: 'Produk',
+      cell: (g) => (
+        <span className="flex min-w-44 flex-col">
+          {g.perProduk.map((x) => (
+            <span key={x.produk} className="flex justify-between gap-space-sm whitespace-nowrap">
+              <span>
+                {x.produk} <span className="text-on-surface-variant">({x.n}×)</span>
+              </span>
+              <span className={cn('tabular font-semibold', nada(x.total))}>{liter(x.total)}</span>
+            </span>
+          ))}
+        </span>
+      ),
+    },
     { header: '% dari DO', align: 'right', cell: (g) => <span className={cn('tabular whitespace-nowrap', g.pct !== null && nada(g.pct))}>{g.pct === null ? '-' : persen(g.pct)}</span> },
     { header: 'Bongkar', align: 'right', cell: (g) => <span className="tabular whitespace-nowrap">{g.trips.length}×{g.nLoss ? ` (${g.nLoss} loss)` : ''}</span> },
     { header: 'Rata-rata', align: 'right', cell: (g) => <span className={cn('tabular whitespace-nowrap', nada(g.rata))}>{liter(g.rata)}</span> },
@@ -196,6 +222,7 @@ export function DashboardLosses() {
                     <span className="ml-7 h-2.5 rounded-full bg-surface-container-high">
                       <span className="block h-full rounded-full bg-error" style={{ width: `${Math.max(2, (Math.abs(v) / skala) * 100)}%` }} />
                     </span>
+                    <span className="ml-7 text-body-sm text-on-surface-variant">{g.perProduk.map((x) => `${x.produk} ${liter(x.total)}`).join(' · ')}</span>
                   </button>
                 </li>
               )
