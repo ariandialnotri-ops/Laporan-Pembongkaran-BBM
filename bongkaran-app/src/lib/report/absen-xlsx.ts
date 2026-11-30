@@ -73,7 +73,7 @@ export async function posterAbsenPdf(teks: string, namaSpbu: string, kodeSpbu: s
   doc.text('Cara absen (masuk, istirahat, keluar):', 25, 200)
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(13)
-  ;['1. Buka FLOQ > Operation > Absensi Personil.', '2. Pilih nama Anda, ketuk Absen masuk / Mulai istirahat / Selesai istirahat / Absen keluar.', '3. Izinkan lokasi (GPS) dan kamera, lalu pindai QR ini.', '4. Absen hanya diterima di area SPBU ini.'].forEach((t, i) =>
+  ;['1. Buka HERMES > Operation > Absensi Personil.', '2. Pilih nama Anda, ketuk Absen masuk / Mulai istirahat / Selesai istirahat / Absen keluar.', '3. Izinkan lokasi (GPS) dan kamera, lalu pindai QR ini.', '4. Absen hanya diterima di area SPBU ini.'].forEach((t, i) =>
     doc.text(doc.splitTextToSize(t, 160), 25, 212 + i * 11),
   )
   doc.setFontSize(9)

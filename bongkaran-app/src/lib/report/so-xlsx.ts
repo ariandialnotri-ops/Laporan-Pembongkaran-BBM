@@ -198,7 +198,7 @@ function baTotalisator(x: SoExport) {
   l.merge(`F${r}:G${r}`, 'Total Sales', { ...H })
   l.set(`H${r}`, { f: `SUM(H${awal}:H${r - 1})`, v: jml.manual }, { ...N2, b: true }).set(`K${r}`, { f: `SUM(K${awal}:K${r - 1})`, v: jml.digital }, { ...N2, b: true }).set(`L${r}`, { f: `SUM(L${awal}:L${r - 1})`, v: jml.selisih }, { ...N2, b: true })
   r += 2
-  l.merge(`B${r}:L${r + 3}`, `Catatan:\n1. Totalisator digital ditarik dari modul Totalizer FLOQ (awal shift 1 tanggal 1, akhir shift terakhir bulan ini) kecuali diubah manual.\n2. Jika totalisator manual maupun digital mengalami kerusakan agar dicantumkan sebagai catatan.\n3. Keterangan R4/R2/R4 Red Carpet/R2 Self Service wajib diisi per nozzle.${x.data.catatanTotalisator ? `\n${x.data.catatanTotalisator}` : ''}`, { wrap: true, valign: 'top' })
+  l.merge(`B${r}:L${r + 3}`, `Catatan:\n1. Totalisator digital ditarik dari modul Totalizer HERMES (awal shift 1 tanggal 1, akhir shift terakhir bulan ini) kecuali diubah manual.\n2. Jika totalisator manual maupun digital mengalami kerusakan agar dicantumkan sebagai catatan.\n3. Keterangan R4/R2/R4 Red Carpet/R2 Self Service wajib diisi per nozzle.${x.data.catatanTotalisator ? `\n${x.data.catatanTotalisator}` : ''}`, { wrap: true, valign: 'top' })
   r += 5
   penutup(l, r, 'Posisi Totalisator')
   tandaTangan(l, x, r + 5)

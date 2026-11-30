@@ -34,7 +34,7 @@ function pasFont(doc: jsPDF, teks: string, lebar: number, maks: number, min: num
 export async function exportLabelAparPdf(labels: { u: AparUnit; tipe: AparTipe }[], namaSpbu: string, filename: string) {
   const qr = await Promise.all(labels.map(({ u }) => QRCode.toDataURL(aparUnitUrl(u.id), { margin: 1, width: 600, errorCorrectionLevel: 'M' })))
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' })
-  doc.setProperties({ title: 'Label QR APAR & APAB', creator: `FLOQ · ${namaSpbu}` })
+  doc.setProperties({ title: 'Label QR APAR & APAB', creator: `HERMES · ${namaSpbu}` })
   const nama = (namaSpbu || 'SPBU').toUpperCase()
 
   labels.forEach(({ u, tipe }, i) => {

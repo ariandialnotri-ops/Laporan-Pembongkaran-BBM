@@ -282,7 +282,7 @@ export function TambahSpbu() {
 }
 
 /**
- * Wajib sebelum memakai FLOQ: pengawas (atau ABH) melengkapi identitas SPBU dan database tangki
+ * Wajib sebelum memakai HERMES: pengawas (atau ABH) melengkapi identitas SPBU dan database tangki
  * SPBU yang belum punya data.
  */
 export function SiapkanSpbu() {
@@ -356,7 +356,7 @@ export function SiapkanSpbu() {
 
       <Button size="lg" disabled={!app.spbuSiap} onClick={() => navigate('/')}>
         <CircleCheck aria-hidden="true" />
-        {!app.spbuSiap ? 'Lengkapi identitas SPBU di atas' : app.tanks.length ? 'Data lengkap, mulai pakai FLOQ' : 'Mulai pakai FLOQ, tangki diisi nanti'}
+        {!app.spbuSiap ? 'Lengkapi identitas SPBU di atas' : app.tanks.length ? 'Data lengkap, mulai pakai HERMES' : 'Mulai pakai HERMES, tangki diisi nanti'}
       </Button>
     </div>
   )

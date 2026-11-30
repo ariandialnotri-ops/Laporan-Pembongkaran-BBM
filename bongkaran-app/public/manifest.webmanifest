@@ -1,8 +1,12 @@
 {
-  "name": "FLOQ: Fuel Logistics Operations & Quality",
-  "short_name": "FLOQ",
+  "name": "HERMES: Holistic Enterprise Resource Management & Execution System",
+  "short_name": "HERMES",
+  "description": "One Ecosystem. Every Operation. Total Control.",
   "start_url": "/",
   "background_color": "#f5f5f7",
   "theme_color": "#e9eff6",
-  "icons": [{ "src": "/floq-icon-256.png", "sizes": "256x256", "type": "image/png" }]
+  "icons": [
+    { "src": "/hermes-icon-256.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "/hermes-icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
 }

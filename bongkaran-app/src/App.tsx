@@ -135,7 +135,7 @@ function Gate() {
   const { pathname } = useLocation()
 
   useEffect(() => {
-    document.title = `${titleFor(pathname, app.role)} · FLOQ`
+    document.title = `${titleFor(pathname, app.role)} · HERMES`
     window.scrollTo(0, 0)
     lepasKunciGulir()
   }, [pathname, app.role])

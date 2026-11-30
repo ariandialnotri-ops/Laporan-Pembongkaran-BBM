@@ -154,7 +154,7 @@ export async function exportBaTakarPdf({ tanggal, records, settings, fotoData }:
   const noBa = nomorBaTakar(kode, tanggal, rows)
   const verif = kodeVerifikasi(tanggal, rows)
   const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' })
-  doc.setProperties({ title: `Berita Acara Uji Takar ${noBa}`, subject: 'Berita Acara Uji Takar SPBU', creator: `FLOQ · ${nama}` })
+  doc.setProperties({ title: `Berita Acara Uji Takar ${noBa}`, subject: 'Berita Acara Uji Takar SPBU', creator: `HERMES · ${nama}` })
   const judul = 'BERITA ACARA UJI TAKAR - TERA BEJANA UKUR 20 L'
   const sub = nama.toUpperCase()
   const lanjut = () => kepala(doc, judul, sub)
@@ -314,7 +314,7 @@ export async function exportBaTakarPdf({ tanggal, records, settings, fotoData }:
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.5)
     doc.setTextColor(...ABU)
-    doc.text(`FLOQ · No. BA ${noBa}`, M, PH - 24)
+    doc.text(`HERMES · No. BA ${noBa}`, M, PH - 24)
     doc.text(`Kode verifikasi laporan: ${verif}`, PW / 2, PH - 24, { align: 'center' })
     doc.text(`Hal ${i} / ${n}`, PW - M, PH - 24, { align: 'right' })
     doc.setTextColor(0, 0, 0)

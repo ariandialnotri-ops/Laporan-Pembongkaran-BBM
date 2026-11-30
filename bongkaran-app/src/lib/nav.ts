@@ -158,7 +158,7 @@ export function parentOf(pathname: string) {
 }
 
 export function titleFor(pathname: string, role?: string | null) {
-  const t = GRUP.find((g) => g.href === pathname)?.title ?? pageFor(pathname)?.title ?? 'FLOQ'
+  const t = GRUP.find((g) => g.href === pathname)?.title ?? pageFor(pathname)?.title ?? 'HERMES'
   // Petty cash disebut "Pengajuan Anggaran" untuk peran selain ABH & Admin/Cashier.
   if (role && role !== 'abh' && role !== 'admin' && pathname.startsWith('/finance/petty')) return t.replace(/Pengajuan Pengadaan & Reimburse|Pengajuan Petty Cash|Petty Cash/, 'Pengajuan Anggaran')
   return t

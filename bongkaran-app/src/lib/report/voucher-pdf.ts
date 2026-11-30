@@ -51,7 +51,7 @@ function gambarTtd(doc: jsPDF, img: string, cx: number, y: number) {
 export function voucherPdf(v: VoucherPdfInput): Blob {
   const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' })
   const nama = (v.settings.namaSpbu || 'SPBU').replace(/^SPBU\s*(COCO\s*)?/i, '').trim()
-  doc.setProperties({ title: `Voucher Petty Cash ${v.nomor}`, creator: `FLOQ · SPBU ${nama}` })
+  doc.setProperties({ title: `Voucher Petty Cash ${v.nomor}`, creator: `HERMES · SPBU ${nama}` })
   doc.setLineWidth(0.6)
 
   // Kepala voucher

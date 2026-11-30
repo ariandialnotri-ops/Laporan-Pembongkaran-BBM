@@ -365,7 +365,7 @@ function PanelGenerate({
   )
 }
 
-/** Report > Laporan Stock Opname: BA Laporan Bulanan SPBU per bulan (isian + tarikan data FLOQ), unduh Excel. */
+/** Report > Laporan Stock Opname: BA Laporan Bulanan SPBU per bulan (isian + tarikan data HERMES), unduh Excel. */
 export function LaporanStockOpname() {
   const app = useApp()
   const toast = useToast()

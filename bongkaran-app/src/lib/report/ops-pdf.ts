@@ -115,7 +115,7 @@ class Pdf {
       d.setFont('helvetica', 'normal')
       d.setFontSize(7.5)
       d.setTextColor(...ABU)
-      d.text(`FLOQ · ${this.judulLaporan} · ${this.subLaporan}`, M, PH - 16)
+      d.text(`HERMES · ${this.judulLaporan} · ${this.subLaporan}`, M, PH - 16)
       d.text(`Halaman ${i} dari ${n}`, PW - M, PH - 16, { align: 'right' })
     }
     d.setTextColor(0, 0, 0)

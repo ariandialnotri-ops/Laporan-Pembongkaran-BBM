@@ -1,5 +1,5 @@
 /**
- * Model KPI FLOQ per modul (lihat docs/KPI.md): setiap KPI punya definisi, rumus, target, dan status
+ * Model KPI HERMES per modul (lihat docs/KPI.md): setiap KPI punya definisi, rumus, target, dan status
  * (ok = memenuhi target, pengingat = mendekati, anomali = jauh dari target). Dihitung untuk periode filter
  * dashboard (bawaan: bulan berjalan) dari data aplikasi; ditampilkan sebagai highlight di atas setiap dashboard,
  * dengan perubahan terhadap periode sebelumnya yang sama panjang.

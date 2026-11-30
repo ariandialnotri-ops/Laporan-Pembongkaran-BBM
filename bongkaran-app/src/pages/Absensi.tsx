@@ -77,7 +77,7 @@ function ambilPosisi(): Promise<{ lat: number; lng: number; akurasi: number }> {
         rej(
           new Error(
             e.code === e.PERMISSION_DENIED
-              ? 'Akses lokasi ditolak. Izinkan Lokasi untuk FLOQ (iPhone: Pengaturan > Privasi > Layanan Lokasi > Safari), lalu coba lagi.'
+              ? 'Akses lokasi ditolak. Izinkan Lokasi untuk HERMES (iPhone: Pengaturan > Privasi > Layanan Lokasi > Safari), lalu coba lagi.'
               : e.code === e.TIMEOUT
                 ? 'GPS belum mendapat lokasi. Pindah ke area terbuka lalu coba lagi.'
                 : 'Lokasi tidak dapat dibaca. Aktifkan GPS lalu coba lagi.',
@@ -161,7 +161,7 @@ export function AbsensiMenu() {
   }
   const kirim = async (kode: string) => {
     if (!aksi || !p) return
-    if (!kode.startsWith('FLOQ-ABSEN|')) return setErrScan('Ini bukan QR absensi FLOQ. Pindai QR absensi yang terpasang di SPBU.')
+    if (!kode.startsWith('FLOQ-ABSEN|')) return setErrScan('Ini bukan QR absensi HERMES. Pindai QR absensi yang terpasang di SPBU.')
     const { jenis, pos } = aksi
     setAksi(null)
     setBusy(jenis)

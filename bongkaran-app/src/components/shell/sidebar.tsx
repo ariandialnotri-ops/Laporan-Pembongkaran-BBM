@@ -79,10 +79,10 @@ export function SidebarIsi({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col gap-space-md overflow-y-auto px-space-md pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-[calc(1.25rem+env(safe-area-inset-top,0px))]">
       <Link to="/" onClick={onNavigate} className="flex items-center gap-space-sm px-1" aria-label={`${APP_NAME}, buka Dashboard`}>
-        <img src="/floq-icon.webp" alt="" width={128} height={128} className="size-12 rounded-[14px] shadow-[0_8px_18px_rgba(15,23,42,0.18)]" />
+        <img src="/hermes-icon-256.png" alt="" width={128} height={128} className="size-12 rounded-[14px] shadow-[0_8px_18px_rgba(15,23,42,0.18)]" />
         <span className="flex min-w-0 flex-col">
           <span className="text-headline-md font-bold tracking-tight text-on-surface">{APP_NAME}</span>
-          <span className="truncate text-xs leading-tight text-on-surface-variant">{TAGLINE}</span>
+          <span className="line-clamp-2 text-xs leading-tight text-on-surface-variant">{TAGLINE}</span>
         </span>
       </Link>
 

@@ -1,5 +1,5 @@
 /**
- * Struktur menu FLOQ per peruntukan: Dashboard, Operation, Delivery, HSSE, Finance, Report.
+ * Struktur menu HERMES per peruntukan: Dashboard, Operation, Delivery, HSSE, Finance, Report.
  * Satu sumber untuk sidebar, bar bawah, dan halaman ikhtisar tiap grup; item difilter
  * menurut hak akses peran (roles.ts) dan fasilitas SPBU.
  */

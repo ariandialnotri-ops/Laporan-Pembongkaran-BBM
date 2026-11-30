@@ -30,7 +30,7 @@ export function PlanReminder() {
       const pesan = `Plan pengiriman untuk besok (${formatTanggalIso(besok)}) belum dibuat`
       if ('Notification' in window && Notification.permission === 'granted') {
         try {
-          new Notification('FLOQ: buat plan pengiriman', { body: pesan, icon: '/floq-icon-256.png', tag: 'plan-besok' })
+          new Notification('HERMES: buat plan pengiriman', { body: pesan, icon: '/hermes-icon-256.png', tag: 'plan-besok' })
         } catch {
           /* beberapa browser HP hanya mengizinkan notifikasi lewat service worker */
         }

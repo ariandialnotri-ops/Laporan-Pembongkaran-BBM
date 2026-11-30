@@ -48,7 +48,7 @@ export function VersiBaru() {
     <div role="status" className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] z-50 flex justify-center px-margin print:hidden lg:bottom-6">
       <div className="flex w-full max-w-md items-center gap-space-sm rounded-lg bg-inverse-surface px-space-md py-space-sm text-inverse-on-surface shadow-lg">
         <RefreshCw aria-hidden="true" className="size-5 shrink-0" />
-        <span className="min-w-0 flex-1 text-body-sm">Versi baru FLOQ tersedia.</span>
+        <span className="min-w-0 flex-1 text-body-sm">Versi baru HERMES tersedia.</span>
         <button type="button" onClick={() => window.location.reload()} className="touch-44 shrink-0 rounded-md bg-primary px-space-sm py-1.5 text-body-sm font-semibold text-on-primary">
           Muat ulang
         </button>

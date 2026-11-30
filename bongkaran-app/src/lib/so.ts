@@ -3,7 +3,7 @@
  * Mengikuti BA MONTHLY REPORT SPBU: 1. SO tangki pendam & meter listrik, 2. totalisator, 3. arus minyak,
  * 4. penerimaan BBM, 5. rekap tera nozzle, 6–9. cash opname (BBM, LPG, Enduro, petty cash),
  * 10. justifikasi sales/losses/Pertamina Way, 11. update pekerja.
- * Isian manual disimpan; data lain ditarik dari modul FLOQ: totalizer digital (Totalizer), penerimaan
+ * Isian manual disimpan; data lain ditarik dari modul HERMES: totalizer digital (Totalizer), penerimaan
  * (Input Bongkaran), pump test/tera (Kualitas Harian & Uji Takaran), SO bulan lalu (stok awal & D t-1).
  */
 import type { Catatan } from '@/lib/catatan'

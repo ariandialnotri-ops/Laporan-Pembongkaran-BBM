@@ -76,7 +76,7 @@ export function PeringatanRuang() {
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-body-md font-bold">{kritis ? 'Memori HP hampir habis' : 'Memori HP menipis'}</span>
         <span className="text-body-sm">
-          Sisa ruang untuk aplikasi sekitar {Math.round(mb ?? 0)} MB. {kritis ? 'Foto bukti bisa gagal diambil atau disimpan.' : 'Foto bukti bisa gagal bila memori habis.'} Hapus foto, video, atau file WhatsApp lama di HP sebelum mengisi form. Jangan hapus data situs FLOQ selama masih ada form yang belum selesai.
+          Sisa ruang untuk aplikasi sekitar {Math.round(mb ?? 0)} MB. {kritis ? 'Foto bukti bisa gagal diambil atau disimpan.' : 'Foto bukti bisa gagal bila memori habis.'} Hapus foto, video, atau file WhatsApp lama di HP sebelum mengisi form. Jangan hapus data situs HERMES selama masih ada form yang belum selesai.
         </span>
       </span>
       <button type="button" aria-label="Tutup peringatan memori" onClick={tutupSekarang} className="touch-44 -m-1 flex size-8 shrink-0 items-center justify-center rounded-full">

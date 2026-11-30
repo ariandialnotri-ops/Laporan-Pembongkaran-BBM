@@ -218,7 +218,7 @@ export function PersonilMenu() {
               <Input id="ps-hp" inputMode="tel" autoComplete="off" value={ubah.hp} onChange={(e) => setUbah({ ...ubah, hp: e.target.value })} />
             </Field>
             {app.backend.mode === 'supabase' && (
-              <Field label="Akun FLOQ (untuk absensi)" htmlFor="ps-akun" hint="Personil hanya dapat absen dari akunnya sendiri. Tanpa akun, absen dilakukan pengawas.">
+              <Field label="Akun HERMES (untuk absensi)" htmlFor="ps-akun" hint="Personil hanya dapat absen dari akunnya sendiri. Tanpa akun, absen dilakukan pengawas.">
                 <Select value={ubah.akunId ?? 'tanpa'} onValueChange={(v) => setUbah({ ...ubah, akunId: v === 'tanpa' ? undefined : v })}>
                   <SelectTrigger id="ps-akun">
                     <SelectValue />
