@@ -364,32 +364,51 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
   ubin(M + 3 * (baris4 + 8), baris4, 'Operator', String(pf.operator), `${pf.manPower.length} man power aktif`, 'orang')
   y += 50
   const baris3 = (LEBAR - 2 * 8) / 3
-  const subTk = (t: ProfilSpbu['cleaning']) => (t.terlama ? `${t.terlama.tangki} · ${t.tercatat}/${t.total} tangki` : t.total ? `0/${t.total} tangki tercatat` : 'Belum ada data tangki')
   ubin(M, baris3, 'Tera metrologi berlaku s/d', pf.metrologi.sampai ? tglId(pf.metrologi.sampai) : 'Belum diisi', pf.metrologi.lewat ? `${pf.metrologi.lewat} nozzle lewat masa berlaku` : pf.metrologi.belum ? `${pf.metrologi.belum} nozzle belum diisi` : `${pf.metrologi.total} nozzle (paling awal habis)`, 'lencana', !!pf.metrologi.lewat || !pf.metrologi.sampai)
-  ubin(M + baris3 + 8, baris3, 'Tank cleaning terakhir', pf.cleaning.terlama ? tglId(pf.cleaning.terlama.tanggal) : 'Belum diisi', subTk(pf.cleaning), 'tangki', !pf.cleaning.terlama)
-  ubin(M + 2 * (baris3 + 8), baris3, 'Kalibrasi tangki terakhir', pf.kalibrasi.terlama ? tglId(pf.kalibrasi.terlama.tanggal) : 'Belum diisi', subTk(pf.kalibrasi), 'meter', !pf.kalibrasi.terlama)
-  y += 50
-  const baris2 = (LEBAR - 8) / 2
-  L.kotak(M, y, baris2, 44, PUTIH, 7, GARIS)
-  L.teks(`Produk dijual (${pf.produk.length})`, M + 10, y + 13, { size: 7.5, warna: ABU })
-  L.teks(pf.produk.join(', ') || '-', M + 10, y + 26, { size: 8.5, bold: true, maxW: baris2 - 44 })
-  ikon(d, 'tetes', M + baris2 - 18, y + 17, 10, BIRU)
-  const xk = M + baris2 + 8
-  L.kotak(xk, y, baris2, 44, PUTIH, 7, GARIS)
-  L.teks('Komposisi BBK vs BBM (volume diterima)', xk + 10, y + 13, { size: 7.5, warna: ABU })
-  ikon(d, 'pai', xk + baris2 - 18, y + 17, 10, BIRU)
+  L.kotak(M + baris3 + 8, y, baris3, 44, PUTIH, 7, GARIS)
+  L.teks(`Produk dijual (${pf.produk.length})`, M + baris3 + 18, y + 13, { size: 7.5, warna: ABU })
+  L.teks(pf.produk.join(', ') || '-', M + baris3 + 18, y + 25, { size: 7.5, bold: true, maxW: baris3 - 44 })
+  ikon(d, 'tetes', M + 2 * baris3 + 8 - 18, y + 17, 10, BIRU)
+  const xk = M + 2 * (baris3 + 8)
+  L.kotak(xk, y, baris3, 44, PUTIH, 7, GARIS)
+  L.teks('Komposisi BBK vs BBM', xk + 10, y + 13, { size: 7.5, warna: ABU })
+  ikon(d, 'pai', xk + baris3 - 18, y + 17, 10, BIRU)
   if (pf.komposisi) {
     const tk = pf.komposisi.bbk + pf.komposisi.bbm
-    const wbar = baris2 - 46
+    const wbar = baris3 - 46
     const wbk = (pf.komposisi.bbk / tk) * wbar
     L.warnaIsi([42, 120, 214])
-    d.rect(xk + 10, y + 19, Math.max(0, wbk - 1), 7, 'F')
+    d.rect(xk + 10, y + 19, Math.max(0, wbk - 1), 6, 'F')
     L.warnaIsi([237, 161, 0])
-    d.rect(xk + 10 + wbk, y + 19, Math.max(0, wbar - wbk), 7, 'F')
-    L.teks(`BBK ${Math.round((pf.komposisi.bbk / tk) * 100)}% · ${fmt(pf.komposisi.bbk)} L`, xk + 10, y + 37, { size: 7.5, bold: true, warna: [42, 120, 214] })
-    L.teks(`BBM ${Math.round((pf.komposisi.bbm / tk) * 100)}% · ${fmt(pf.komposisi.bbm)} L`, xk + 10 + wbar, y + 37, { size: 7.5, bold: true, warna: [190, 125, 0], align: 'right' })
-  } else L.teks('Belum ada bongkaran selesai', xk + 10, y + 28, { size: 8.5, warna: ABU })
-  y += 62
+    d.rect(xk + 10 + wbk, y + 19, Math.max(0, wbar - wbk), 6, 'F')
+    L.teks(`BBK ${Math.round((pf.komposisi.bbk / tk) * 100)}% · ${fmt(pf.komposisi.bbk)} L`, xk + 10, y + 33, { size: 6.5, bold: true, warna: [42, 120, 214] })
+    L.teks(`BBM ${Math.round((pf.komposisi.bbm / tk) * 100)}% · ${fmt(pf.komposisi.bbm)} L`, xk + 10, y + 41, { size: 6.5, bold: true, warna: [190, 125, 0] })
+  } else L.teks('Belum ada bongkaran selesai', xk + 10, y + 28, { size: 8, warna: ABU })
+  y += 50
+  // Kalibrasi & tank cleaning per tangki.
+  const nT = pf.tangki.length
+  const ht = 22 + Math.max(1, nT) * 13
+  L.kotak(M, y, LEBAR, ht, PUTIH, 7, GARIS)
+  ikon(d, 'tangki', M + 16, y + 12, 8, BIRU)
+  const kx = [M + 30, M + 250, M + 380]
+  L.teks('Tangki', kx[0], y + 15, { size: 7.5, bold: true, warna: ABU })
+  ikon(d, 'meter', kx[1] - 7, y + 12, 4.5, ABU, false)
+  L.teks('Kalibrasi terakhir', kx[1], y + 15, { size: 7.5, bold: true, warna: ABU })
+  ikon(d, 'tangki', kx[2] - 7, y + 12, 4.5, ABU, false)
+  L.teks('Tank cleaning terakhir', kx[2], y + 15, { size: 7.5, bold: true, warna: ABU })
+  let ty = y + 29
+  if (!nT) L.teks('Belum ada data tangki.', kx[0], ty, { size: 8, warna: ABU })
+  for (const t of pf.tangki) {
+    L.warnaGaris(GARIS)
+    d.setLineWidth(0.4)
+    d.line(M + 10, ty - 9, PW - M - 10, ty - 9)
+    L.teks(`${t.nama} · ${t.produk}`, kx[0], ty, { size: 8, bold: true })
+    L.teks(t.kalibrasi ? tglId(t.kalibrasi) : 'Belum diisi', kx[1], ty, { size: 8, bold: true, warna: t.kalibrasi ? TINTA : MERAH })
+    L.teks(t.cleaning ? tglId(t.cleaning) : 'Belum diisi', kx[2], ty, { size: 8, bold: true, warna: t.cleaning ? TINTA : MERAH })
+    ty += 13
+  }
+  y += ht
+  y += 18
 
   // Scorecard status KPI
   L.teks('Status KPI periode ini', M, y, { size: 12, bold: true, warna: NAVY })

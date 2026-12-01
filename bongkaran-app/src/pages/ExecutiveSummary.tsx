@@ -505,8 +505,6 @@ function IkonApab(props: { className?: string; 'aria-label'?: string }) {
   )
 }
 
-const tglTangki = (t: ProfilSpbu['cleaning']) => (t.terlama ? formatTanggalIso(t.terlama.tanggal) : 'Belum diisi')
-const subTangki = (t: ProfilSpbu['cleaning']) => (t.terlama ? `${t.terlama.tangki} · ${t.tercatat}/${t.total} tangki tercatat` : t.total ? `0/${t.total} tangki tercatat` : 'Belum ada data tangki')
 
 function KartuProfil({ p }: { p: ProfilSpbu }) {
   const tot = p.komposisi ? p.komposisi.bbk + p.komposisi.bbm : 0
@@ -523,8 +521,6 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
       sub: p.metrologi.lewat ? `${p.metrologi.lewat} nozzle lewat masa berlaku` : p.metrologi.belum ? `${p.metrologi.belum} nozzle belum diisi` : `${p.metrologi.total} nozzle (paling awal habis)`,
       warn: !!p.metrologi.lewat || !p.metrologi.sampai,
     },
-    { ic: Sparkles, label: 'Tank cleaning terakhir', nilai: tglTangki(p.cleaning), sub: subTangki(p.cleaning), warn: !p.cleaning.terlama },
-    { ic: Gauge, label: 'Kalibrasi tangki terakhir', nilai: tglTangki(p.kalibrasi), sub: subTangki(p.kalibrasi), warn: !p.kalibrasi.terlama },
   ]
   return (
     <section className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40">
@@ -542,6 +538,52 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
             </span>
           </div>
         ))}
+      </div>
+      <div className="flex flex-col gap-1 rounded-xl bg-surface-container-low px-space-sm py-space-xs">
+        <span className="flex items-center justify-between text-xs font-semibold text-on-surface-variant">
+          Kalibrasi & tank cleaning per tangki
+          <Gauge aria-hidden="true" className="size-4 text-primary" />
+        </span>
+        {p.tangki.length ? (
+          <table className="w-full text-left text-body-sm">
+            <thead>
+              <tr className="text-[11px] text-on-surface-variant">
+                <th className="py-1 pr-2 font-semibold">Tangki</th>
+                <th className="py-1 pr-2 font-semibold">
+                  <span className="inline-flex items-center gap-1">
+                    <Gauge aria-hidden="true" className="size-3.5" />
+                    Kalibrasi terakhir
+                  </span>
+                </th>
+                <th className="py-1 font-semibold">
+                  <span className="inline-flex items-center gap-1">
+                    <Sparkles aria-hidden="true" className="size-3.5" />
+                    Tank cleaning terakhir
+                  </span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-outline-variant/40">
+              {p.tangki.map((t, i) => (
+                <tr key={t.id}>
+                  <td className="py-1.5 pr-2">
+                    <span className="flex items-center gap-1.5">
+                      <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: warnaProduk(t.produk, i) }} />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate font-semibold text-on-surface">{t.nama}</span>
+                        <span className="truncate text-[11px] text-on-surface-variant">{t.produk}</span>
+                      </span>
+                    </span>
+                  </td>
+                  <td className={cn('tabular py-1.5 pr-2 font-semibold', t.kalibrasi ? 'text-on-surface' : 'text-error')}>{t.kalibrasi ? formatTanggalIso(t.kalibrasi) : 'Belum diisi'}</td>
+                  <td className={cn('tabular py-1.5 font-semibold', t.cleaning ? 'text-on-surface' : 'text-error')}>{t.cleaning ? formatTanggalIso(t.cleaning) : 'Belum diisi'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <span className="text-body-sm text-on-surface-variant">Belum ada data tangki. Isi di Database Tangki.</span>
+        )}
       </div>
       <div className="flex flex-col gap-1 rounded-xl bg-surface-container-low px-space-sm py-space-xs">
         <span className="flex items-center justify-between text-xs font-semibold text-on-surface-variant">

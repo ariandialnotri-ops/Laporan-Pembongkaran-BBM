@@ -44,6 +44,8 @@ export interface ProfilSpbu {
   metrologi: { sampai: string | null; lewat: number; belum: number; total: number }
   cleaning: TanggalTangki
   kalibrasi: TanggalTangki
+  /** Rincian per tangki: tanggal kalibrasi & tank cleaning terakhir (YYYY-MM-DD, null = belum diisi). */
+  tangki: { id: string; nama: string; produk: string; kalibrasi: string | null; cleaning: string | null }[]
   manPower: Orang[]
 }
 
@@ -94,6 +96,9 @@ export function profilSpbu(d: { settings: Settings; tanks: TankDef[]; reports: R
     },
     cleaning: tanggalTangki(d.tanks, (t) => t.tanggalCleaning ?? null),
     kalibrasi: tanggalTangki(d.tanks, (t) => t.tanggalKalibrasi),
+    tangki: [...d.tanks]
+      .sort((a, b) => Number(!/^\d+$/.test(a.tankNo)) - Number(!/^\d+$/.test(b.tankNo)) || a.tankNo.localeCompare(b.tankNo, 'id', { numeric: true }))
+      .map((t) => ({ id: t.id, nama: tankName(t.tankNo), produk: t.produk, kalibrasi: isoDari(t.tanggalKalibrasi), cleaning: isoDari(t.tanggalCleaning ?? null) })),
     manPower: [...aktif]
       .sort((a, b) => urut(a.jabatan) - urut(b.jabatan) || a.nama.localeCompare(b.nama))
       .map((p) => ({ id: p.id, nama: p.nama.replace(/\s+/g, ' ').trim(), jabatan: p.jabatan, inisial: inisial(p.nama) })),
