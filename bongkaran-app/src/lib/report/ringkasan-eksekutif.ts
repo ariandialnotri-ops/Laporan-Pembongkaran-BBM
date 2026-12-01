@@ -6,6 +6,7 @@
 import { jsPDF } from 'jspdf'
 import type { Kpi, StatusKpi } from '@/lib/kpi'
 import type { GrupLoss } from '@/lib/losses'
+import { KATEGORI_ANOMALI, type Anomali } from '@/lib/anomali'
 import type { Lapor } from '@/lib/ekspor'
 
 type RGB = [number, number, number]
@@ -56,6 +57,7 @@ export interface RingkasanInput {
   bongkar: { jumlah: number; volume: number; anomali: number; produk: { produk: string; volume: number }[] }
   modul: ModulRingkasan[]
   losses: LossRingkasan[]
+  anomali: Anomali[]
 }
 
 /** jsPDF (helvetica) hanya memuat karakter WinAnsi: ganti simbol yang tidak tersedia. */
@@ -206,21 +208,48 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
   // ================= Halaman 1: sampul + ringkasan =================
   lapor(20, 'Menyusun halaman ringkasan')
   L.baru()
+  // Header glassmorph: latar navy dengan cahaya warna brand, lalu kartu kaca bening di atasnya.
   L.warnaIsi(NAVY)
-  d.rect(0, 0, PW, 168, 'F')
-  if (inp.logo) {
-    L.kotak(M, 34, 58, 58, PUTIH, 12)
-    d.addImage(inp.logo, 'PNG', M + 7, 41, 44, 44)
+  d.rect(0, 0, PW, 178, 'F')
+  const kaca = (opacity: number) => d.setGState(new (d as unknown as { GState: new (o: { opacity: number }) => unknown }).GState({ opacity }) as never)
+  const orb = (x: number, y: number, r: number, c: RGB, o: number) => {
+    kaca(o)
+    L.warnaIsi(c)
+    d.circle(x, y, r, 'F')
   }
-  L.teks('EXECUTIVE SUMMARY', M + 74, 50, { size: 9, bold: true, warna: [126, 211, 33] })
-  L.teks('Ringkasan Kinerja SPBU', M + 74, 74, { size: 22, bold: true, warna: PUTIH })
-  L.teks(inp.spbu, M + 74, 94, { size: 11.5, warna: [202, 220, 252] })
-  L.teks(`Periode: ${inp.periode}`, M, 132, { size: 10, bold: true, warna: PUTIH })
-  L.teks(`Dibuat ${tgl(inp.dibuat)} dari dashboard HERMES`, PW - M, 132, { size: 8.5, warna: [202, 220, 252], align: 'right' })
-  L.teks('One Ecosystem. Every Operation. Total Control.', PW - M, 50, { size: 8.5, warna: [202, 220, 252], align: 'right' })
+  orb(PW - 70, 20, 120, [30, 136, 255], 0.55)
+  orb(PW - 200, 170, 90, [126, 211, 33], 0.35)
+  orb(80, 175, 80, [255, 59, 59], 0.28)
+  orb(250, -20, 70, [30, 136, 255], 0.35)
+  // Potong cahaya yang melewati batas header.
+  kaca(1)
+  L.warnaIsi(LATAR)
+  d.rect(0, 178, PW, PH - 178, 'F')
+  kaca(0.14)
+  L.warnaIsi(PUTIH)
+  d.roundedRect(M - 8, 26, LEBAR + 16, 128, 16, 16, 'F')
+  kaca(0.45)
+  L.warnaGaris(PUTIH)
+  d.setLineWidth(0.8)
+  d.roundedRect(M - 8, 26, LEBAR + 16, 128, 16, 16, 'S')
+  kaca(1)
+  if (inp.logo) {
+    L.kotak(M + 8, 42, 56, 56, PUTIH, 14)
+    d.addImage(inp.logo, 'PNG', M + 14, 48, 44, 44)
+  }
+  L.teks('EXECUTIVE SUMMARY', M + 78, 56, { size: 9, bold: true, warna: [157, 230, 90] })
+  L.teks('Ringkasan Kinerja SPBU', M + 78, 80, { size: 22, bold: true, warna: PUTIH })
+  L.teks(inp.spbu, M + 78, 99, { size: 11.5, warna: [214, 228, 252] })
+  kaca(0.18)
+  L.warnaIsi(PUTIH)
+  d.roundedRect(M + 8, 116, 250, 24, 12, 12, 'F')
+  kaca(1)
+  L.teks(`Periode: ${inp.periode}`, M + 20, 132, { size: 9.5, bold: true, warna: PUTIH })
+  L.teks(`Dibuat ${tgl(inp.dibuat)}`, PW - M - 6, 132, { size: 8.5, warna: [214, 228, 252], align: 'right' })
+  L.teks('One Ecosystem. Every Operation. Total Control.', PW - M - 6, 56, { size: 8.5, warna: [214, 228, 252], align: 'right' })
 
   // Scorecard status KPI
-  let y = 192
+  let y = 202
   L.teks('Status KPI periode ini', M, y, { size: 12, bold: true, warna: NAVY })
   y += 12
   const kartu: [StatusKpi, string][] = [
@@ -330,6 +359,55 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
       L.teks(`${jumlah('ok')}/${n - jumlah('kosong')} capai target`, PW - M - 12, L.y + 18, { size: 8.5, bold: true, warna: ABU, align: 'right' })
       L.y += 34
     }
+  }
+
+  // ================= Anomali per kategori =================
+  lapor(35, 'Menyusun daftar anomali')
+  L.kepala('Anomali per kategori', `Temuan dari data aplikasi, tingkat tinggi lebih dulu · ${inp.periode}`)
+  // Ringkasan jumlah per kategori.
+  const lw = (LEBAR - 4 * 8) / 5
+  KATEGORI_ANOMALI.forEach((k, i) => {
+    const n = inp.anomali.filter((a) => a.kategori === k.key).length
+    const tinggi = inp.anomali.filter((a) => a.kategori === k.key && a.tingkat === 'tinggi').length
+    const x = M + i * (lw + 8)
+    L.kotak(x, L.y, lw, 52, PUTIH, 8, GARIS)
+    L.teks(k.key, x + 10, L.y + 16, { size: 9, bold: true, warna: NAVY })
+    L.teks(String(n), x + 10, L.y + 40, { size: 18, bold: true, warna: n ? (tinggi ? MERAH : KUNING) : HIJAU })
+    L.teks(tinggi ? `${tinggi} tinggi` : n ? 'sedang' : 'nihil', x + lw - 10, L.y + 40, { size: 8, warna: ABU, align: 'right' })
+  })
+  L.y += 66
+  const MAKS_PER_KATEGORI = 25
+  for (const k of KATEGORI_ANOMALI) {
+    const isi = inp.anomali.filter((a) => a.kategori === k.key)
+    if (!L.muat(60)) L.kepala('Anomali per kategori (lanjutan)', inp.periode)
+    L.kotak(M, L.y, LEBAR, 24, NAVY, 6)
+    L.teks(`${k.key} · ${isi.length} anomali`, M + 10, L.y + 16, { size: 10.5, bold: true, warna: PUTIH })
+    L.teks(k.desc, PW - M - 10, L.y + 16, { size: 8, warna: [202, 220, 252], align: 'right' })
+    L.y += 30
+    if (!isi.length) {
+      L.teks('Tidak ada anomali pada periode ini.', M + 12, L.y + 10, { size: 9, warna: HIJAU })
+      L.y += 24
+      continue
+    }
+    isi.slice(0, MAKS_PER_KATEGORI).forEach((a, idx) => {
+      const nJ = L.baris(a.judul, 300, 9)
+      const nD = L.baris(a.detail, 300, 7.5)
+      const h = Math.max(26, 8 + nJ * 11 + nD * 9)
+      if (!L.muat(h)) L.kepala(`Anomali ${k.key} (lanjutan)`, inp.periode)
+      if (idx % 2 === 0) L.kotak(M, L.y, LEBAR, h, [250, 251, 253], 0)
+      L.warnaIsi(a.tingkat === 'tinggi' ? MERAH : KUNING)
+      d.circle(M + 9, L.y + 10, 3.2, 'F')
+      L.teks(a.tanggal ? a.tanggal.split('-').reverse().join('/') : '-', M + 18, L.y + 12, { size: 8, warna: ABU })
+      L.teks(a.sub, M + 80, L.y + 12, { size: 7.5, bold: true, warna: ABU, maxW: 90 })
+      L.teks(a.judul, M + 180, L.y + 12, { size: 9, bold: true, maxW: 300 })
+      L.teks(a.detail, M + 180, L.y + 12 + nJ * 11, { size: 7.5, warna: ABU, maxW: 300 })
+      L.y += h
+    })
+    if (isi.length > MAKS_PER_KATEGORI) {
+      L.teks(`+${isi.length - MAKS_PER_KATEGORI} anomali lainnya, lihat menu Executive Summary di aplikasi`, M + 12, L.y + 12, { size: 8, warna: ABU })
+      L.y += 18
+    }
+    L.y += 12
   }
 
   // ================= KPI per modul =================

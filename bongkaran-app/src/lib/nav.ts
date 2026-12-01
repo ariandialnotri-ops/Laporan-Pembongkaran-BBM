@@ -9,6 +9,7 @@ const GRUP: { href: string; title: string }[] = [
   { href: '/hsse', title: 'HSSE' },
   { href: '/finance', title: 'Finance' },
   { href: '/laporan', title: 'Report' },
+  { href: '/executive', title: 'Executive Summary' },
   { href: '/profil', title: 'Profil' },
 ]
 
@@ -21,6 +22,7 @@ const PAGES: { href: string; title: string; parent: string }[] = [
   { href: '/hsse', title: 'HSSE', parent: '' },
   { href: '/finance', title: 'Finance', parent: '' },
   { href: '/laporan', title: 'Report', parent: '' },
+  { href: '/executive', title: 'Executive Summary', parent: '' },
   { href: '/profil', title: 'Profil', parent: '' },
   { href: '/input', title: 'Operation', parent: '' },
   { href: '/input/bongkar', title: 'Input Bongkaran', parent: '/operation' },

@@ -3,7 +3,7 @@
  * Satu sumber untuk sidebar, bar bawah, dan halaman ikhtisar tiap grup; item difilter
  * menurut hak akses peran (roles.ts) dan fasilitas SPBU.
  */
-import {
+import { Presentation,
   Archive,
   TrendingDown,
   Ban,
@@ -59,7 +59,7 @@ import { sudahClosing } from '@/lib/sop'
 import { shiftLabel } from '@/lib/shift'
 import { takarStatus } from '@/lib/takar'
 
-export type GrupKey = 'dashboard' | 'operation' | 'delivery' | 'hsse' | 'finance' | 'report'
+export type GrupKey = 'dashboard' | 'executive' | 'operation' | 'delivery' | 'hsse' | 'finance' | 'report'
 
 export interface ItemMenu {
   /** Tujuan tautan (boleh berisi query, mis. /ops?grup=lingkungan). */
@@ -136,6 +136,7 @@ export function useMenu(): GrupMenu[] {
 
   const grup: GrupMenu[] = [
     { key: 'dashboard', label: 'Dashboard', href: '/', icon: ChartNoAxesCombined, desc: 'Ringkasan operasional SPBU', items: [] },
+    { key: 'executive', label: 'Executive Summary', labelPendek: 'Executive', href: '/executive', icon: Presentation, desc: 'Ringkasan seluruh dashboard & anomali per kategori, unduh PDF', items: [] },
     {
       key: 'operation',
       label: 'Operation',
@@ -408,7 +409,7 @@ export function useMenu(): GrupMenu[] {
 
   return grup
     .map((g) => ({ ...g, items: g.items.filter((i) => app.can(i.path) && (i.path !== '/laporan/riwayat' || riwayatItems(app.can).length > 0)) }))
-    .filter((g) => (g.key === 'dashboard' ? app.can('/') : g.items.length > 0))
+    .filter((g) => (g.key === 'dashboard' ? app.can('/') : g.key === 'executive' ? app.can('/executive') : g.items.length > 0))
 }
 
 /** HSSE > Guard Patrol System: sampling penyaluran subsidi (security) dan whistleblowing (semua peran). */

@@ -42,7 +42,6 @@ import { Pill } from '@/components/ui/pill'
 import { KpiOperation } from '@/components/dashboard/kpi-highlight'
 import { BarChart, KATEGORI, warnaProduk } from '@/components/dashboard/charts'
 import { periodeSebelum } from '@/lib/kpi'
-import { UnduhRingkasan } from '@/components/dashboard/unduh-ringkasan'
 import { HARIAN_MAKS, jumlahHari, kelompokPeriode, periodeDari, PilihPeriode, type PeriodeDashboard } from '@/components/dashboard/periode'
 import { Sheet } from '@/components/ui/sheet'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
@@ -108,16 +107,7 @@ export function Dashboard() {
         <PanelDashboard pilihan={pilihan} value={aktif} onChange={ganti} />
       </HeroDashboard>
       {/* Filter Tanggal: di bawah header biru, di atas kartu KPI. */}
-      {pakaiPeriode && (
-        <div className="animate-entrance-1 flex flex-col gap-space-xs sm:flex-row sm:items-center sm:justify-end">
-          <UnduhRingkasan
-            periode={periode}
-            modul={{ operation: pilihan.some((p) => p.value === 'operation'), finance: pilihan.some((p) => p.value === 'sales'), hsse: pilihan.some((p) => p.value === 'hsse') }}
-            className="sm:order-2"
-          />
-          <PilihPeriode value={periode} onChange={setPeriode} className="w-full sm:order-1 sm:w-auto sm:min-w-80" />
-        </div>
-      )}
+      {pakaiPeriode && <PilihPeriode value={periode} onChange={setPeriode} className="animate-entrance-1 w-full sm:ml-auto sm:w-auto sm:min-w-80" />}
       <Suspense fallback={<Loading />}>
         {aktif === 'cs' ? <DashboardCs /> : aktif === 'security' ? <DashboardSecurity /> : aktif === 'hsse' ? <DashboardHsse periode={periode} /> : aktif === 'sales' ? <DashboardSales periode={periode} /> : <DashboardUtama periode={periode} />}
       </Suspense>

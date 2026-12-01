@@ -19,7 +19,7 @@ export function DockNav() {
   // paling kanan agar bar seimbang di kedua sisi tombol Lapor).
   const financeCs = app.role === 'cs'
   const grup = useMenu()
-    .filter((g) => g.key !== 'report' && (g.key !== 'finance' || app.role === 'admin' || financeCs))
+    .filter((g) => g.key !== 'report' && g.key !== 'executive' && (g.key !== 'finance' || app.role === 'admin' || financeCs))
     .map((g) => (g.key === 'finance' && financeCs ? { ...g, label: 'Keuangan', labelPendek: 'Keuangan', icon: HandCoins } : g))
     .sort((a, b) => (financeCs ? Number(a.key === 'finance') - Number(b.key === 'finance') : 0))
   const aktif = grupAktif(grup, pathname, search)
