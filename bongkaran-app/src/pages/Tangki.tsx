@@ -128,6 +128,7 @@ function FormTangki({ awal }: { awal: TankDef | null }) {
   const [produk, setProduk] = useState(awal?.produk ?? PRODUK_OPTIONS.find((p) => !dipakai.has(p)) ?? PRODUK_OPTIONS[0])
   const [tankNo, setTankNo] = useState(awal?.tankNo ?? String(app.tanks.length + 1))
   const [tanggal, setTanggal] = useState(keIso(awal?.tanggalKalibrasi ?? null))
+  const [cleaning, setCleaning] = useState(awal?.tanggalCleaning ?? '')
   const [catatan, setCatatan] = useState(awal?.catatan ?? '')
   const [satuan, setSatuan] = useState<'mm' | 'cm'>('mm')
   const [teks, setTeks] = useState('')
@@ -161,6 +162,7 @@ function FormTangki({ awal }: { awal: TankDef | null }) {
         produk,
         tankNo: tankNo.trim(),
         tanggalKalibrasi: tanggal || null,
+        tanggalCleaning: cleaning || null,
         catatan: catatan.trim() || null,
         tabel,
         urut: awal?.urut ?? app.tanks.length,
@@ -172,6 +174,7 @@ function FormTangki({ awal }: { awal: TankDef | null }) {
         baris: [
           ['Titik tabel kalibrasi', `${tabel.volumes.length}`],
           ['Tanggal kalibrasi', tanggal ? formatTanggalIso(tanggal) : '-'],
+          ['Tank cleaning terakhir', cleaning ? formatTanggalIso(cleaning) : '-'],
         ],
         aksi: [{ to: kembali, label: 'Kembali ke Database Tangki' }],
       })
@@ -223,6 +226,9 @@ function FormTangki({ awal }: { awal: TankDef | null }) {
           </Field>
           <Field label="Tanggal kalibrasi" htmlFor="tk-tgl">
             <Input id="tk-tgl" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
+          </Field>
+          <Field label="Tank cleaning terakhir" htmlFor="tk-cln">
+            <Input id="tk-cln" type="date" value={cleaning} onChange={(e) => setCleaning(e.target.value)} />
           </Field>
         </div>
       </GlassCard>

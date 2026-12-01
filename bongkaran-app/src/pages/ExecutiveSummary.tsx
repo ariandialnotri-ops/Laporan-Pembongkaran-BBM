@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Beaker, CircleCheck, ClipboardCheck, FileDown, LoaderCircle, Ruler, ShieldAlert, Truck, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Beaker, ChartPie, CircleCheck, ClipboardCheck, Columns3, Droplet, FileDown, FireExtinguisher, Fuel, Gauge, LoaderCircle, Ruler, ShieldAlert, Sparkles, Truck, TriangleAlert, UserRound, Users, type LucideIcon } from 'lucide-react'
 import { Loading } from '@/components/bongkaran/load-state'
 import { TrendChart, warnaProduk } from '@/components/dashboard/charts'
 import { useKpiHsse, useKpiOperation, type HasilKpi } from '@/components/dashboard/kpi-highlight'
@@ -16,6 +16,7 @@ import { grupLoss, ringkasLoss, tripLoss } from '@/lib/losses'
 import { formKategori } from '@/lib/ops'
 import { labelMenit } from '@/lib/insiden'
 import { useOps } from '@/lib/use-ops'
+import { profilSpbu, type ProfilSpbu } from '@/lib/profil-spbu'
 import { cn } from '@/lib/utils'
 
 const IKON: Record<KategoriAnomali, LucideIcon> = { Kualitas: Beaker, Kuantitas: Ruler, HSSE: ShieldAlert, Losses: Truck, Operation: ClipboardCheck }
@@ -64,6 +65,10 @@ export function ExecutiveSummary() {
   const apar = useMemo(() => (app.loaded ? statusApar(dasar) : []), [app.loaded, dasar])
   const stop = useMemo(() => (app.loaded ? stopPerProduk(dasar) : []), [app.loaded, dasar])
   const tren = useMemo(() => trenDischarge(app.reports, titikPeriode(periode)), [app.reports, periode])
+  const profil = useMemo(
+    () => profilSpbu({ settings: app.settings, tanks: app.tanks, reports: app.reports, dari: periode.dari, sampai: periode.sampai, hariIni }),
+    [app.settings, app.tanks, app.reports, periode.dari, periode.sampai, hariIni],
+  )
   const volume = useMemo(() => {
     const xs = app.reports.filter((r) => r.status !== 'draft' && r.tanggal >= periode.dari && r.tanggal <= periode.sampai)
     const m = new Map<string, { volume: number; n: number }>()
@@ -120,6 +125,7 @@ export function ExecutiveSummary() {
             apar,
             tren,
             stop,
+            profil,
           },
           `Executive_Summary_${spbu.replace(/[^a-zA-Z0-9]+/g, '_')}_${periode.dari}_${periode.sampai}.pdf`,
           lapor,
@@ -183,6 +189,9 @@ export function ExecutiveSummary() {
           )
         })}
       </div>
+
+      {kategori === 'semua' && <KartuProfil p={profil} />}
+      {kategori === 'semua' && <KartuManPower p={profil} />}
 
       {kategori === 'semua' && (
         <section className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40">
@@ -278,10 +287,20 @@ export function ExecutiveSummary() {
                   <span className="tabular text-body-sm text-on-surface">
                     {x.kejadian} kejadian · {labelMenit(x.menit)}
                   </span>
-                  <span className="text-xs text-on-surface-variant">
-                    {x.nozzle.length ? `Nozzle ${x.nozzle.join(', ')} · ` : ''}
-                    {x.alasan.join(', ') || '-'}
-                  </span>
+                  <ul className="flex flex-col divide-y divide-outline-variant/40 border-t border-outline-variant/40">
+                    {x.detail.map((e, k) => (
+                      <li key={k} className="flex flex-col py-1.5">
+                        <span className="tabular text-body-sm font-semibold text-on-surface">
+                          {waktuStop(e.mulai, e.selesai)}
+                        </span>
+                        <span className="text-xs text-on-surface-variant">
+                          {e.selesai ? labelMenit(e.menit) : 'masih berhenti'}
+                          {e.nozzle.length ? ` · Nozzle ${e.nozzle.join(', ')}` : ''}
+                          {e.alasan ? ` · ${e.alasan}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               ))}
             </div>
@@ -397,10 +416,14 @@ function UbinApar({ u }: { u: StatusAparUnit }) {
     <Link to={`/apar/unit/${encodeURIComponent(u.id)}`} className={cn('flex flex-col gap-0.5 rounded-xl p-space-sm ring-1 ring-inset active:scale-[0.98]', gaya)}>
       <span className="flex items-center justify-between gap-1">
         <span className="text-body-sm font-bold">{u.kode}</span>
-        <span className="text-[11px] font-semibold opacity-80">{u.tipe}</span>
+        {u.tipe === 'APAB' ? <IkonApab aria-label="APAB" className="size-5 opacity-80" /> : <FireExtinguisher aria-label="APAR" className="size-4.5 opacity-80" />}
       </span>
       <span className="truncate text-xs text-on-surface">{u.lokasi || '-'}</span>
       <span className="text-[11px] font-semibold">{u.alasan}</span>
+      <span className={cn('flex items-center gap-1 text-[11px] font-semibold', u.sertifikat.status === 'lewat' || u.sertifikat.status === 'belum' ? 'text-red-700' : u.sertifikat.status === 'segera' ? 'text-amber-700' : 'text-emerald-700')}>
+        <BadgeCheck aria-hidden="true" className="size-3.5 shrink-0" />
+        {u.sertifikat.status === 'belum' ? 'Sertifikat belum ada' : `Sertifikat s/d ${formatTanggalIso(u.sertifikat.sampai!)}${u.sertifikat.status === 'lewat' ? ' (lewat)' : ''}`}
+      </span>
     </Link>
   )
 }
@@ -460,4 +483,155 @@ function KacaAngka({ label, nilai, sub }: { label: string; nilai: string; sub: s
 const porsi = (v: number, total: number) => {
   const p = total ? (v / total) * 100 : 0
   return p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`
+}
+
+const jamDari = (t: string) => t.slice(11, 16).replace(':', '.')
+/** "Sel, 18 Nov 2026 · 10.00–13.30"; selesai beda hari ditulis lengkap. */
+function waktuStop(mulai: string, selesai?: string) {
+  const awal = `${formatTanggalIso(mulai.slice(0, 10))} · ${jamDari(mulai)}`
+  if (!selesai) return `${awal} – sekarang`
+  return selesai.slice(0, 10) === mulai.slice(0, 10) ? `${awal}–${jamDari(selesai)}` : `${awal} – ${formatTanggalIso(selesai.slice(0, 10))} ${jamDari(selesai)}`
+}
+
+/** APAB: tabung pemadam beroda. */
+function IkonApab(props: { className?: string; 'aria-label'?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" role="img" {...props}>
+      <rect x="7" y="6" width="8" height="12" rx="2" />
+      <path d="M9 6V4h4v2M15 9h3l2 3M4 18h16" />
+      <circle cx="8" cy="20" r="1.5" />
+      <circle cx="16" cy="20" r="1.5" />
+    </svg>
+  )
+}
+
+const tglTangki = (t: ProfilSpbu['cleaning']) => (t.terlama ? formatTanggalIso(t.terlama.tanggal) : 'Belum diisi')
+const subTangki = (t: ProfilSpbu['cleaning']) => (t.terlama ? `${t.terlama.tangki} · ${t.tercatat}/${t.total} tangki tercatat` : t.total ? `0/${t.total} tangki tercatat` : 'Belum ada data tangki')
+
+function KartuProfil({ p }: { p: ProfilSpbu }) {
+  const tot = p.komposisi ? p.komposisi.bbk + p.komposisi.bbm : 0
+  const pct = (v: number) => (tot ? Math.round((v / tot) * 100) : 0)
+  const ubin: { ic: LucideIcon; label: string; nilai: string; sub?: string; warn?: boolean }[] = [
+    { ic: Columns3, label: 'Pulau pompa', nilai: String(p.pulau || '-') },
+    { ic: Fuel, label: 'Dispenser', nilai: String(p.dispenser || '-') },
+    { ic: Droplet, label: 'Nozzle', nilai: String(p.nozzle || '-') },
+    { ic: Users, label: 'Operator', nilai: String(p.operator), sub: `${p.manPower.length} man power aktif` },
+    {
+      ic: BadgeCheck,
+      label: 'Tera metrologi berlaku s/d',
+      nilai: p.metrologi.sampai ? formatTanggalIso(p.metrologi.sampai) : 'Belum diisi',
+      sub: p.metrologi.lewat ? `${p.metrologi.lewat} nozzle lewat masa berlaku` : p.metrologi.belum ? `${p.metrologi.belum} nozzle belum diisi` : `${p.metrologi.total} nozzle (paling awal habis)`,
+      warn: !!p.metrologi.lewat || !p.metrologi.sampai,
+    },
+    { ic: Sparkles, label: 'Tank cleaning terakhir', nilai: tglTangki(p.cleaning), sub: subTangki(p.cleaning), warn: !p.cleaning.terlama },
+    { ic: Gauge, label: 'Kalibrasi tangki terakhir', nilai: tglTangki(p.kalibrasi), sub: subTangki(p.kalibrasi), warn: !p.kalibrasi.terlama },
+  ]
+  return (
+    <section className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40">
+      <h2 className="text-body-lg font-bold text-on-surface">Profil SPBU</h2>
+      <div className="grid grid-cols-2 gap-space-xs sm:grid-cols-4">
+        {ubin.map((u) => (
+          <div key={u.label} className="flex items-start gap-2 rounded-xl bg-surface-container-low px-space-sm py-space-xs">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-xs font-semibold text-on-surface-variant">{u.label}</span>
+              <span className={cn('tabular text-body-lg font-bold', u.warn ? 'text-error' : 'text-on-surface')}>{u.nilai}</span>
+              {u.sub && <span className="text-[11px] text-on-surface-variant">{u.sub}</span>}
+            </span>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <u.ic aria-hidden="true" className="size-4" />
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-col gap-1 rounded-xl bg-surface-container-low px-space-sm py-space-xs">
+        <span className="flex items-center justify-between text-xs font-semibold text-on-surface-variant">
+          Produk dijual ({p.produk.length})
+          <Droplet aria-hidden="true" className="size-4 text-primary" />
+        </span>
+        <div className="flex flex-wrap gap-1.5">
+          {p.produk.map((x, i) => (
+            <span key={x} className="flex items-center gap-1.5 rounded-full bg-surface-container-lowest px-2.5 py-1 text-xs font-semibold text-on-surface">
+              <span aria-hidden="true" className="size-2 rounded-full" style={{ background: warnaProduk(x, i) }} />
+              {x}
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5 rounded-xl bg-surface-container-low px-space-sm py-space-xs">
+        <span className="flex items-center justify-between text-xs font-semibold text-on-surface-variant">
+          Komposisi BBK vs BBM (volume diterima)
+          <ChartPie aria-hidden="true" className="size-4 text-primary" />
+        </span>
+        {p.komposisi ? (
+          <>
+            <div className="flex h-3 overflow-hidden rounded-full bg-surface-container-high">
+              <span className="h-full bg-[#2a78d6]" style={{ width: `${pct(p.komposisi.bbk)}%` }} />
+              <span className="h-full bg-[#eda100]" style={{ width: `${pct(p.komposisi.bbm)}%` }} />
+            </div>
+            <div className="flex justify-between gap-2 text-xs">
+              <span className="tabular font-semibold text-on-surface">
+                <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full bg-[#2a78d6]" />
+                BBK {pct(p.komposisi.bbk)}% · {p.komposisi.bbk.toLocaleString('id-ID')} L
+              </span>
+              <span className="tabular font-semibold text-on-surface">
+                <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full bg-[#eda100]" />
+                BBM {pct(p.komposisi.bbm)}% · {p.komposisi.bbm.toLocaleString('id-ID')} L
+              </span>
+            </div>
+            <span className="text-[11px] text-on-surface-variant">BBM = Pertalite & Biosolar; BBK = produk lainnya.</span>
+          </>
+        ) : (
+          <span className="text-body-sm text-on-surface-variant">Belum ada bongkaran selesai pada periode ini.</span>
+        )}
+      </div>
+    </section>
+  )
+}
+
+const WARNA_JABATAN: Record<string, string> = {
+  Pengawas: 'bg-indigo-100 text-indigo-700',
+  'Kepala Shift': 'bg-sky-100 text-sky-700',
+  Operator: 'bg-emerald-100 text-emerald-700',
+  Kasir: 'bg-amber-100 text-amber-700',
+  'Admin / Cashier': 'bg-amber-100 text-amber-700',
+  Security: 'bg-slate-200 text-slate-700',
+  'Cleaning Service': 'bg-teal-100 text-teal-700',
+}
+
+function KartuManPower({ p }: { p: ProfilSpbu }) {
+  const grup = [...new Set(p.manPower.map((o) => o.jabatan))]
+  return (
+    <section className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-body-lg font-bold text-on-surface">Man power</h2>
+        <span className="text-body-sm font-bold text-on-surface">{p.manPower.length} orang</span>
+      </div>
+      {p.manPower.length ? (
+        <>
+          <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
+            {grup.map((g) => (
+              <span key={g} className={cn('rounded-full px-2.5 py-1', WARNA_JABATAN[g] ?? 'bg-surface-container-high text-on-surface-variant')}>
+                {g} {p.manPower.filter((o) => o.jabatan === g).length}
+              </span>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-space-xs sm:grid-cols-3 lg:grid-cols-4">
+            {p.manPower.map((o) => (
+              <div key={o.id} className="flex items-center gap-2 rounded-xl bg-surface-container-low px-space-sm py-space-xs">
+                <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full ring-2 ring-white', WARNA_JABATAN[o.jabatan] ?? 'bg-surface-container-high text-on-surface-variant')}>
+                  <UserRound aria-hidden="true" className="size-5" />
+                </span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-body-sm font-semibold text-on-surface">{o.nama}</span>
+                  <span className="truncate text-[11px] text-on-surface-variant">{o.jabatan}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <Kosong teks="Belum ada personil aktif. Isi di menu Personil." />
+      )}
+    </section>
+  )
 }

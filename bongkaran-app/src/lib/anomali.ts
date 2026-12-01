@@ -252,6 +252,8 @@ export interface StatusAparUnit {
   tipe: 'APAR' | 'APAB'
   status: 'sesuai' | 'bermasalah' | 'belum'
   alasan: string
+  /** Sertifikat pemeriksaan instansi (berlaku 12 bulan dari tanggal periksa). */
+  sertifikat: { status: 'belum' | 'lewat' | 'segera' | 'ok'; sampai?: string; instansi?: string }
 }
 
 /** Status tiap unit APAR/APAB: sesuai, bermasalah (temuan / isi ulang lewat), atau belum diperiksa bulan ini. */
@@ -265,6 +267,7 @@ export function statusApar(d: Pick<DataAnomali, 'daily' | 'settings' | 'hariIni'
       tipe: k.tipe === 'apab' ? 'APAB' : 'APAR',
       status: masalah ? 'bermasalah' : k.bulanIni ? 'sesuai' : 'belum',
       alasan: masalah || (k.bulanIni ? `Diperiksa ${k.terakhir ? formatTanggalIso(k.terakhir.tanggal) : 'bulan ini'}` : 'Belum diperiksa bulan ini'),
+      sertifikat: { status: k.instansi, sampai: berlakuSertifikat(k.unit.periksaInstansi) ?? undefined, instansi: k.unit.instansi?.trim() || undefined },
     }
   })
 }
@@ -286,6 +289,8 @@ export interface StopProduk {
   berhenti: boolean
   nozzle: string[]
   alasan: string[]
+  /** Rincian tiap kejadian: mulai/selesai "YYYY-MM-DDTHH:MM" (selesai kosong = masih berhenti). */
+  detail: { mulai: string; selesai?: string; menit: number; nozzle: string[]; alasan: string }[]
 }
 
 /** Stop penyaluran pada periode, dirinci per produk (jumlah kejadian, lama, nozzle, alasan, masih berhenti). */
@@ -301,6 +306,9 @@ export function stopPerProduk(d: Pick<DataAnomali, 'daily' | 'dari' | 'sampai'>)
         berhenti: xs.some((x) => !x.h.selesai),
         nozzle: [...new Set(xs.flatMap((x) => x.h.nozzle ?? []))],
         alasan: [...new Set(xs.map((x) => x.alasan).filter(Boolean))],
+        detail: xs
+          .map((x) => ({ mulai: x.h.mulai, selesai: x.h.selesai || undefined, menit: menitHenti(x.h), nozzle: x.h.nozzle ?? [], alasan: x.alasan }))
+          .sort((a, b) => a.mulai.localeCompare(b.mulai)),
       }
     })
     .sort((a, b) => b.menit - a.menit)

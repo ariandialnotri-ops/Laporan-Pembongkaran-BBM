@@ -29,7 +29,7 @@ type CatatanRow = { id: string; tanggal: string; shift: number; data: unknown; c
 type AirRow = { id: string; tanggal: string; shift: number; data: AirRecord['data']; created_at: string; updated_at: string; created_by: string | null }
 type PettyRow = { id: string; no: string; tanggal: string; status: PettyRecord['status']; total: number | string; data: PettyRecord['data']; created_at: string; created_by: string | null }
 const pettyDari = (r: PettyRow): PettyRecord => ({ id: r.id, no: r.no, tanggal: r.tanggal, status: r.status, total: Number(r.total), data: r.data, createdAt: Date.parse(r.created_at), createdBy: r.created_by })
-type TankRow = { id: string; produk: string; tank_no: string; tanggal_kalibrasi: string | null; catatan: string | null; tabel: TankTabel; urut: number }
+type TankRow = { id: string; produk: string; tank_no: string; tanggal_kalibrasi: string | null; tanggal_cleaning: string | null; catatan: string | null; tabel: TankTabel; urut: number }
 type RingkasanRow = {
   spbu_id: string
   kode: string | null
@@ -242,8 +242,8 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
     },
 
     async listTanks() {
-      const rows = check(await sb.from('bbm_tanks').select('id,produk,tank_no,tanggal_kalibrasi,catatan,tabel,urut').eq('spbu_id', aktif())) as TankRow[]
-      return rows.map((r): TankDef => ({ id: r.id, produk: r.produk, tankNo: r.tank_no, tanggalKalibrasi: r.tanggal_kalibrasi, catatan: r.catatan, tabel: r.tabel, urut: r.urut }))
+      const rows = check(await sb.from('bbm_tanks').select('id,produk,tank_no,tanggal_kalibrasi,tanggal_cleaning,catatan,tabel,urut').eq('spbu_id', aktif())) as TankRow[]
+      return rows.map((r): TankDef => ({ id: r.id, produk: r.produk, tankNo: r.tank_no, tanggalKalibrasi: r.tanggal_kalibrasi, tanggalCleaning: r.tanggal_cleaning, catatan: r.catatan, tabel: r.tabel, urut: r.urut }))
     },
     async saveTank(t) {
       check(
@@ -253,6 +253,7 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
           produk: t.produk,
           tank_no: t.tankNo,
           tanggal_kalibrasi: t.tanggalKalibrasi || null,
+          tanggal_cleaning: t.tanggalCleaning || null,
           catatan: t.catatan || null,
           tabel: t.tabel,
           urut: t.urut,

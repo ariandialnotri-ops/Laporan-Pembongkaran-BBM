@@ -23,6 +23,8 @@ export interface TankDef {
   produk: string
   tankNo: string
   tanggalKalibrasi: string | null
+  /** Tanggal tank cleaning terakhir (YYYY-MM-DD). */
+  tanggalCleaning?: string | null
   catatan: string | null
   tabel: TankTabel
   urut: number
