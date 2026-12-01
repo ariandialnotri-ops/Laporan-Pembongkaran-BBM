@@ -8,7 +8,7 @@ import type { Kpi, StatusKpi } from '@/lib/kpi'
 import type { GrupLoss } from '@/lib/losses'
 import { BATAS_DISCHARGE_PCT, KATEGORI_ANOMALI, type Anomali, type KualitasProduk, type StatusAparUnit, type StopProduk } from '@/lib/anomali'
 import type { Lapor } from '@/lib/ekspor'
-import type { ProfilSpbu } from '@/lib/profil-spbu'
+import { rincianManPower, type ProfilSpbu } from '@/lib/profil-spbu'
 import { kodeProduk, warnaProduk } from '@/lib/warna-produk'
 
 type RGB = [number, number, number]
@@ -480,7 +480,9 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
   const kol = { status: M + 8, label: M + 22, nilai: M + 250, delta: M + 318, target: M + 376, tren: M + 452 }
   for (const m of inp.modul) {
     if (!m.kini.length) continue
-    if (!L.muat(70)) L.kepala('KPI per modul (lanjutan)', inp.periode)
+    // Satu kelompok KPI diusahakan utuh dalam satu halaman.
+    const tinggiGrup = 44 + m.kini.length * 30
+    if (!L.muat(Math.min(tinggiGrup, BAWAH - M - 70))) L.kepala(`KPI per modul · ${m.judul}`, inp.periode)
     // Kepala modul
     L.kotak(M, L.y, LEBAR, 24, NAVY, 6)
     L.teks(m.judul, M + 10, L.y + 16, { size: 10.5, bold: true, warna: PUTIH })
@@ -587,7 +589,12 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
       const warna: RGB = u.status === 'bermasalah' ? MERAH : u.status === 'belum' ? KUNING : HIJAU
       L.kotak(x, L.y, wu, 52, u.status === 'bermasalah' ? [253, 236, 236] : u.status === 'belum' ? [254, 246, 228] : [232, 246, 236], 6)
       L.teks(`${u.kode}`, x + 8, L.y + 13, { size: 9, bold: true, warna })
-      ikon(d, u.tipe === 'APAB' ? 'apab' : 'apar', x + wu - 14, L.y + 11, 8, warna)
+      const st = u.cadangan ? 'Cadangan' : 'Digunakan'
+      const wst = d.setFont('helvetica', 'bold').setFontSize(6.5).getTextWidth(st) + 20
+      const cst: RGB = u.cadangan ? ABU : BIRU
+      L.kotak(x + wu - 8 - wst, L.y + 5, wst, 12, PUTIH, 6, campur(cst, 0.6))
+      ikon(d, u.tipe === 'APAB' ? 'apab' : 'apar', x + wu - wst + 1, L.y + 11, 4.5, cst, false)
+      L.teks(st, x + wu - 13, L.y + 13.5, { size: 6.5, bold: true, warna: cst, align: 'right' })
       L.teks(u.lokasi || '-', x + 8, L.y + 24, { size: 7, maxW: wu - 16 })
       L.teks(u.alasan, x + 8, L.y + 34, { size: 6.5, bold: true, warna, maxW: wu - 16 })
       const sk = u.sertifikat
@@ -901,46 +908,70 @@ function halamanProfil(L: Lembar, inp: RingkasanInput, diSampul = false) {
     L.teks('Profil SPBU', M, L.y + 4, { size: 13, bold: true, warna: NAVY })
     L.y += 14
   } else L.kepala('Profil SPBU', `Fasilitas, produk, tangki, dan man power · ${inp.periode}`)
-  // Angka fasilitas.
-  const tiles: { label: string; nilai: string; sub: string; ik: NamaIkon; warn?: boolean }[] = [
-    { label: 'Pulau pompa', nilai: String(pf.pulau || '-'), sub: '', ik: 'pulau' },
-    { label: 'Dispenser', nilai: String(pf.dispenser || '-'), sub: '', ik: 'pompa' },
-    { label: 'Nozzle', nilai: String(pf.nozzle || '-'), sub: `${pf.produk.length} produk dijual`, ik: 'nozzle' },
-    { label: 'Operator', nilai: String(pf.operator), sub: `${pf.manPower.length} man power aktif`, ik: 'orang' },
-    {
-      label: 'Tera metrologi s/d',
-      nilai: pf.metrologi.sampai ? tglId(pf.metrologi.sampai) : 'Belum diisi',
-      sub: pf.metrologi.lewat ? `${pf.metrologi.lewat} nozzle lewat masa berlaku` : pf.metrologi.belum ? `${pf.metrologi.belum} nozzle belum diisi` : `${pf.metrologi.total} nozzle`,
-      ik: 'lencana',
-      warn: !!pf.metrologi.lewat || !pf.metrologi.sampai,
-    },
-  ]
-  const wk = (LEBAR - 5 * 8) / 6
-  tiles.forEach((t, i) => {
-    const x = M + i * (wk + 8)
-    L.kotak(x, L.y, wk, 50, PUTIH, 8, GARIS)
-    L.teks(t.label, x + 10, L.y + 14, { size: 7.5, warna: ABU, maxW: wk - 40 })
-    L.teks(t.nilai, x + 10, L.y + 32, { size: 13, bold: true, warna: t.warn ? MERAH : TINTA })
-    if (t.sub) L.teks(t.sub, x + 10, L.y + 43, { size: 6.5, warna: ABU, maxW: wk - 14 })
-    ikon(d, t.ik, x + wk - 17, L.y + 17, 10, t.warn ? MERAH : BIRU)
+  // Angka fasilitas, man power per jabatan, metrologi, dan komposisi BBK vs BBM dalam satu baris.
+  const unit = 88
+  const wmp = 214
+  const wlebar = (LEBAR - 3 * unit - wmp - 5 * 8) / 2
+  const HT = 58
+  const ubin = (x: number, w: number, label: string, nilai: string, sub: string, ik: NamaIkon, warn = false) => {
+    L.kotak(x, L.y, w, HT, PUTIH, 9, GARIS)
+    L.teks(label, x + 10, L.y + 14, { size: 7.5, warna: ABU, maxW: w - 44 })
+    L.teks(nilai, x + 10, L.y + 36, { size: nilai.length > 6 ? 12 : 14, bold: true, warna: warn ? MERAH : TINTA })
+    if (sub) L.teks(sub, x + 10, L.y + 49, { size: 6.5, warna: ABU, maxW: w - 14 })
+    ikon(d, ik, x + w - 20, L.y + 20, 13, warn ? MERAH : BIRU)
+  }
+  let ux = M
+  ubin(ux, unit, 'Pulau pompa', String(pf.pulau || '-'), '', 'pulau')
+  ux += unit + 8
+  ubin(ux, unit, 'Dispenser', String(pf.dispenser || '-'), '', 'pompa')
+  ux += unit + 8
+  ubin(ux, unit, 'Nozzle', String(pf.nozzle || '-'), `${pf.produk.length} produk dijual`, 'nozzle')
+  ux += unit + 8
+  // Man power per jabatan.
+  L.kotak(ux, L.y, wmp, HT, PUTIH, 9, GARIS)
+  L.teks('Man power aktif', ux + 10, L.y + 13, { size: 7.5, warna: ABU })
+  L.teks(`${pf.manPower.length} orang`, ux + wmp - 10, L.y + 13, { size: 8.5, bold: true, align: 'right' })
+  const rj = rincianManPower(pf.manPower)
+  const WJ: Record<string, RGB> = { Pengawas: [79, 70, 229], 'Kepala Shift': [2, 132, 199], Operator: [5, 150, 105], Kasir: [217, 119, 6], 'Admin / Cashier': [217, 119, 6], Security: [71, 85, 105], 'Cleaning Service': [13, 148, 136] }
+  const kolJ = 4
+  const wj = (wmp - 16) / kolJ
+  rj.slice(0, 8).forEach((j, k) => {
+    const jx = ux + 8 + (k % kolJ) * wj
+    const jy = L.y + 21 + Math.floor(k / kolJ) * 18
+    ikon(d, 'orang', jx + 7, jy + 7, 7, WJ[j.jabatan] ?? ABU)
+    L.teks(String(j.n), jx + 17, jy + 6.5, { size: 8.5, bold: true })
+    L.teks(j.label, jx + 17, jy + 13.5, { size: 5.8, warna: ABU, maxW: wj - 18 })
   })
+  if (!rj.length) L.teks('Belum ada personil aktif', ux + 10, L.y + 34, { size: 8, warna: ABU })
+  ux += wmp + 8
+  ubin(
+    ux,
+    wlebar,
+    'Tera metrologi s/d',
+    pf.metrologi.sampai ? tglId(pf.metrologi.sampai) : 'Belum diisi',
+    pf.metrologi.lewat ? `${pf.metrologi.lewat} nozzle lewat masa berlaku` : pf.metrologi.belum ? `${pf.metrologi.belum} nozzle belum diisi` : `${pf.metrologi.total} nozzle`,
+    'lencana',
+    !!pf.metrologi.lewat || !pf.metrologi.sampai,
+  )
+  ux += wlebar + 8
   // Komposisi BBK vs BBM.
-  const xk = M + 5 * (wk + 8)
-  L.kotak(xk, L.y, wk, 50, PUTIH, 8, GARIS)
+  const xk = ux
+  const wk = wlebar
+  L.kotak(xk, L.y, wk, HT, PUTIH, 9, GARIS)
   L.teks('BBK vs BBM', xk + 10, L.y + 14, { size: 7.5, warna: ABU })
-  ikon(d, 'pai', xk + wk - 17, L.y + 17, 10, BIRU)
+  ikon(d, 'pai', xk + wk - 20, L.y + 20, 13, BIRU)
   if (pf.komposisi) {
     const tk = pf.komposisi.bbk + pf.komposisi.bbm
     const wbar = wk - 20
     const wbk = (pf.komposisi.bbk / tk) * wbar
     L.warnaIsi([42, 120, 214])
-    d.rect(xk + 10, L.y + 24, Math.max(0, wbk - 1), 6, 'F')
+    d.rect(xk + 10, L.y + 40, Math.max(0, wbk - 1), 6, 'F')
     L.warnaIsi([237, 161, 0])
-    d.rect(xk + 10 + wbk, L.y + 24, Math.max(0, wbar - wbk), 6, 'F')
-    L.teks(`BBK ${Math.round((pf.komposisi.bbk / tk) * 100)}%`, xk + 10, L.y + 42, { size: 7.5, bold: true, warna: [42, 120, 214] })
-    L.teks(`BBM ${Math.round((pf.komposisi.bbm / tk) * 100)}%`, xk + wk - 10, L.y + 42, { size: 7.5, bold: true, warna: [190, 125, 0], align: 'right' })
-  } else L.teks('Belum ada data', xk + 10, L.y + 32, { size: 8, warna: ABU })
-  L.y += 62
+    d.rect(xk + 10 + wbk, L.y + 40, Math.max(0, wbar - wbk), 6, 'F')
+    L.teks(`BBK ${Math.round((pf.komposisi.bbk / tk) * 100)}%`, xk + 10, L.y + 54, { size: 7, bold: true, warna: [42, 120, 214] })
+    L.teks(`BBM ${Math.round((pf.komposisi.bbm / tk) * 100)}%`, xk + wk - 10, L.y + 54, { size: 7, bold: true, warna: [190, 125, 0], align: 'right' })
+  } else L.teks('Belum ada data', xk + 10, L.y + 36, { size: 8, warna: ABU })
+  L.y += HT + 12
 
   // Pulau pompa → dispenser → nozzle.
   const pl = pf.pulauPompa
@@ -953,7 +984,7 @@ function halamanProfil(L: Lembar, inp: RingkasanInput, diSampul = false) {
   const kol = Math.min(4, Math.max(2, pl.length))
   const wp = (LEBAR - (kol - 1) * 10) / kol
   const chipW = (wp - 28) / 3
-  const tinggiPulau = (p: ProfilSpbu['pulauPompa'][number]) => 32 + p.dispenser.reduce((h, dp) => h + 22 + Math.ceil(Math.max(1, dp.nozzle.length) / 3) * 20 + 6, 0)
+  const tinggiPulau = (p: ProfilSpbu['pulauPompa'][number]) => 40 + p.dispenser.reduce((h, dp) => h + 28 + Math.ceil(Math.max(1, dp.nozzle.length) / 3) * 20 + 6, 0)
   for (let i = 0; i < pl.length; i += kol) {
     const baris = pl.slice(i, i + kol)
     const h = Math.max(...baris.map(tinggiPulau))
@@ -962,28 +993,28 @@ function halamanProfil(L: Lembar, inp: RingkasanInput, diSampul = false) {
       const x = M + j * (wp + 10)
       let y = L.y
       L.kotak(x, y, wp, h, PUTIH, 10, GARIS)
-      L.kotak(x + 10, y + 8, 18, 18, NAVY, 5)
-      ikon(d, 'pulau', x + 19, y + 17, 8, PUTIH, false)
-      L.teks(p.nama, x + 34, y + 17, { size: 10, bold: true, warna: NAVY, maxW: wp - 110 })
+      L.kotak(x + 10, y + 7, 26, 26, NAVY, 7)
+      ikon(d, 'pulau', x + 23, y + 20, 12, PUTIH, false)
+      L.teks(p.nama, x + 44, y + 24, { size: 11, bold: true, warna: NAVY, maxW: wp - 120 })
       const nn = p.dispenser.reduce((a, dp) => a + dp.nozzle.length, 0)
-      L.teks(`${p.dispenser.filter((dp) => dp.id !== '-').length} dispenser · ${nn} nozzle`, x + wp - 10, y + 17, { size: 7.5, warna: ABU, align: 'right' })
-      y += 32
+      L.teks(`${p.dispenser.filter((dp) => dp.id !== '-').length} dispenser · ${nn} nozzle`, x + wp - 10, y + 24, { size: 7.5, warna: ABU, align: 'right' })
+      y += 40
       for (const dp of p.dispenser) {
-        const hd = 22 + Math.ceil(Math.max(1, dp.nozzle.length) / 3) * 20
+        const hd = 28 + Math.ceil(Math.max(1, dp.nozzle.length) / 3) * 20
         L.kotak(x + 8, y, wp - 16, hd, [246, 248, 251], 7)
-        ikon(d, 'pompa', x + 18, y + 11, 6.5, BIRU, false)
-        L.teks(dp.id === '-' ? 'Tanpa dispenser' : `${dp.nama}${dp.merk ? ` · ${dp.merk}` : ''}`, x + 28, y + 14, { size: 8.5, bold: true, maxW: wp - 44 })
+        ikon(d, 'pompa', x + 22, y + 14, 9, BIRU)
+        L.teks(dp.id === '-' ? 'Tanpa dispenser' : `${dp.nama}${dp.merk ? ` · ${dp.merk}` : ''}`, x + 36, y + 17, { size: 9, bold: true, maxW: wp - 52 })
         dp.nozzle.forEach((z, k) => {
           const c = hexRgb(warnaProduk(z.produk, k))
           const cx = x + 14 + (k % 3) * chipW
-          const cy = y + 22 + Math.floor(k / 3) * 20
+          const cy = y + 28 + Math.floor(k / 3) * 20
           L.kotak(cx, cy, chipW - 4, 16, campur(c, 0.88), 8)
           L.warnaIsi(c)
           d.circle(cx + 8, cy + 8, 6.5, 'F')
           L.teks(z.nama, cx + 8, cy + 10.5, { size: 7, bold: true, warna: PUTIH, align: 'center' })
           L.teks(z.produk, cx + 18, cy + 10.8, { size: 7, bold: true, warna: gelap(c, 0.25), maxW: chipW - 24 })
         })
-        if (!dp.nozzle.length) L.teks('Belum ada nozzle', x + 14, y + 34, { size: 7.5, warna: ABU })
+        if (!dp.nozzle.length) L.teks('Belum ada nozzle', x + 14, y + 40, { size: 7.5, warna: ABU })
         y += hd + 6
       }
     })

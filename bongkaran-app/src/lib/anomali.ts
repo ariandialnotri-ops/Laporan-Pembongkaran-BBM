@@ -250,6 +250,8 @@ export interface StatusAparUnit {
   kode: string
   lokasi: string
   tipe: 'APAR' | 'APAB'
+  /** Unit cadangan (disimpan, belum dipasang). */
+  cadangan: boolean
   status: 'sesuai' | 'bermasalah' | 'belum'
   alasan: string
   /** Sertifikat pemeriksaan instansi (berlaku 12 bulan dari tanggal periksa). */
@@ -265,6 +267,7 @@ export function statusApar(d: Pick<DataAnomali, 'daily' | 'settings' | 'hariIni'
       kode: k.unit.kode,
       lokasi: k.unit.lokasi,
       tipe: k.tipe === 'apab' ? 'APAB' : 'APAR',
+      cadangan: !!k.unit.cadangan,
       status: masalah ? 'bermasalah' : k.bulanIni ? 'sesuai' : 'belum',
       alasan: masalah || (k.bulanIni ? `Diperiksa ${k.terakhir ? formatTanggalIso(k.terakhir.tanggal) : 'bulan ini'}` : 'Belum diperiksa bulan ini'),
       sertifikat: { status: k.instansi, sampai: berlakuSertifikat(k.unit.periksaInstansi) ?? undefined, instansi: k.unit.instansi?.trim() || undefined },

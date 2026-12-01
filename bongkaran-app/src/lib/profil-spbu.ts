@@ -126,3 +126,8 @@ function pulauPompa(s: Settings): ProfilSpbu['pulauPompa'] {
   if (lepas.length) out.push({ nama: 'Nozzle belum ditautkan ke dispenser', dispenser: [{ id: '-', nama: '-', merk: '', nozzle: lepas }] })
   return out
 }
+
+const SINGKAT: Record<string, string> = { 'Kepala Shift': 'Ka. Shift', 'Admin / Cashier': 'Admin', 'Cleaning Service': 'CS' }
+/** Jumlah man power per jabatan (urut jabatan), label singkat untuk kartu. */
+export const rincianManPower = (orang: Orang[]) =>
+  [...new Set(orang.map((o) => o.jabatan))].map((j) => ({ jabatan: j, label: SINGKAT[j] ?? j, n: orang.filter((o) => o.jabatan === j).length }))

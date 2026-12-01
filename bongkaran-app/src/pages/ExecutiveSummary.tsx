@@ -17,7 +17,7 @@ import { grupLoss, ringkasLoss, tripLoss } from '@/lib/losses'
 import { formKategori } from '@/lib/ops'
 import { labelMenit } from '@/lib/insiden'
 import { useOps } from '@/lib/use-ops'
-import { profilSpbu, type ProfilSpbu } from '@/lib/profil-spbu'
+import { profilSpbu, rincianManPower, type ProfilSpbu } from '@/lib/profil-spbu'
 import { cn } from '@/lib/utils'
 
 const IKON: Record<KategoriAnomali, LucideIcon> = { Kualitas: Beaker, Kuantitas: Ruler, HSSE: ShieldAlert, Losses: Truck, Operation: ClipboardCheck }
@@ -96,7 +96,6 @@ export function ExecutiveSummary() {
     try {
       await ekspor('Membuat Executive Summary', async (lapor) => {
         lapor(6, 'Mengumpulkan data')
-        const pakai = (judul: string, h: HasilKpi) => (h.kini ? [{ judul, kini: h.kini, lalu: h.lalu, tren: h.tren }] : [])
         const dalam = (t: string) => t >= periode.dari && t <= periode.sampai
         const selesai = app.reports.filter((r) => r.status !== 'draft' && dalam(r.tanggal))
         const vol = (r: (typeof selesai)[number]) => r.terimaAktual ?? r.volumeDO ?? 0
@@ -119,7 +118,7 @@ export function ExecutiveSummary() {
               anomali: selesai.filter((r) => r.status === 'anomali').length,
               produk: volume.produk,
             },
-            modul: [...pakai('Operation, Delivery & Kualitas', op), ...pakai('HSSE', hsse)],
+            modul: kelompokKpi(op, hsse),
             losses,
             anomali,
             produk,
@@ -417,7 +416,10 @@ function UbinApar({ u }: { u: StatusAparUnit }) {
     <Link to={`/apar/unit/${encodeURIComponent(u.id)}`} className={cn('flex flex-col gap-0.5 rounded-xl p-space-sm ring-1 ring-inset active:scale-[0.98]', gaya)}>
       <span className="flex items-center justify-between gap-1">
         <span className="text-body-sm font-bold">{u.kode}</span>
-        {u.tipe === 'APAB' ? <IkonApab aria-label="APAB" className="size-5 opacity-80" /> : <FireExtinguisher aria-label="APAR" className="size-4.5 opacity-80" />}
+        <span className={cn('flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ring-inset', u.cadangan ? 'bg-white/70 text-slate-600 ring-slate-300' : 'bg-white/70 text-sky-700 ring-sky-300')}>
+          {u.tipe === 'APAB' ? <IkonApab aria-label="APAB" className="size-3.5" /> : <FireExtinguisher aria-label="APAR" className="size-3.5" />}
+          {u.cadangan ? 'Cadangan' : 'Digunakan'}
+        </span>
       </span>
       <span className="truncate text-xs text-on-surface">{u.lokasi || '-'}</span>
       <span className="text-[11px] font-semibold">{u.alasan}</span>
@@ -514,7 +516,6 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
     { ic: Columns3, label: 'Pulau pompa', nilai: String(p.pulau || '-') },
     { ic: Fuel, label: 'Dispenser', nilai: String(p.dispenser || '-') },
     { ic: Droplet, label: 'Nozzle', nilai: String(p.nozzle || '-') },
-    { ic: Users, label: 'Operator', nilai: String(p.operator), sub: `${p.manPower.length} man power aktif` },
     {
       ic: BadgeCheck,
       label: 'Tera metrologi berlaku s/d',
@@ -534,11 +535,36 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
               <span className={cn('tabular text-body-lg font-bold', u.warn ? 'text-error' : 'text-on-surface')}>{u.nilai}</span>
               {u.sub && <span className="text-[11px] text-on-surface-variant">{u.sub}</span>}
             </span>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <u.ic aria-hidden="true" className="size-4" />
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <u.ic aria-hidden="true" className="size-6" />
             </span>
           </div>
         ))}
+      </div>
+      <div className="flex flex-col gap-space-xs rounded-xl bg-surface-container-low px-space-sm py-space-xs">
+        <span className="flex items-center justify-between gap-2">
+          <span className="flex flex-col">
+            <span className="text-xs font-semibold text-on-surface-variant">Man power aktif</span>
+            <span className="tabular text-body-lg font-bold text-on-surface">{p.manPower.length} orang</span>
+          </span>
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Users aria-hidden="true" className="size-6" />
+          </span>
+        </span>
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          {rincianManPower(p.manPower).map((j) => (
+            <span key={j.jabatan} className="flex items-center gap-2 rounded-lg bg-surface-container-lowest px-2 py-1.5">
+              <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', WARNA_JABATAN[j.jabatan] ?? 'bg-surface-container-high text-on-surface-variant')}>
+                <UserRound aria-hidden="true" className="size-4.5" />
+              </span>
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span className="tabular text-body-md font-bold text-on-surface">{j.n}</span>
+                <span className="truncate text-[11px] text-on-surface-variant">{j.label}</span>
+              </span>
+            </span>
+          ))}
+          {!p.manPower.length && <span className="text-body-sm text-on-surface-variant">Belum ada personil aktif.</span>}
+        </div>
       </div>
       <div className="flex flex-col gap-space-xs">
         <span className="flex items-center gap-1.5 text-body-sm font-bold text-on-surface">
@@ -751,8 +777,8 @@ function KartuPulau({ pl }: { pl: ProfilSpbu['pulauPompa'][number] }) {
   return (
     <div className="flex flex-col gap-space-xs rounded-2xl bg-surface-container-low p-space-sm ring-1 ring-inset ring-outline-variant/40">
       <span className="flex items-center gap-2">
-        <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-on-primary">
-          <Columns3 aria-hidden="true" className="size-4.5" />
+        <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-on-primary">
+          <Columns3 aria-hidden="true" className="size-6" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-body-md font-bold text-on-surface">{pl.nama}</span>
@@ -765,7 +791,9 @@ function KartuPulau({ pl }: { pl: ProfilSpbu['pulauPompa'][number] }) {
         <div key={d.id} className="flex flex-col gap-1.5 rounded-xl bg-surface-container-lowest p-space-xs">
           {d.id !== '-' && (
             <span className="flex items-center gap-1.5 text-body-sm font-semibold text-on-surface">
-              <Fuel aria-hidden="true" className="size-4 text-primary" />
+              <span className="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Fuel aria-hidden="true" className="size-5" />
+              </span>
               {d.nama}
               {d.merk && <span className="font-normal text-on-surface-variant">· {d.merk}</span>}
             </span>
@@ -788,4 +816,22 @@ function KartuPulau({ pl }: { pl: ProfilSpbu['pulauPompa'][number] }) {
       ))}
     </div>
   )
+}
+
+/** KPI kepatuhan (pengisian form, inspeksi, sampling, penutupan insiden); sisanya Q&Q (kualitas & kuantitas). */
+const KPI_KEPATUHAN = ['stok', 'rawat', 'hk', 'apar', 'apar-siap', 'guard', 'insiden']
+function kelompokKpi(...hasil: HasilKpi[]) {
+  const gabung = (pilih: (id: string) => boolean) => {
+    const f = (xs: { id: string }[] | null | undefined) => (xs ?? []).filter((k) => pilih(k.id))
+    const kini = hasil.flatMap((h) => f(h.kini)) as NonNullable<HasilKpi['kini']>
+    const adaLalu = hasil.some((h) => h.lalu)
+    const lalu = adaLalu ? (hasil.flatMap((h) => f(h.lalu)) as NonNullable<HasilKpi['lalu']>) : null
+    const n = Math.max(0, ...hasil.map((h) => h.tren?.length ?? 0))
+    const tren = n ? Array.from({ length: n }, (_, i) => hasil.flatMap((h) => f(h.tren?.[i]))) as NonNullable<HasilKpi['tren']> : null
+    return { kini, lalu, tren }
+  }
+  return [
+    { judul: 'Q&Q (kualitas & kuantitas)', ...gabung((id) => !KPI_KEPATUHAN.includes(id)) },
+    { judul: 'Kepatuhan', ...gabung((id) => KPI_KEPATUHAN.includes(id)) },
+  ].filter((m) => m.kini.length)
 }
