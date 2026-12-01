@@ -106,7 +106,7 @@ export function PilihPeriode({ value, onChange, className }: { value: PeriodeDas
               )
             })}
           </div>
-          <span className="px-space-xs text-tag uppercase text-on-surface-variant">Pilih tanggal sendiri</span>
+          <span className="px-space-xs text-body-sm font-semibold text-on-surface-variant">Pilih tanggal sendiri</span>
           <div className="grid grid-cols-2 gap-space-sm">
             <Input type="date" aria-label="Dari tanggal" max={sampai || hari} value={dari} onChange={(e) => e.target.value && setDari(e.target.value)} />
             <Input type="date" aria-label="Sampai tanggal" min={dari} max={hari} value={sampai} onChange={(e) => e.target.value && setSampai(e.target.value)} />

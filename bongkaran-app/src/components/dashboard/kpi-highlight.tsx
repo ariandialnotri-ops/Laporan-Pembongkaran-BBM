@@ -239,8 +239,15 @@ export function KpiPanel({ judul, kpi, lalu, tren, className }: { judul: string;
   )
 }
 
-/** KPI Operation, Delivery & Kualitas (Dashboard Operation), periode terpilih vs sebelumnya. */
-export function KpiOperation({ periode, className }: { periode: Periode; className?: string }) {
+/** KPI satu modul: periode terpilih, periode sebelumnya (sama panjang), dan ≤ 6 segmen untuk tren. */
+export interface HasilKpi {
+  kini: Kpi[] | null
+  lalu: Kpi[] | null
+  tren: Kpi[][] | null
+}
+
+/** KPI Operation, Delivery & Kualitas, periode terpilih vs sebelumnya. */
+export function useKpiOperation(periode: Periode): HasilKpi {
   const app = useApp()
   const now = useMemo(() => new Date(), [])
   const lalu = periodeSebelum(periode)
@@ -260,14 +267,17 @@ export function KpiOperation({ periode, className }: { periode: Periode; classNa
       formRawat: formKategori(app.role, app.settings, 'rawat'),
       formHk: formKategori(app.role, app.settings, 'hk'),
     })
-  const kini = app.loaded ? hitung(periode) : null
-  const sebelum = app.loaded ? hitung(lalu) : null
-  const tren = app.loaded ? segmenPeriode(periode).map(hitung) : null
-  return <KpiPanel judul="KPI Operation, Delivery & Kualitas" kpi={kini} lalu={sebelum} tren={tren} className={className} />
+  return { kini: app.loaded ? hitung(periode) : null, lalu: app.loaded ? hitung(lalu) : null, tren: app.loaded ? segmenPeriode(periode).map(hitung) : null }
+}
+
+/** KPI Operation, Delivery & Kualitas (Dashboard Operation). */
+export function KpiOperation({ periode, className }: { periode: Periode; className?: string }) {
+  const h = useKpiOperation(periode)
+  return <KpiPanel judul="KPI Operation, Delivery & Kualitas" kpi={h.kini} lalu={h.lalu} tren={h.tren} className={className} />
 }
 
 /** KPI Sales / Finance, periode terpilih vs sebelumnya. */
-export function KpiFinance({ periode, className }: { periode: Periode; className?: string }) {
+export function useKpiFinance(periode: Periode): HasilKpi {
   const app = useApp()
   const now = useMemo(() => new Date(), [])
   const lalu = periodeSebelum(periode)
@@ -284,11 +294,17 @@ export function KpiFinance({ periode, className }: { periode: Periode; className
   }, [app.backend, kunci, lalu.dari, periode.sampai])
   const pr = petty?.kunci === kunci ? petty.recs : null
   const hitung = (p: Periode) => kpiFinance({ periode: p, now, closing, totalizer, nozzles: app.settings.nozzles ?? [], petty: pr, plafon: app.settings.pettyPlafon ?? 0 })
-  return <KpiPanel judul="KPI Sales / Finance" kpi={app.loaded ? hitung(periode) : null} lalu={app.loaded ? hitung(lalu) : null} tren={app.loaded ? segmenPeriode(periode).map(hitung) : null} className={className} />
+  return { kini: app.loaded ? hitung(periode) : null, lalu: app.loaded ? hitung(lalu) : null, tren: app.loaded ? segmenPeriode(periode).map(hitung) : null }
+}
+
+/** KPI Sales / Finance (Dashboard Sales). */
+export function KpiFinance({ periode, className }: { periode: Periode; className?: string }) {
+  const h = useKpiFinance(periode)
+  return <KpiPanel judul="KPI Sales / Finance" kpi={h.kini} lalu={h.lalu} tren={h.tren} className={className} />
 }
 
 /** KPI HSSE & Guard Patrol, periode terpilih vs sebelumnya. */
-export function KpiHsse({ periode, className }: { periode: Periode; className?: string }) {
+export function useKpiHsse(periode: Periode): HasilKpi {
   const app = useApp()
   const now = useMemo(() => new Date(), [])
   // Sampling guard tour hanya terbaca ABH, pengawas, dan security (RLS bbm_gts).
@@ -322,5 +338,11 @@ export function KpiHsse({ periode, className }: { periode: Periode; className?: 
       guardTour,
     })
   }
-  return <KpiPanel judul="KPI HSSE" kpi={app.loaded ? hitung(periode) : null} lalu={app.loaded ? hitung(periodeSebelum(periode)) : null} tren={app.loaded ? segmenPeriode(periode).map(hitung) : null} className={className} />
+  return { kini: app.loaded ? hitung(periode) : null, lalu: app.loaded ? hitung(periodeSebelum(periode)) : null, tren: app.loaded ? segmenPeriode(periode).map(hitung) : null }
+}
+
+/** KPI HSSE (Dashboard HSSE). */
+export function KpiHsse({ periode, className }: { periode: Periode; className?: string }) {
+  const h = useKpiHsse(periode)
+  return <KpiPanel judul="KPI HSSE" kpi={h.kini} lalu={h.lalu} tren={h.tren} className={className} />
 }

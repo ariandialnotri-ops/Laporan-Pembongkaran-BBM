@@ -55,7 +55,7 @@ function Angka({ items }: { items: [string, string | number, boolean?][] }) {
       {items.map(([l, v, buruk]) => (
         <div key={l} className={cn('rounded-md p-space-xs text-center', buruk ? 'bg-amber-50' : 'bg-surface-container-low')}>
           <span className={cn('tabular block text-numeric-md font-bold', buruk ? 'text-amber-800' : 'text-on-surface')}>{v}</span>
-          <span className="text-xs uppercase text-on-surface-variant">{l}</span>
+          <span className="text-xs font-semibold text-on-surface-variant">{l}</span>
         </div>
       ))}
     </div>

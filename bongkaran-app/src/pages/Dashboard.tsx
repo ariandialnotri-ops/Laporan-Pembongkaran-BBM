@@ -42,6 +42,7 @@ import { Pill } from '@/components/ui/pill'
 import { KpiOperation } from '@/components/dashboard/kpi-highlight'
 import { BarChart, KATEGORI, warnaProduk } from '@/components/dashboard/charts'
 import { periodeSebelum } from '@/lib/kpi'
+import { UnduhRingkasan } from '@/components/dashboard/unduh-ringkasan'
 import { HARIAN_MAKS, jumlahHari, kelompokPeriode, periodeDari, PilihPeriode, type PeriodeDashboard } from '@/components/dashboard/periode'
 import { Sheet } from '@/components/ui/sheet'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
@@ -107,7 +108,16 @@ export function Dashboard() {
         <PanelDashboard pilihan={pilihan} value={aktif} onChange={ganti} />
       </HeroDashboard>
       {/* Filter Tanggal: di bawah header biru, di atas kartu KPI. */}
-      {pakaiPeriode && <PilihPeriode value={periode} onChange={setPeriode} className="animate-entrance-1 w-full sm:ml-auto sm:w-auto sm:min-w-80" />}
+      {pakaiPeriode && (
+        <div className="animate-entrance-1 flex flex-col gap-space-xs sm:flex-row sm:items-center sm:justify-end">
+          <UnduhRingkasan
+            periode={periode}
+            modul={{ operation: pilihan.some((p) => p.value === 'operation'), finance: pilihan.some((p) => p.value === 'sales'), hsse: pilihan.some((p) => p.value === 'hsse') }}
+            className="sm:order-2"
+          />
+          <PilihPeriode value={periode} onChange={setPeriode} className="w-full sm:order-1 sm:w-auto sm:min-w-80" />
+        </div>
+      )}
       <Suspense fallback={<Loading />}>
         {aktif === 'cs' ? <DashboardCs /> : aktif === 'security' ? <DashboardSecurity /> : aktif === 'hsse' ? <DashboardHsse periode={periode} /> : aktif === 'sales' ? <DashboardSales periode={periode} /> : <DashboardUtama periode={periode} />}
       </Suspense>
@@ -357,7 +367,7 @@ function DashboardUtama({ periode: periodeDash }: { periode: PeriodeDashboard })
       {/* 2. Kalender pekan */}
       <section aria-labelledby="kalender" className="animate-entrance-1 flex flex-col gap-2 rounded-md bg-surface-container-lowest p-3.5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
-          <h2 id="kalender" className="text-tag uppercase tracking-wider text-on-surface-variant">
+          <h2 id="kalender" className="text-body-sm font-semibold text-on-surface-variant">
             Status Bongkaran Pekan Ini
           </h2>
           <div className="flex items-center">
@@ -425,7 +435,7 @@ function DashboardUtama({ periode: periodeDash }: { periode: PeriodeDashboard })
 
         {/* Per produk, ketuk untuk rincian MT, diterima, transport loss, dan discharge loss. */}
         <div className="flex flex-col rounded-md bg-surface-container-low/70 p-3">
-          <div className="flex items-center justify-between pb-1 text-xs font-bold uppercase text-on-surface-variant">
+          <div className="flex items-center justify-between pb-1 text-xs font-semibold text-on-surface-variant">
             <span>Produk</span>
             <span>Vol. diterima</span>
           </div>
@@ -690,7 +700,7 @@ function DashboardUtama({ periode: periodeDash }: { periode: PeriodeDashboard })
         <div className="grid grid-cols-3 gap-2">
           {LO_DASH.map((x) => (
             <Link key={x.key} to="/plan" className={cn('flex min-w-0 flex-col items-center rounded-md p-2.5 text-center active:scale-[0.98]', x.tile)}>
-              <span className={cn('truncate text-xs font-bold uppercase', x.teks)}>{LO_STATUS.find((s) => s.key === x.key)!.label}</span>
+              <span className={cn('truncate text-xs font-semibold', x.teks)}>{LO_STATUS.find((s) => s.key === x.key)!.label}</span>
               <span className={cn('tabular text-numeric-lg font-bold', x.teks)}>{loCounts.get(x.key) ?? 0}</span>
               <span className={cn('text-xs leading-tight', x.teks)}>{x.sub}</span>
             </Link>
@@ -735,25 +745,25 @@ export function KartuProteksi({ className }: { className?: string }) {
           ].map((x) => (
             <Link key={x.label} to="/apar" className="flex min-w-0 flex-col items-center px-1 py-2 text-center active:scale-[0.98]">
               <span className="tabular text-numeric-lg font-bold text-on-surface">{x.value}</span>
-              <span className="text-xs font-bold uppercase leading-tight text-on-surface-variant">{x.label}</span>
+              <span className="text-xs font-semibold leading-tight text-on-surface-variant">{x.label}</span>
             </Link>
           ))}
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Link to="/apar" className="flex flex-col rounded-md bg-emerald-50 p-2.5">
-            <span className="text-xs font-bold uppercase text-emerald-700">Baik</span>
+            <span className="text-xs font-semibold text-emerald-700">Baik</span>
             <span className="tabular text-numeric-lg font-bold text-emerald-700">{apar.filter((k) => k.status === 'baik').length}</span>
           </Link>
           <Link to="/apar" className={cn('flex flex-col rounded-md p-2.5', aparTemuan ? 'bg-error-container/60' : 'bg-surface-container-low')}>
-            <span className={cn('text-xs font-bold uppercase', aparTemuan ? 'text-error' : 'text-on-surface-variant')}>Ada temuan</span>
+            <span className={cn('text-xs font-semibold', aparTemuan ? 'text-error' : 'text-on-surface-variant')}>Ada temuan</span>
             <span className={cn('tabular text-numeric-lg font-bold', aparTemuan ? 'text-error' : 'text-on-surface')}>{aparTemuan}</span>
           </Link>
           <Link to="/apar" className="flex flex-col rounded-md bg-amber-50 p-2.5">
-            <span className="text-xs font-bold uppercase text-amber-700">Belum bulan ini</span>
+            <span className="text-xs font-semibold text-amber-700">Belum bulan ini</span>
             <span className="tabular text-numeric-lg font-bold text-amber-700">{apar.filter((k) => !k.bulanIni).length}</span>
           </Link>
           <Link to="/apar" className={cn('flex flex-col rounded-md p-2.5', aparLewat ? 'bg-error-container/60' : 'bg-surface-container-low')}>
-            <span className={cn('text-xs font-bold uppercase', aparLewat ? 'text-error' : 'text-on-surface-variant')}>Isi ulang / uji instansi lewat</span>
+            <span className={cn('text-xs font-semibold', aparLewat ? 'text-error' : 'text-on-surface-variant')}>Isi ulang / uji instansi lewat</span>
             <span className={cn('tabular text-numeric-lg font-bold', aparLewat ? 'text-error' : 'text-on-surface')}>{aparLewat}</span>
           </Link>
         </div>
@@ -820,7 +830,7 @@ function GrafikOperation({ periode }: { periode: PeriodeDashboard }) {
         </ul>
       )}
       <div className="flex flex-col gap-1">
-        <span className="text-xs font-semibold uppercase tracking-wide text-on-surface-variant">Volume per {jumlahHari(periode) > HARIAN_MAKS ? 'pekan' : 'hari'}</span>
+        <span className="text-body-sm font-semibold text-on-surface">Volume per {jumlahHari(periode) > HARIAN_MAKS ? 'pekan' : 'hari'}</span>
         <BarChart data={batang} warna={KATEGORI[0]} satuan=" L" label="Volume diterima" />
       </div>
     </section>
@@ -918,7 +928,7 @@ function HariTile({ day, plan, future, onOpen }: { day: CalendarDay & { iso: str
         future && !plan && 'opacity-60',
       )}
     >
-      <span className={cn('text-xs font-bold uppercase', day.isToday ? 'text-primary' : anomali ? 'text-error' : future ? 'text-on-surface-variant' : 'text-on-surface-variant')}>{day.label}</span>
+      <span className={cn('text-xs font-semibold', day.isToday ? 'text-primary' : anomali ? 'text-error' : future ? 'text-on-surface-variant' : 'text-on-surface-variant')}>{day.label}</span>
       <span
         className={cn(
           'tabular relative flex size-8 items-center justify-center rounded-full text-numeric-sm font-semibold',
@@ -961,7 +971,7 @@ function Kartu({ id, icon: Icon, title, sub, action, className, children }: { id
 function Stat({ label, value, unit, sub, subTone }: { label: string; value: string; unit: string; sub: string; subTone: 'primary' | 'ok' | 'error' }) {
   return (
     <div className="flex min-w-0 flex-col justify-between rounded-md bg-surface-container-low p-2.5">
-      <span className="text-xs font-bold uppercase leading-tight text-on-surface-variant">{label}</span>
+      <span className="text-xs font-semibold leading-tight text-on-surface-variant">{label}</span>
       <span className={cn('tabular mt-1 truncate text-numeric-md font-bold', subTone === 'error' ? 'text-error' : 'text-on-surface')}>
         {value} <span className="text-xs font-normal text-on-surface-variant">{unit}</span>
       </span>
@@ -973,7 +983,7 @@ function Stat({ label, value, unit, sub, subTone }: { label: string; value: stri
 function Mini({ label, value, sub, bad }: { label: string; value: string; sub?: string; bad?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col rounded-sm bg-surface-container-lowest/80 px-2 py-1.5">
-      <dt className="text-xs font-bold uppercase text-on-surface-variant">{label}</dt>
+      <dt className="text-xs font-semibold text-on-surface-variant">{label}</dt>
       <dd className={cn('tabular text-body-sm font-bold', bad ? 'text-error' : 'text-on-surface')}>
         {value}
         {sub && <span className="ml-1 font-semibold">({sub})</span>}
@@ -987,7 +997,7 @@ function SlaTile({ icon: Icon, label, value, keterangan }: { icon: typeof Timer;
     <div className="flex min-w-0 items-center gap-2.5 rounded-md bg-surface-container p-2.5">
       <Icon aria-hidden="true" className="size-5 shrink-0 text-primary" />
       <span className="flex min-w-0 flex-col">
-        <span className="truncate text-xs font-semibold uppercase leading-tight text-on-surface-variant">{label}</span>
+        <span className="truncate text-xs font-semibold leading-tight text-on-surface-variant">{label}</span>
         <span className="tabular text-numeric-md font-bold text-on-surface">{value}</span>
         <span className="text-xs leading-tight text-on-surface-variant">{keterangan}</span>
       </span>
@@ -1046,17 +1056,17 @@ function KartuTakaran({ hariIni }: { hariIni: string }) {
     >
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className={cn('flex flex-col rounded-md p-2.5', hari.length ? 'bg-emerald-50' : 'bg-amber-50')}>
-          <span className={cn('text-xs font-bold uppercase', hari.length ? 'text-emerald-700' : 'text-amber-700')}>Hari ini</span>
+          <span className={cn('text-xs font-semibold', hari.length ? 'text-emerald-700' : 'text-amber-700')}>Hari ini</span>
           <span className={cn('tabular text-numeric-lg font-bold', hari.length ? 'text-emerald-700' : 'text-amber-700')}>{hari.length}</span>
           <span className={cn('text-xs', lewatHari ? 'font-semibold text-error' : hari.length ? 'text-emerald-700' : 'text-amber-700')}>{lewatHari ? `${lewatHari} lewat toleransi` : hari.length ? 'hasil uji' : 'belum ada uji'}</span>
         </div>
         <div className={cn('flex flex-col rounded-md p-2.5', lewatBulan ? 'bg-error-container/60' : 'bg-surface-container-low')}>
-          <span className={cn('text-xs font-bold uppercase', lewatBulan ? 'text-error' : 'text-on-surface-variant')}>Lewat toleransi</span>
+          <span className={cn('text-xs font-semibold', lewatBulan ? 'text-error' : 'text-on-surface-variant')}>Lewat toleransi</span>
           <span className={cn('tabular text-numeric-lg font-bold', lewatBulan ? 'text-error' : 'text-on-surface')}>{lewatBulan}</span>
           <span className="text-xs text-on-surface-variant">bulan ini</span>
         </div>
         <div className="flex flex-col rounded-md bg-surface-container-low p-2.5">
-          <span className="text-xs font-bold uppercase text-on-surface-variant">Nozzle diuji</span>
+          <span className="text-xs font-semibold text-on-surface-variant">Nozzle diuji</span>
           <span className="tabular text-numeric-lg font-bold text-on-surface">
             {nozzleBulan.size}
             <span className="text-body-sm font-semibold text-outline">/{totalNozzle}</span>
@@ -1064,14 +1074,14 @@ function KartuTakaran({ hariIni }: { hariIni: string }) {
           <span className="text-xs text-on-surface-variant">bulan ini</span>
         </div>
         <div className="flex flex-col rounded-md bg-surface-container-low p-2.5">
-          <span className="text-xs font-bold uppercase text-on-surface-variant">Uji terakhir</span>
+          <span className="text-xs font-semibold text-on-surface-variant">Uji terakhir</span>
           <span className="tabular truncate text-body-md font-bold text-on-surface">{terakhir ? formatTanggalIso(terakhir.tanggal) : '-'}</span>
           <span className="truncate text-xs text-on-surface-variant">{terakhir ? `${terakhir.data.jam}, Nozzle ${terakhir.data.nozzle}` : 'belum ada'}</span>
         </div>
       </div>
       {nozzles.length > 0 ? (
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Hasil terakhir per nozzle</span>
+          <span className="text-body-sm font-semibold text-on-surface-variant">Hasil terakhir per nozzle</span>
           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
             {nozzles.map((n) => {
               const lewat = [n.P, n.M].some((r) => r && takarStatus(r.data.hasilMl) === 'lewat')

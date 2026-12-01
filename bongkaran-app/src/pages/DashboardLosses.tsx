@@ -8,48 +8,20 @@ import { GlassCard } from '@/components/ui/glass-card'
 import { InfoHalaman } from '@/components/ui/info-pop'
 import { useApp } from '@/lib/app-state'
 import { formatTanggalIso } from '@/lib/date'
-import type { ReportSummary } from '@/lib/sop'
+import { DivergingBars, TrendChart } from '@/components/dashboard/charts'
+import { HARIAN_MAKS, jumlahHari, kelompokPeriode } from '@/components/dashboard/periode'
+import { todayIso } from '@/lib/date'
+import { grupLoss, kunciNopol, literBertanda, persenBertanda, ringkasLoss, tampilNopol, tripLoss, type DasarLoss, type GrupLoss, type JenisLoss, type UrutLoss } from '@/lib/losses'
 import { cn } from '@/lib/utils'
 
-type Jenis = 'transport' | 'discharge'
-type Dasar = 'supir' | 'nopol'
-type Urut = 'liter' | 'persen'
+type Jenis = JenisLoss
+type Dasar = DasarLoss
+type Urut = UrutLoss
+type Grup = GrupLoss
 
-/** Batas nilai wajar: 5% dari volume DO. */
-const BATAS_WAJAR = 0.05
-
-/** Nama supir & nopol ditulis bebas: disamakan (huruf besar, spasi dirapikan) agar satu orang/MT tidak terpecah. */
-const kunciSupir = (s?: string) => (s ?? '').trim().replace(/\s+/g, ' ').toUpperCase()
-const kunciNopol = (s?: string) => (s ?? '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
-/** Nopol dibaca dengan spasi baku: AG1234XY → AG 1234 XY. */
-const tampilNopol = (k: string) => k.replace(/^([A-Z]{1,2})(\d{1,4})([A-Z]{0,3})$/, (_, a, b, c) => [a, b, c].filter(Boolean).join(' '))
-
-const liter = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString('id-ID', { maximumFractionDigits: 0 })} L`
-const persen = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+const liter = literBertanda
+const persen = persenBertanda
 const nada = (n: number) => (n < 0 ? 'text-error' : n > 0 ? 'text-on-tertiary-fixed-variant' : 'text-on-surface-variant')
-
-interface Trip {
-  r: ReportSummary
-  nilai: number
-}
-
-interface Grup {
-  kunci: string
-  label: string
-  trips: Trip[]
-  total: number
-  rata: number
-  terbesar: number
-  volume: number
-  pct: number | null
-  nLoss: number
-  terkait: string[]
-  /** Loss per produk, loss terbesar dulu. */
-  perProduk: { produk: string; total: number; n: number }[]
-}
-
-/** Nilai loss satu bongkaran: transport = selisih liter kompartemen MT vs buku tera; discharge = selisih ATG vs stok teoritis. */
-const nilaiDari = (r: ReportSummary, jenis: Jenis) => (jenis === 'transport' ? r.transportLoss : r.gainLoss)
 
 /**
  * Delivery > Dashboard Losses: transport loss (di MT) dan discharge loss (saat bongkar ke tangki) per supir
@@ -68,71 +40,21 @@ export function DashboardLosses() {
   const daftarProduk = useMemo(() => [...new Set(selesai.map((r) => r.produk).filter(Boolean))].sort(), [selesai])
 
   // Nilai > 5% volume DO hampir pasti salah input (mis. liter diisi di kolom mm): tidak ikut dihitung, ditampilkan terpisah.
-  const { trips, tidakWajar } = useMemo(() => {
-    const semua = selesai
-      .filter((r) => inRange(r.tanggal, range) && (produk === 'semua' || r.produk === produk))
-      .flatMap((r): Trip[] => {
-        const v = nilaiDari(r, jenis)
-        return typeof v === 'number' && Number.isFinite(v) ? [{ r, nilai: v }] : []
-      })
-    const wajar = (t: Trip) => !t.r.volumeDO || Math.abs(t.nilai) <= t.r.volumeDO * BATAS_WAJAR
-    return { trips: semua.filter(wajar), tidakWajar: semua.filter((t) => !wajar(t)) }
-  }, [selesai, range, produk, jenis])
-
-  const grup = useMemo<Grup[]>(() => {
-    const peta = new Map<string, { trips: Trip[]; ejaan: Map<string, number> }>()
-    for (const t of trips) {
-      const kunci = dasar === 'supir' ? kunciSupir(t.r.namaDriver) : kunciNopol(t.r.nopol)
-      const k = kunci || '(tanpa data)'
-      const g = peta.get(k) ?? { trips: [] as Trip[], ejaan: new Map<string, number>() }
-      g.trips.push(t)
-      const asli = (dasar === 'supir' ? t.r.namaDriver : t.r.nopol)?.trim().replace(/\s+/g, ' ')
-      if (asli) g.ejaan.set(asli, (g.ejaan.get(asli) ?? 0) + 1)
-      peta.set(k, g)
-    }
-    const out = [...peta.entries()].map(([kunci, g]): Grup => {
-      const total = g.trips.reduce((n, t) => n + t.nilai, 0)
-      const volume = g.trips.reduce((n, t) => n + (t.r.volumeDO ?? 0), 0)
-      const terkait = [...new Set(g.trips.map((t) => (dasar === 'supir' ? tampilNopol(kunciNopol(t.r.nopol)) : kunciSupir(t.r.namaDriver))).filter(Boolean))]
-      const pp = new Map<string, { total: number; n: number }>()
-      for (const t of g.trips) {
-        const x = pp.get(t.r.produk || '-') ?? { total: 0, n: 0 }
-        x.total += t.nilai
-        x.n++
-        pp.set(t.r.produk || '-', x)
-      }
-      const perProduk = [...pp.entries()].map(([produk, x]) => ({ produk, ...x })).sort((a, b) => a.total - b.total)
-      // Label: ejaan yang paling sering dipakai.
-      const ejaan = [...g.ejaan.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
-      return {
-        kunci,
-        label: dasar === 'nopol' && kunci !== '(tanpa data)' ? tampilNopol(kunci) : (ejaan ?? kunci),
-        trips: [...g.trips].sort((a, b) => a.nilai - b.nilai),
-        total,
-        rata: total / g.trips.length,
-        terbesar: Math.min(...g.trips.map((t) => t.nilai)),
-        volume,
-        pct: volume ? (total / volume) * 100 : null,
-        nLoss: g.trips.filter((t) => t.nilai < 0).length,
-        terkait,
-        perProduk,
-      }
-    })
-    const nilaiUrut = (g: Grup) => (urut === 'persen' ? (g.pct ?? 0) : g.total)
-    return out.sort((a, b) => nilaiUrut(a) - nilaiUrut(b) || b.trips.length - a.trips.length)
-  }, [trips, dasar, urut])
+  const { trips, tidakWajar } = useMemo(() => tripLoss(selesai, (r) => inRange(r.tanggal, range) && (produk === 'semua' || r.produk === produk), jenis), [selesai, range, produk, jenis])
+  const grup = useMemo<Grup[]>(() => grupLoss(trips, dasar, urut), [trips, dasar, urut])
 
   if (!app.loaded) return <Loading />
 
-  const total = trips.reduce((n, t) => n + t.nilai, 0)
-  const volume = trips.reduce((n, t) => n + (t.r.volumeDO ?? 0), 0)
-  const nLoss = trips.filter((t) => t.nilai < 0).length
-  const terburuk = trips.length ? trips.reduce((a, b) => (b.nilai < a.nilai ? b : a)) : null
+  const { total, volume, nLoss, terburuk } = ringkasLoss(trips)
+  // Tren loss per hari (≤ 14 hari) atau per pekan; titik tanpa bongkaran dibiarkan kosong (bukan nol).
+  const tglTrip = trips.map((t) => t.r.tanggal).sort()
+  const periodeTren = { dari: range.from || tglTrip[0] || todayIso(), sampai: range.to && range.to < todayIso() ? range.to : todayIso() }
+  const jumlahTren = kelompokPeriode(periodeTren, trips.map((t) => ({ tanggal: t.r.tanggal, value: 1 })))
+  const tren = kelompokPeriode(periodeTren, trips.map((t) => ({ tanggal: t.r.tanggal, value: t.nilai }))).map((x, i) => ({ ...x, value: jumlahTren[i]?.value ? Math.round(x.value * 10) / 10 : null }))
   const tanpaData = selesai.filter((r) => inRange(r.tanggal, range) && (produk === 'semua' || r.produk === produk)).length - trips.length - tidakWajar.length
   const namaJenis = jenis === 'transport' ? 'Transport loss' : 'Discharge loss'
   const namaDasar = dasar === 'supir' ? 'Supir MT' : 'Nopol MT'
   const top = grup.filter((g) => (urut === 'persen' ? (g.pct ?? 0) : g.total) < 0).slice(0, 10)
-  const skala = Math.max(1, ...top.map((g) => Math.abs(urut === 'persen' ? (g.pct ?? 0) : g.total)))
   const dipilih = grup.find((g) => g.kunci === pilih) ?? null
 
   const cols: Col<Grup & { rank: number }>[] = [
@@ -200,6 +122,18 @@ export function DashboardLosses() {
         <Angka judul={dasar === 'supir' ? 'Supir tercatat' : 'MT tercatat'} nilai={String(grup.length)} sub={top.length ? `${grup.filter((g) => g.total < 0).length} dengan loss bersih` : undefined} />
       </div>
 
+      {trips.length > 0 && (
+        <GlassCard level={2} className="animate-entrance-3 flex flex-col gap-space-sm p-space-md">
+          <div className="flex flex-col">
+            <h2 className="text-body-lg font-bold text-on-surface">
+              Tren {namaJenis.toLowerCase()} per {jumlahHari(periodeTren) > HARIAN_MAKS ? 'pekan' : 'hari'}
+            </h2>
+            <span className="text-body-sm text-on-surface-variant">Di bawah garis nol = loss, di atas = gain. Titik kosong: tidak ada bongkaran.</span>
+          </div>
+          <TrendChart data={tren} label={`Tren ${namaJenis.toLowerCase()}`} format={liter} warna="#2a78d6" warnaNegatif="#d03b3b" />
+        </GlassCard>
+      )}
+
       {top.length > 0 && (
         <GlassCard level={2} className="animate-entrance-3 flex flex-col gap-space-sm p-space-md">
           <div className="flex flex-wrap items-baseline justify-between gap-x-space-sm">
@@ -208,26 +142,13 @@ export function DashboardLosses() {
             </h2>
             <ChipFilter label="Urutkan" value={urut} onChange={setUrut} options={[{ value: 'liter' as const, label: 'Liter' }, { value: 'persen' as const, label: '% dari DO' }]} />
           </div>
-          <ol className="flex flex-col gap-2">
-            {top.map((g, i) => {
-              const v = urut === 'persen' ? (g.pct ?? 0) : g.total
-              return (
-                <li key={g.kunci}>
-                  <button type="button" onClick={() => setPilih(pilih === g.kunci ? null : g.kunci)} className="flex w-full flex-col gap-1 rounded-md px-1 py-1 text-left active:bg-surface-container-low" aria-expanded={pilih === g.kunci}>
-                    <span className="flex items-baseline gap-2 text-body-sm">
-                      <span className="tabular w-5 shrink-0 font-bold text-on-surface-variant">{i + 1}</span>
-                      <span className="min-w-0 flex-1 truncate font-semibold text-on-surface">{g.label}</span>
-                      <span className="tabular shrink-0 font-bold text-on-surface">{urut === 'persen' ? persen(v) : liter(v)}</span>
-                    </span>
-                    <span className="ml-7 h-2.5 rounded-full bg-surface-container-high">
-                      <span className="block h-full rounded-full bg-error" style={{ width: `${Math.max(2, (Math.abs(v) / skala) * 100)}%` }} />
-                    </span>
-                    <span className="ml-7 text-body-sm text-on-surface-variant">{g.perProduk.map((x) => `${x.produk} ${liter(x.total)}`).join(' · ')}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
+          <DivergingBars
+            label={`Grafik ${namaJenis.toLowerCase()} per ${dasar === 'supir' ? 'supir' : 'nopol'}`}
+            data={top.map((g) => ({ kunci: g.kunci, label: g.label, value: urut === 'persen' ? (g.pct ?? 0) : g.total, sub: g.perProduk.map((x) => `${x.produk} ${liter(x.total)}`).join(' · ') }))}
+            format={urut === 'persen' ? persen : liter}
+            aktif={pilih}
+            onPilih={(k) => setPilih(pilih === k ? null : k)}
+          />
           <p className="text-body-sm text-on-surface-variant">Ketuk nama untuk melihat rincian bongkarannya.</p>
         </GlassCard>
       )}
