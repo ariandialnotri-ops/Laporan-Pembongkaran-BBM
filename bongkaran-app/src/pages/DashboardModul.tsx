@@ -150,7 +150,7 @@ export function DashboardHsse({ periode }: { periode: Periode }) {
       <GrafikHenti periode={periode} />
       <KartuStopPenyaluran className="animate-entrance-1 lg:col-span-2" />
       {/* Data sampling guard tour hanya terbaca ABH, pengawas, dan security (RLS bbm_gts). */}
-      {['abh', 'pengawas', 'security'].includes(app.role ?? '') && <KartuGuardTour className="animate-entrance-2" />}
+      {['abh', 'pengawas', 'security'].includes(app.role ?? '') && <KartuGuardTour className="animate-entrance-2" periode={periode} />}
       <KartuInsiden />
       <KartuGrounding />
     </div>

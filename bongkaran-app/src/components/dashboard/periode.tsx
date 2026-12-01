@@ -154,3 +154,19 @@ export function kelompokPeriode(p: Periode, items: { tanggal: string; value: num
   }
   return out
 }
+
+/** Titik waktu yang sama dengan `kelompokPeriode` (per hari ≤ 14 hari, selain itu per pekan), dengan rentang tanggalnya. */
+export function titikPeriode(p: Periode) {
+  const akhir = p.sampai < todayIso() ? p.sampai : todayIso()
+  const hari: string[] = []
+  for (let t = p.dari; t <= akhir; t = todayIso(addDays(new Date(`${t}T00:00:00`), 1))) hari.push(t)
+  const tgl = (t: string) => new Date(`${t}T00:00:00`)
+  if (hari.length <= HARIAN_MAKS) return hari.map((t) => ({ dari: t, sampai: t, label: hari.length <= 7 ? HARI[tgl(t).getDay()] : String(Number(t.slice(8))), judul: formatTanggalIso(t) }))
+  const out: { dari: string; sampai: string; label: string; judul: string }[] = []
+  for (let i = 0; i < hari.length; i += 7) {
+    const blok = hari.slice(i, i + 7)
+    const a = tgl(blok[0])
+    out.push({ dari: blok[0], sampai: blok[blok.length - 1], label: `${a.getDate()} ${BLN[a.getMonth()]}`, judul: `${formatTanggalIso(blok[0])} – ${formatTanggalIso(blok[blok.length - 1])}` })
+  }
+  return out
+}

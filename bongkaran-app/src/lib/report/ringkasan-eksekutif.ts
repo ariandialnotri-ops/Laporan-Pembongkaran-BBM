@@ -6,7 +6,7 @@
 import { jsPDF } from 'jspdf'
 import type { Kpi, StatusKpi } from '@/lib/kpi'
 import type { GrupLoss } from '@/lib/losses'
-import { KATEGORI_ANOMALI, type Anomali } from '@/lib/anomali'
+import { BATAS_DISCHARGE_PCT, KATEGORI_ANOMALI, type Anomali, type KualitasProduk, type StatusAparUnit, type StopProduk } from '@/lib/anomali'
 import type { Lapor } from '@/lib/ekspor'
 
 type RGB = [number, number, number]
@@ -58,6 +58,10 @@ export interface RingkasanInput {
   modul: ModulRingkasan[]
   losses: LossRingkasan[]
   anomali: Anomali[]
+  produk: KualitasProduk[]
+  apar: StatusAparUnit[]
+  tren: { label: string; judul: string; value: number | null }[]
+  stop: StopProduk[]
 }
 
 /** jsPDF (helvetica) hanya memuat karakter WinAnsi: ganti simbol yang tidak tersedia. */
@@ -361,6 +365,102 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
     }
   }
 
+  // ================= Kualitas per produk, uji tera, APAR, stop penyaluran =================
+  lapor(28, 'Menyusun kualitas per produk')
+  L.kepala('Kualitas & uji tera per produk', `Hasil terbaru sampai akhir periode · ${inp.periode}`)
+  const fmtD = (n: number | null | undefined) => (n === null || n === undefined ? '-' : fmt(n, 4))
+  const lc = (LEBAR - 12) / 2
+  for (let i = 0; i < inp.produk.length; i += 2) {
+    const pasang = inp.produk.slice(i, i + 2)
+    const tinggiKartu = (p: KualitasProduk) => 30 + 3 * 30 + (p.nozzle.length ? 16 + Math.ceil(p.nozzle.length / 3) * 44 : 0) + 8
+    const h = Math.max(...pasang.map(tinggiKartu))
+    if (!L.muat(h)) L.kepala('Kualitas & uji tera per produk (lanjutan)', inp.periode)
+    pasang.forEach((p, j) => {
+      const x = M + j * (lc + 12)
+      let y = L.y
+      L.kotak(x, y, lc, h, PUTIH, 8, GARIS)
+      L.teks(p.produk, x + 12, y + 20, { size: 11.5, bold: true, warna: NAVY })
+      y += 30
+      const baris: [string, string, string, boolean | null][] = [
+        ['Density harian', p.harian ? `D15 ${fmtD(p.harian.d15)}${p.harian.selisih !== null ? ` (${bertanda(p.harian.selisih, 4)})` : ''}` : 'Belum ada uji', p.harian ? p.harian.tanggal.split('-').reverse().join('/') : '', p.harian?.ok ?? null],
+        ['Pasca penerimaan', p.pasca ? `D15 ${fmtD(p.pasca.d15)}${p.pasca.selisih !== null ? ` (${bertanda(p.pasca.selisih, 4)})` : ''}` : 'Belum ada uji', p.pasca ? `${p.pasca.tanggal.split('-').reverse().join('/')} · ${p.pasca.nopol}` : '', p.pasca?.ok ?? null],
+        ['Kaleng sample', p.kaleng ? `D15 ${fmtD(p.kaleng.d15)} vs depot ${fmtD(p.kaleng.depot)}` : 'Belum ada data', p.kaleng ? `${p.kaleng.tanggal.split('-').reverse().join('/')} · ${p.kaleng.nopol}` : '', p.kaleng?.ok ?? null],
+      ]
+      for (const [l, v, t, ok] of baris) {
+        L.kotak(x + 8, y, lc - 16, 26, [246, 248, 251], 5)
+        L.teks(l, x + 14, y + 10, { size: 7.5, warna: ABU })
+        L.teks(v, x + 14, y + 21, { size: 8.5, bold: true })
+        if (t) L.teks(t, x + lc - 70, y + 10, { size: 6.5, warna: ABU, align: 'right' })
+        L.teks(ok === null ? '-' : ok ? 'Sesuai' : 'Tidak sesuai', x + lc - 14, y + 17, { size: 8, bold: true, warna: ok === null ? ABU : ok ? HIJAU : MERAH, align: 'right' })
+        y += 30
+      }
+      if (p.nozzle.length) {
+        L.teks('Uji tera terbaru per nozzle', x + 12, y + 10, { size: 7.5, bold: true, warna: ABU })
+        y += 16
+        const wn = (lc - 16 - 2 * 6) / 3
+        p.nozzle.forEach((n, k) => {
+          const nx = x + 8 + (k % 3) * (wn + 6)
+          const ny = y + Math.floor(k / 3) * 44
+          L.kotak(nx, ny, wn, 40, n.status === 'lewat' ? [253, 236, 236] : n.status === 'ok' ? [232, 246, 236] : [244, 245, 248], 5)
+          L.teks(`Nozzle ${n.nama}`, nx + 6, ny + 11, { size: 7, bold: true, warna: ABU })
+          L.teks(n.ml ? `${n.ml} ml` : 'Belum diuji', nx + 6, ny + 23, { size: 9, bold: true, warna: n.status === 'lewat' ? MERAH : TINTA })
+          L.teks(n.sertifikatSampai ? `Tera s/d ${n.sertifikatSampai.split('-').reverse().join('/')}` : 'Sertifikat belum diisi', nx + 6, ny + 34, { size: 6.5, warna: n.sertifikat === 'lewat' ? MERAH : ABU })
+        })
+      }
+    })
+    L.y += h + 12
+  }
+
+  // APAR & APAB: ubin per unit, bermasalah lebih dulu.
+  const urutan = ['bermasalah', 'belum', 'sesuai']
+  const unit = [...inp.apar].sort((a, b) => urutan.indexOf(a.status) - urutan.indexOf(b.status))
+  if (!L.muat(70)) L.kepala('APAR & APAB', inp.periode)
+  L.teks('APAR & APAB', M, L.y + 14, { size: 13, bold: true, warna: NAVY })
+  const nSt = (st: string) => unit.filter((u) => u.status === st).length
+  L.teks(`${nSt('bermasalah')} bermasalah · ${nSt('belum')} belum diperiksa · ${nSt('sesuai')} sesuai`, PW - M, L.y + 14, { size: 9, warna: ABU, align: 'right' })
+  L.y += 24
+  if (!unit.length) {
+    L.teks('Belum ada unit APAR/APAB di data utama.', M, L.y + 10, { size: 9, warna: ABU })
+    L.y += 22
+  }
+  const wu = (LEBAR - 3 * 8) / 4
+  for (let i = 0; i < unit.length; i += 4) {
+    if (!L.muat(46)) L.kepala('APAR & APAB (lanjutan)', inp.periode)
+    unit.slice(i, i + 4).forEach((u, j) => {
+      const x = M + j * (wu + 8)
+      const warna: RGB = u.status === 'bermasalah' ? MERAH : u.status === 'belum' ? KUNING : HIJAU
+      L.kotak(x, L.y, wu, 40, u.status === 'bermasalah' ? [253, 236, 236] : u.status === 'belum' ? [254, 246, 228] : [232, 246, 236], 6)
+      L.teks(`${u.kode}`, x + 8, L.y + 13, { size: 9, bold: true, warna })
+      L.teks(u.tipe, x + wu - 8, L.y + 13, { size: 7, bold: true, warna: ABU, align: 'right' })
+      L.teks(u.lokasi || '-', x + 8, L.y + 24, { size: 7, maxW: wu - 16 })
+      L.teks(u.alasan, x + 8, L.y + 34, { size: 6.5, bold: true, warna, maxW: wu - 16 })
+    })
+    L.y += 46
+  }
+  L.y += 8
+
+  // Stop penyaluran per produk.
+  if (!L.muat(60)) L.kepala('Stop penyaluran per produk', inp.periode)
+  L.teks('Stop penyaluran per produk', M, L.y + 14, { size: 13, bold: true, warna: NAVY })
+  L.y += 24
+  if (!inp.stop.length) {
+    L.teks('Tidak ada stop penyaluran pada periode ini.', M, L.y + 10, { size: 9, warna: HIJAU })
+    L.y += 22
+  }
+  const menitLabel = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} jam ${m % 60} mnt` : `${m} mnt`)
+  for (let i = 0; i < inp.stop.length; i += 2) {
+    if (!L.muat(56)) L.kepala('Stop penyaluran per produk (lanjutan)', inp.periode)
+    inp.stop.slice(i, i + 2).forEach((x, j) => {
+      const bx = M + j * (lc + 12)
+      L.kotak(bx, L.y, lc, 50, x.berhenti ? [253, 236, 236] : PUTIH, 6, GARIS)
+      L.teks(x.produk, bx + 10, L.y + 15, { size: 10, bold: true, warna: NAVY })
+      if (x.berhenti) L.teks('MASIH BERHENTI', bx + lc - 10, L.y + 15, { size: 7.5, bold: true, warna: MERAH, align: 'right' })
+      L.teks(`${x.kejadian} kejadian · ${menitLabel(x.menit)}`, bx + 10, L.y + 29, { size: 8.5, bold: true })
+      L.teks(`${x.nozzle.length ? `Nozzle ${x.nozzle.join(', ')} · ` : ''}${x.alasan.join(', ') || '-'}`, bx + 10, L.y + 41, { size: 7.5, warna: ABU, maxW: lc - 20 })
+    })
+    L.y += 56
+  }
+
   // ================= Anomali per kategori =================
   lapor(35, 'Menyusun daftar anomali')
   L.kepala('Anomali per kategori', `Temuan dari data aplikasi, tingkat tinggi lebih dulu · ${inp.periode}`)
@@ -371,7 +471,7 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
     const tinggi = inp.anomali.filter((a) => a.kategori === k.key && a.tingkat === 'tinggi').length
     const x = M + i * (lw + 8)
     L.kotak(x, L.y, lw, 52, PUTIH, 8, GARIS)
-    L.teks(k.key, x + 10, L.y + 16, { size: 9, bold: true, warna: NAVY })
+    L.teks(k.label, x + 10, L.y + 16, { size: 8.5, bold: true, warna: NAVY, maxW: lw - 16 })
     L.teks(String(n), x + 10, L.y + 40, { size: 18, bold: true, warna: n ? (tinggi ? MERAH : KUNING) : HIJAU })
     L.teks(tinggi ? `${tinggi} tinggi` : n ? 'sedang' : 'nihil', x + lw - 10, L.y + 40, { size: 8, warna: ABU, align: 'right' })
   })
@@ -381,7 +481,7 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
     const isi = inp.anomali.filter((a) => a.kategori === k.key)
     if (!L.muat(60)) L.kepala('Anomali per kategori (lanjutan)', inp.periode)
     L.kotak(M, L.y, LEBAR, 24, NAVY, 6)
-    L.teks(`${k.key} · ${isi.length} anomali`, M + 10, L.y + 16, { size: 10.5, bold: true, warna: PUTIH })
+    L.teks(`${k.label} · ${isi.length} anomali`, M + 10, L.y + 16, { size: 10.5, bold: true, warna: PUTIH })
     L.teks(k.desc, PW - M - 10, L.y + 16, { size: 8, warna: [202, 220, 252], align: 'right' })
     L.y += 30
     if (!isi.length) {
@@ -460,7 +560,59 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
   lapor(70, 'Menyusun ranking losses')
   const adaLoss = inp.losses.some((l) => l.n)
   if (adaLoss) {
-    L.kepala('Losses per supir MT', `Loss bersih terbesar per supir (negatif = loss, positif = gain); nilai > 5% DO tidak dihitung · ${inp.periode}`)
+    L.kepala('Bongkaran & losses', `Tren discharge loss dan loss bersih terbesar per supir (negatif = loss); nilai > 5% DO tidak dihitung · ${inp.periode}`)
+    // Tren discharge loss (% volume DO) dengan garis batas.
+    const ada = inp.tren.filter((t) => t.value !== null)
+    if (ada.length) {
+      const hC = 170
+      L.kotak(M, L.y, LEBAR, hC, PUTIH, 8, GARIS)
+      L.teks('Tren discharge loss (% volume DO)', M + 14, L.y + 20, { size: 11, bold: true, warna: NAVY })
+      L.teks(`Garis merah putus-putus = batas ${String(BATAS_DISCHARGE_PCT).replace('.', ',')}%`, PW - M - 14, L.y + 20, { size: 8, warna: ABU, align: 'right' })
+      const px0 = M + 44, px1 = PW - M - 16, py0 = L.y + 34, py1 = L.y + hC - 24
+      const vals = ada.map((t) => t.value as number).concat([BATAS_DISCHARGE_PCT, 0])
+      let mn = Math.min(...vals), mx = Math.max(...vals)
+      const pad = (mx - mn || 1) * 0.12
+      mn -= pad
+      mx += pad
+      const X = (i: number) => px0 + (inp.tren.length <= 1 ? (px1 - px0) / 2 : (i / (inp.tren.length - 1)) * (px1 - px0))
+      const Y = (v: number) => py0 + (1 - (v - mn) / (mx - mn)) * (py1 - py0)
+      d.setLineWidth(0.4)
+      for (let k = 0; k <= 3; k++) {
+        const v = mn + ((mx - mn) * k) / 3
+        L.warnaGaris(GARIS)
+        d.line(px0, Y(v), px1, Y(v))
+        L.teks(`${fmt(v, 2)}%`, px0 - 6, Y(v) + 3, { size: 7, warna: ABU, align: 'right' })
+      }
+      L.warnaGaris([154, 163, 178])
+      d.setLineWidth(0.9)
+      d.line(px0, Y(0), px1, Y(0))
+      L.warnaGaris(MERAH)
+      d.setLineDashPattern([4, 3], 0)
+      d.line(px0, Y(BATAS_DISCHARGE_PCT), px1, Y(BATAS_DISCHARGE_PCT))
+      d.setLineDashPattern([], 0)
+      L.warnaGaris(BIRU)
+      d.setLineWidth(1.6)
+      let prev: { x: number; y: number } | null = null
+      inp.tren.forEach((t, i) => {
+        if (t.value === null) {
+          prev = null
+          return
+        }
+        const pt = { x: X(i), y: Y(t.value) }
+        if (prev) d.line(prev.x, prev.y, pt.x, pt.y)
+        prev = pt
+      })
+      inp.tren.forEach((t, i) => {
+        if (t.value === null) return
+        L.warnaGaris(t.value < BATAS_DISCHARGE_PCT ? MERAH : BIRU)
+        L.warnaIsi(PUTIH)
+        d.setLineWidth(1.3)
+        d.circle(X(i), Y(t.value), 2.6, 'FD')
+      })
+      const tiap = Math.ceil(inp.tren.length / 8)
+      inp.tren.forEach((t, i) => i % tiap === 0 && L.teks(t.label, X(i), py1 + 14, { size: 7, warna: ABU, align: 'center' }))
+      L.y += hC + 14
+    }
     for (const l of inp.losses) {
       if (!l.n) continue
       const top = l.top.slice(0, 8)

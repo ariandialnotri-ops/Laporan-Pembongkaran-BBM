@@ -136,34 +136,45 @@ function KartuPetty({ role }: { role: Role }) {
   )
 }
 
-/** Kepatuhan guard tour (sampling JBT/JBKP tiap slot 2 jam), 7 hari terakhir. */
-export function KartuGuardTour({ className }: { className?: string }) {
+/**
+ * Kepatuhan guard tour (sampling JBT/JBKP tiap slot 2 jam): rata-rata pada periode filter dashboard bila
+ * diberikan, selain itu 7 hari terakhir (dashboard security tanpa filter).
+ */
+export function KartuGuardTour({ className, periode }: { className?: string; periode?: { dari: string; sampai: string } }) {
   const app = useApp()
   const hariIni = todayIso()
-  const [gts, setGts] = useState<GtsRecord[] | null>(null)
   const kini = slotKini()
+  const dari = periode?.dari ?? todayIso(addDays(new Date(`${kini.tanggal}T00:00:00`), -6))
+  const sampai = periode && periode.sampai < kini.tanggal ? periode.sampai : kini.tanggal
+  const kunci = `${app.spbuId}|${dari}|${hariIni}`
+  const [hasil, setHasil] = useState<{ kunci: string; recs: GtsRecord[] } | null>(null)
   useEffect(() => {
-    app.backend.listGts(todayIso(addDays(new Date(), -7)), hariIni).then(setGts, () => setGts([]))
-  }, [app.backend, app.spbuId, hariIni])
+    app.backend.listGts(dari, hariIni).then(
+      (recs) => setHasil({ kunci, recs }),
+      () => setHasil({ kunci, recs: [] }),
+    )
+  }, [app.backend, kunci, dari, hariIni])
+  const gts = hasil?.kunci === kunci ? hasil.recs : null
   // Kepatuhan guard tour: slot 2 jam yang sudah lewat dengan sampling JBT & JBKP lengkap.
-  const hari7 = Array.from({ length: 7 }, (_, i) => todayIso(addDays(new Date(`${kini.tanggal}T00:00:00`), -6 + i)))
-  const patuh = hari7.map((t) => {
+  const daftarHari: string[] = []
+  for (let t = dari; t <= sampai; t = todayIso(addDays(new Date(`${t}T00:00:00`), 1))) daftarHari.push(t)
+  const patuh = (daftarHari.length ? daftarHari : [kini.tanggal]).map((t) => {
     const st = Array.from({ length: JUMLAH_SLOT }, (_, s) => statusSlot(t, s, gts ?? [], kini))
     const dinilai = st.filter((x) => x !== 'nanti')
     return { t, sudah: st.filter((x) => x === 'sudah').length, dinilai: dinilai.length, st }
   })
   const tot = patuh.reduce((a, h) => a + h.dinilai, 0)
   const ok = patuh.reduce((a, h) => a + h.sudah, 0)
-  const hari = patuh[patuh.length - 1]
+  const hari = patuh.find((h) => h.t === kini.tanggal) ?? patuh[patuh.length - 1]
   return (
-      <Kartu icon={ScanEye} judul="Kepatuhan guard tour (sampling JBT/JBKP)" sub="Slot 2 jam lengkap JBT & JBKP, 7 hari terakhir" ke="/gts" aksi="Sampling" className={className}>
+      <Kartu icon={ScanEye} judul="Kepatuhan guard tour (sampling JBT/JBKP)" sub={`Slot 2 jam lengkap JBT & JBKP, ${periode ? 'rata-rata periode filter' : '7 hari terakhir'}`} ke="/gts" aksi="Sampling" className={className}>
         {gts === null ? (
           <span className="text-body-sm text-on-surface-variant">Memuat…</span>
         ) : (
           <>
             <Angka
               items={[
-                ['Kepatuhan 7 hari', `${tot ? Math.round((ok / tot) * 100) : 0}%`, tot > 0 && ok / tot < 0.9],
+                [periode ? 'Kepatuhan periode' : 'Kepatuhan 7 hari', `${tot ? Math.round((ok / tot) * 100) : 0}%`, tot > 0 && ok / tot < 0.9],
                 ['Hari ini', `${hari.sudah}/${hari.dinilai}`, hari.sudah < hari.dinilai],
                 ['Slot terlewat', hari.st.filter((x) => x === 'terlewat').length, hari.st.includes('terlewat')],
               ]}

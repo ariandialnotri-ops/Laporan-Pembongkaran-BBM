@@ -309,18 +309,24 @@ export function useKpiHsse(periode: Periode): HasilKpi {
   const now = useMemo(() => new Date(), [])
   // Sampling guard tour hanya terbaca ABH, pengawas, dan security (RLS bbm_gts).
   const bacaGts = ['abh', 'pengawas', 'security'].includes(app.role ?? '')
-  const [gts, setGts] = useState<GtsRecord[] | null>(null)
+  // Guard tour mengikuti periode filter (dan periode sebelumnya untuk perubahan).
+  const laluP = periodeSebelum(periode)
+  const kunciGts = `${app.spbuId}|${laluP.dari}|${periode.sampai}`
+  const [gtsHasil, setGtsHasil] = useState<{ kunci: string; recs: GtsRecord[] } | null>(null)
   useEffect(() => {
     if (!bacaGts) return
-    app.backend.listGts(todayIso(addDays(now, -7)), todayIso(now)).then(setGts, () => setGts([]))
-  }, [app.backend, app.spbuId, bacaGts, now])
+    app.backend.listGts(laluP.dari, periode.sampai).then(
+      (recs) => setGtsHasil({ kunci: kunciGts, recs }),
+      () => setGtsHasil({ kunci: kunciGts, recs: [] }),
+    )
+  }, [app.backend, bacaGts, kunciGts, laluP.dari, periode.sampai])
+  const gts = gtsHasil?.kunci === kunciGts ? gtsHasil.recs : null
   const hitung = (p: Periode) => {
     const kini = slotKini()
     let guardTour: { ok: number; total: number } | null = null
     if (bacaGts && gts) {
       guardTour = { ok: 0, total: 0 }
-      for (let i = 0; i < 7; i++) {
-        const t = todayIso(addDays(new Date(`${kini.tanggal}T00:00:00`), -6 + i))
+      for (let t = p.dari; t <= p.sampai && t <= kini.tanggal; t = todayIso(addDays(new Date(`${t}T00:00:00`), 1))) {
         for (let s = 0; s < JUMLAH_SLOT; s++) {
           const st = statusSlot(t, s, gts, kini)
           if (st === 'nanti') continue

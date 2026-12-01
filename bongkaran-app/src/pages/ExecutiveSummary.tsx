@@ -1,25 +1,27 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Beaker, CircleCheck, FileDown, LoaderCircle, Ruler, ShieldAlert, Truck, TriangleAlert, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Beaker, CircleCheck, ClipboardCheck, FileDown, LoaderCircle, Ruler, ShieldAlert, Truck, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { Loading } from '@/components/bongkaran/load-state'
-import { useKpiFinance, useKpiHsse, useKpiOperation, type HasilKpi } from '@/components/dashboard/kpi-highlight'
-import { labelPeriode, periodeDari, PilihPeriode, type PeriodeDashboard } from '@/components/dashboard/periode'
+import { TrendChart, warnaProduk } from '@/components/dashboard/charts'
+import { useKpiHsse, useKpiOperation, type HasilKpi } from '@/components/dashboard/kpi-highlight'
+import { labelPeriode, periodeDari, PilihPeriode, titikPeriode, type PeriodeDashboard } from '@/components/dashboard/periode'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
-import { daftarAnomali, KATEGORI_ANOMALI, type Anomali, type KategoriAnomali } from '@/lib/anomali'
+import { BATAS_DISCHARGE_PCT, daftarAnomali, KATEGORI_ANOMALI, kualitasPerProduk, statusApar, stopPerProduk, trenDischarge, type Anomali, type KategoriAnomali, type KualitasProduk, type StatusAparUnit } from '@/lib/anomali'
 import { useApp } from '@/lib/app-state'
-import type { ClosingData } from '@/lib/closing'
-import { addDays, formatTanggalIso, todayIso } from '@/lib/date'
+import { formatTanggalIso, todayIso } from '@/lib/date'
 import { ekspor } from '@/lib/ekspor'
 import type { StatusKpi } from '@/lib/kpi'
 import { grupLoss, ringkasLoss, tripLoss } from '@/lib/losses'
 import { formKategori } from '@/lib/ops'
-import type { PettyRecord } from '@/lib/petty'
-import { useCatatan } from '@/lib/use-catatan'
+import { labelMenit } from '@/lib/insiden'
 import { useOps } from '@/lib/use-ops'
 import { cn } from '@/lib/utils'
 
-const IKON: Record<KategoriAnomali, LucideIcon> = { Kualitas: Beaker, Kuantitas: Ruler, HSSE: ShieldAlert, Finance: Wallet, Operation: Truck }
+const IKON: Record<KategoriAnomali, LucideIcon> = { Kualitas: Beaker, Kuantitas: Ruler, HSSE: ShieldAlert, Losses: Truck, Operation: ClipboardCheck }
+const labelKat = (k: KategoriAnomali) => KATEGORI_ANOMALI.find((x) => x.key === k)?.label ?? k
+const fmtD = (n: number | null | undefined) => (n === null || n === undefined ? '-' : n.toLocaleString('id-ID', { minimumFractionDigits: 4, maximumFractionDigits: 4 }))
+const bertanda = (n: number, d = 0, sat = '') => `${n > 0 ? '+' : ''}${n.toLocaleString('id-ID', { maximumFractionDigits: d, minimumFractionDigits: d })}${sat}`
 
 async function logoPng() {
   try {
@@ -36,8 +38,8 @@ async function logoPng() {
 }
 
 /**
- * Menu Executive Summary: satu ringkasan seluruh dashboard untuk periode terpilih (status KPI per modul,
- * anomali per kategori utama) dan unduhan PDF Executive Summary.
+ * Menu Executive Summary: ringkasan seluruh dashboard untuk periode terpilih — kualitas per produk & uji tera per
+ * nozzle, status APAR/APAB, tren discharge loss, anomali per kategori — dan unduhan PDF.
  */
 export function ExecutiveSummary() {
   const app = useApp()
@@ -45,52 +47,32 @@ export function ExecutiveSummary() {
   const [periode, setPeriode] = useState<PeriodeDashboard>(() => periodeDari('bulan'))
   const [kategori, setKategori] = useState<KategoriAnomali | 'semua'>('semua')
   const [busy, setBusy] = useState(false)
-  const [buka, setBuka] = useState<Record<string, boolean>>({})
   const op = useKpiOperation(periode)
-  const fin = useKpiFinance(periode)
   const hsse = useKpiHsse(periode)
   const { recs: ops } = useOps(periode.dari, periode.sampai)
-  const { recs: closing } = useCatatan<ClosingData>('closing', periode.dari, periode.sampai)
-  const [petty, setPetty] = useState<{ kunci: string; recs: PettyRecord[] } | null>(null)
-  const kunci = `${app.spbuId}|${periode.dari}|${periode.sampai}`
-  useEffect(() => {
-    app.backend.listPetty(todayIso(addDays(new Date(`${periode.dari}T00:00:00`), -31)), periode.sampai).then(
-      (recs) => setPetty({ kunci, recs }),
-      () => setPetty({ kunci, recs: [] }),
-    )
-  }, [app.backend, kunci, periode.dari, periode.sampai])
+  const hariIni = todayIso()
 
-  const anomali = useMemo<Anomali[]>(
-    () =>
-      app.loaded
-        ? daftarAnomali({
-            dari: periode.dari,
-            sampai: periode.sampai,
-            hariIni: todayIso(),
-            daily: app.daily,
-            reports: app.reports,
-            rules: app.rules,
-            settings: app.settings,
-            ops,
-            formRawat: formKategori(app.role, app.settings, 'rawat'),
-            formHk: formKategori(app.role, app.settings, 'hk'),
-            closing,
-            petty: petty?.kunci === kunci ? petty.recs : null,
-          })
-        : [],
-    [app.loaded, app.daily, app.reports, app.rules, app.settings, app.role, periode, ops, closing, petty, kunci],
+  const dasar = useMemo(
+    () => ({ dari: periode.dari, sampai: periode.sampai, hariIni, daily: app.daily, reports: app.reports, rules: app.rules, settings: app.settings }),
+    [periode.dari, periode.sampai, hariIni, app.daily, app.reports, app.rules, app.settings],
   )
+  const anomali = useMemo<Anomali[]>(
+    () => (app.loaded ? daftarAnomali({ ...dasar, ops, formRawat: formKategori(app.role, app.settings, 'rawat'), formHk: formKategori(app.role, app.settings, 'hk') }) : []),
+    [app.loaded, dasar, ops, app.role, app.settings],
+  )
+  const produk = useMemo(() => (app.loaded ? kualitasPerProduk(dasar) : []), [app.loaded, dasar])
+  const apar = useMemo(() => (app.loaded ? statusApar(dasar) : []), [app.loaded, dasar])
+  const stop = useMemo(() => (app.loaded ? stopPerProduk(dasar) : []), [app.loaded, dasar])
+  const tren = useMemo(() => trenDischarge(app.reports, titikPeriode(periode)), [app.reports, periode])
 
   if (!app.loaded) return <Loading />
 
-  const semuaKpi = [op, fin, hsse].flatMap((h) => h.kini ?? [])
+  const semuaKpi = [op, hsse].flatMap((h) => h.kini ?? [])
   const hitung = (st: StatusKpi) => semuaKpi.filter((k) => k.status === st).length
   const dinilai = semuaKpi.filter((k) => k.status !== 'kosong').length
   const skor = dinilai ? Math.round((hitung('ok') / dinilai) * 100) : null
-  const tampil = kategori === 'semua' ? anomali : anomali.filter((a) => a.kategori === kategori)
-  const perSub = new Map<string, Anomali[]>()
-  for (const a of tampil) perSub.set(`${a.kategori}|${a.sub}`, [...(perSub.get(`${a.kategori}|${a.sub}`) ?? []), a])
-  const siap = !!op.kini && !!fin.kini && !!hsse.kini
+  const siap = !!op.kini && !!hsse.kini
+  const tampil = (k: KategoriAnomali) => kategori === 'semua' || kategori === k
 
   const unduh = async () => {
     setBusy(true)
@@ -122,9 +104,13 @@ export function ExecutiveSummary() {
               anomali: selesai.filter((r) => r.status === 'anomali').length,
               produk: [...perProduk.entries()].map(([produk, volume]) => ({ produk, volume })).sort((a, b) => b.volume - a.volume),
             },
-            modul: [...pakai('Operation, Delivery & Kualitas', op), ...pakai('Sales / Finance', fin), ...pakai('HSSE', hsse)],
+            modul: [...pakai('Operation, Delivery & Kualitas', op), ...pakai('HSSE', hsse)],
             losses,
             anomali,
+            produk,
+            apar,
+            tren,
+            stop,
           },
           `Executive_Summary_${spbu.replace(/[^a-zA-Z0-9]+/g, '_')}_${periode.dari}_${periode.sampai}.pdf`,
           lapor,
@@ -137,9 +123,11 @@ export function ExecutiveSummary() {
     }
   }
 
+  const daftar = (k: KategoriAnomali, sub?: string[]) => <DaftarAnomali isi={anomali.filter((a) => a.kategori === k && (!sub || sub.includes(a.sub)))} />
+
   return (
     <div className="flex flex-col gap-space-md">
-      {/* Header glassmorph: latar gradasi brand dengan cahaya warna, panel kaca bening di atasnya. */}
+      {/* Header glassmorph */}
       <section className="relative -mx-margin -mt-space-md overflow-hidden rounded-b-[32px] bg-gradient-to-br from-[#07215c] via-[#0b3c99] to-[#1f6ad8] px-margin pb-space-lg pt-space-md text-white lg:mx-0 lg:mt-0 lg:rounded-3xl">
         <span aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#1e88ff] opacity-60 blur-3xl" />
         <span aria-hidden="true" className="pointer-events-none absolute -bottom-28 right-10 size-56 rounded-full bg-[#7ed321] opacity-30 blur-3xl" />
@@ -157,7 +145,7 @@ export function ExecutiveSummary() {
           <div className="grid grid-cols-3 gap-space-xs">
             <KacaAngka label="Skor KPI" nilai={skor === null ? '-' : `${skor}%`} sub={`${hitung('ok')} dari ${dinilai} capai target`} />
             <KacaAngka label="Anomali" nilai={String(anomali.length)} sub={`${anomali.filter((a) => a.tingkat === 'tinggi').length} tingkat tinggi`} />
-            <KacaAngka label="Di bawah target" nilai={String(hitung('anomali'))} sub="KPI" />
+            <KacaAngka label="APAR/APAB" nilai={`${apar.filter((u) => u.status === 'sesuai').length}/${apar.length}`} sub="unit sesuai" />
           </div>
           <PilihPeriode value={periode} onChange={setPeriode} className="w-full" />
           <Button size="lg" className="w-full bg-white text-[#0b2a6b] hover:bg-white/90" disabled={!siap || busy} onClick={() => void unduh()}>
@@ -167,8 +155,7 @@ export function ExecutiveSummary() {
         </div>
       </section>
 
-      {/* Ringkasan per kategori */}
-      <div role="radiogroup" aria-label="Kategori anomali" className="-mx-margin flex gap-space-xs overflow-x-auto px-margin pb-1 [scrollbar-width:none]">
+      <div role="radiogroup" aria-label="Kategori" className="-mx-margin flex gap-space-xs overflow-x-auto px-margin pb-1 [scrollbar-width:none]">
         {(['semua', ...KATEGORI_ANOMALI.map((k) => k.key)] as const).map((k) => {
           const n = k === 'semua' ? anomali.length : anomali.filter((a) => a.kategori === k).length
           const aktif = kategori === k
@@ -181,82 +168,244 @@ export function ExecutiveSummary() {
               onClick={() => setKategori(k)}
               className={cn('flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-body-sm font-semibold ring-1 transition-colors', aktif ? 'bg-primary text-on-primary ring-primary' : 'bg-surface-container-lowest text-on-surface ring-outline-variant')}
             >
-              {k === 'semua' ? 'Semua' : k}
+              {k === 'semua' ? 'Semua' : labelKat(k)}
               <span className={cn('tabular rounded-full px-1.5 text-xs', aktif ? 'bg-white/25' : n ? 'bg-error-container text-on-error-container' : 'bg-emerald-50 text-emerald-700')}>{n}</span>
             </button>
           )
         })}
       </div>
 
-      {kategori === 'semua' && (
-        <div className="grid grid-cols-1 gap-space-sm sm:grid-cols-2 lg:grid-cols-3">
-          {KATEGORI_ANOMALI.map((k) => {
-            const isi = anomali.filter((a) => a.kategori === k.key)
-            const tinggi = isi.filter((a) => a.tingkat === 'tinggi').length
-            const Ic = IKON[k.key]
-            return (
-              <button key={k.key} type="button" onClick={() => setKategori(k.key)} className="flex items-center gap-space-sm rounded-2xl bg-surface-container-lowest p-space-sm text-left shadow-sm ring-1 ring-outline-variant/40 active:scale-[0.99]">
-                <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl', isi.length ? (tinggi ? 'bg-error-container text-error' : 'bg-amber-50 text-amber-700') : 'bg-emerald-50 text-emerald-700')}>
-                  <Ic aria-hidden="true" className="size-5" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-body-md font-bold text-on-surface">{k.key}</span>
-                  <span className="truncate text-xs text-on-surface-variant">{k.desc}</span>
-                </span>
-                <span className="flex shrink-0 flex-col items-end">
-                  <span className={cn('tabular text-headline-md font-bold leading-none', isi.length ? (tinggi ? 'text-error' : 'text-amber-700') : 'text-emerald-700')}>{isi.length}</span>
-                  <span className="text-xs text-on-surface-variant">{tinggi ? `${tinggi} tinggi` : isi.length ? 'sedang' : 'nihil'}</span>
-                </span>
-              </button>
-            )
-          })}
-        </div>
+      {tampil('Kualitas') && (
+        <Bagian kat="Kualitas" n={anomali.filter((a) => a.kategori === 'Kualitas').length}>
+          <div className="grid grid-cols-1 gap-space-sm sm:grid-cols-2">
+            {produk.map((p, i) => (
+              <KartuProduk key={p.produk} p={p} warna={warnaProduk(p.produk, i)} />
+            ))}
+          </div>
+          {daftar('Kualitas')}
+        </Bagian>
       )}
 
-      {/* Daftar anomali per sub kategori */}
-      {tampil.length === 0 ? (
-        <div className="flex items-center gap-space-sm rounded-2xl bg-emerald-50 p-space-md text-body-md font-semibold text-emerald-800">
-          <CircleCheck aria-hidden="true" className="size-5" />
-          Tidak ada anomali {kategori === 'semua' ? '' : `${kategori} `}pada periode ini.
-        </div>
-      ) : (
-        [...perSub.entries()].sort((a, b) => KATEGORI_ANOMALI.findIndex((x) => x.key === a[0].split('|')[0]) - KATEGORI_ANOMALI.findIndex((x) => x.key === b[0].split('|')[0])).map(([k, isi]) => {
-          const [kat, sub] = k.split('|')
-          return (
-            <section key={k} className="flex flex-col gap-space-xs rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40">
-              <h2 className="flex items-baseline justify-between gap-2">
-                <span className="text-body-lg font-bold text-on-surface">{sub}</span>
-                <span className="text-xs font-semibold text-on-surface-variant">
-                  {kat} · {isi.length}
+      {tampil('Kuantitas') && (
+        <Bagian kat="Kuantitas" n={anomali.filter((a) => a.kategori === 'Kuantitas').length}>
+          <div className="flex flex-col gap-space-sm">
+            {produk.filter((p) => p.nozzle.length).map((p, i) => (
+              <div key={p.produk} className="flex flex-col gap-space-xs">
+                <span className="flex items-center gap-2 text-body-sm font-bold text-on-surface">
+                  <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: warnaProduk(p.produk, i) }} />
+                  {p.produk}
                 </span>
-              </h2>
-              <ul className="flex flex-col divide-y divide-outline-variant/40">
-                {isi.slice(0, buka[k] ? isi.length : 8).map((a, i) => (
-                  <li key={i}>
-                    <Link to={a.ke} className="flex min-h-12 items-start gap-space-sm py-2 active:bg-surface-container-low">
-                      <span aria-hidden="true" className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', a.tingkat === 'tinggi' ? 'bg-error' : 'bg-amber-400')} />
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="text-body-sm font-semibold text-on-surface">{a.judul}</span>
-                        <span className="text-xs text-on-surface-variant">{a.detail}</span>
-                      </span>
-                      <span className="tabular shrink-0 text-xs text-on-surface-variant">{formatTanggalIso(a.tanggal)}</span>
-                      <ArrowRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-on-surface-variant" />
-                    </Link>
-                  </li>
+                <div className="grid grid-cols-2 gap-space-xs sm:grid-cols-3">
+                  {p.nozzle.map((n) => (
+                    <UbinNozzle key={n.id} n={n} />
+                  ))}
+                </div>
+              </div>
+            ))}
+            {!produk.some((p) => p.nozzle.length) && <Kosong teks="Belum ada data nozzle di Pengaturan." />}
+          </div>
+          {daftar('Kuantitas')}
+        </Bagian>
+      )}
+
+      {tampil('HSSE') && (
+        <Bagian kat="HSSE" n={anomali.filter((a) => a.kategori === 'HSSE').length}>
+          <span className="text-body-sm font-bold text-on-surface">APAR & APAB</span>
+          {apar.length ? (
+            <>
+              <div className="flex flex-wrap gap-space-xs text-xs font-semibold">
+                <Pil warna="bg-red-50 text-red-700">{apar.filter((u) => u.status === 'bermasalah').length} bermasalah</Pil>
+                <Pil warna="bg-amber-50 text-amber-800">{apar.filter((u) => u.status === 'belum').length} belum diperiksa</Pil>
+                <Pil warna="bg-emerald-50 text-emerald-700">{apar.filter((u) => u.status === 'sesuai').length} sesuai</Pil>
+              </div>
+              <div className="grid grid-cols-2 gap-space-xs sm:grid-cols-3 lg:grid-cols-4">
+                {[...apar].sort((a, b) => ['bermasalah', 'belum', 'sesuai'].indexOf(a.status) - ['bermasalah', 'belum', 'sesuai'].indexOf(b.status)).map((u) => (
+                  <UbinApar key={u.id} u={u} />
                 ))}
-              </ul>
-              {isi.length > 8 && (
-                <button type="button" onClick={() => setBuka((b) => ({ ...b, [k]: !b[k] }))} className="min-h-11 self-start text-body-sm font-semibold text-primary">
-                  {buka[k] ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${isi.length})`}
-                </button>
-              )}
-            </section>
-          )
-        })
+              </div>
+            </>
+          ) : (
+            <Kosong teks="Belum ada unit APAR/APAB di data utama." />
+          )}
+          <span className="pt-space-xs text-body-sm font-bold text-on-surface">Stop penyaluran per produk</span>
+          {stop.length ? (
+            <div className="grid grid-cols-1 gap-space-xs sm:grid-cols-2">
+              {stop.map((x, i) => (
+                <div key={x.produk} className={cn('flex flex-col gap-1 rounded-xl p-space-sm ring-1 ring-inset', x.berhenti ? 'bg-red-50 ring-red-200' : 'bg-surface-container-low ring-outline-variant/40')}>
+                  <span className="flex items-center gap-2">
+                    <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: warnaProduk(x.produk, i) }} />
+                    <span className="flex-1 text-body-sm font-bold text-on-surface">{x.produk}</span>
+                    {x.berhenti && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">Masih berhenti</span>}
+                  </span>
+                  <span className="tabular text-body-sm text-on-surface">
+                    {x.kejadian} kejadian · {labelMenit(x.menit)}
+                  </span>
+                  <span className="text-xs text-on-surface-variant">
+                    {x.nozzle.length ? `Nozzle ${x.nozzle.join(', ')} · ` : ''}
+                    {x.alasan.join(', ') || '-'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Kosong teks="Tidak ada stop penyaluran pada periode ini." />
+          )}
+          {daftar('HSSE', ['Stop penyaluran'])}
+          <span className="pt-space-xs text-body-sm font-bold text-on-surface">Laporan kejadian & kerusakan</span>
+          {daftar('HSSE', ['Laporan kejadian & kerusakan'])}
+        </Bagian>
+      )}
+
+      {tampil('Losses') && (
+        <Bagian kat="Losses" n={anomali.filter((a) => a.kategori === 'Losses').length}>
+          <div className="flex flex-col">
+            <span className="text-body-sm font-bold text-on-surface">Tren discharge loss (% volume DO)</span>
+            <span className="text-xs text-on-surface-variant">Rata-rata tertimbang per {titikPeriode(periode)[0] && titikPeriode(periode)[0].dari !== titikPeriode(periode)[0].sampai ? 'pekan' : 'hari'}; garis merah = batas {String(BATAS_DISCHARGE_PCT).replace('.', ',')}%</span>
+          </div>
+          <TrendChart data={tren} label="Tren discharge loss" format={(v) => `${v.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`} warna="#2a78d6" warnaNegatif="#d03b3b" rujukan={{ value: BATAS_DISCHARGE_PCT, label: 'Batas' }} />
+          {daftar('Losses')}
+        </Bagian>
+      )}
+
+      {tampil('Operation') && (
+        <Bagian kat="Operation" n={anomali.filter((a) => a.kategori === 'Operation').length}>
+          {daftar('Operation')}
+        </Bagian>
       )}
     </div>
   )
 }
+
+function Bagian({ kat, n, children }: { kat: KategoriAnomali; n: number; children: ReactNode }) {
+  const Ic = IKON[kat]
+  const k = KATEGORI_ANOMALI.find((x) => x.key === kat)!
+  return (
+    <section className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40">
+      <div className="flex items-center gap-space-sm">
+        <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', n ? 'bg-error-container text-error' : 'bg-emerald-50 text-emerald-700')}>
+          <Ic aria-hidden="true" className="size-5" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <h2 className="text-body-lg font-bold text-on-surface">{k.label}</h2>
+          <span className="truncate text-xs text-on-surface-variant">{k.desc}</span>
+        </span>
+        <span className={cn('tabular shrink-0 rounded-full px-2.5 py-1 text-xs font-bold', n ? 'bg-error-container text-on-error-container' : 'bg-emerald-50 text-emerald-700')}>{n ? `${n} anomali` : 'Nihil'}</span>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Status({ ok }: { ok: boolean | null }) {
+  return ok === null ? <span className="text-xs text-on-surface-variant">-</span> : <span className={cn('rounded-full px-2 py-0.5 text-xs font-bold', ok ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>{ok ? 'Sesuai' : 'Tidak sesuai'}</span>
+}
+
+function KartuProduk({ p, warna }: { p: KualitasProduk; warna: string }) {
+  const baris: [string, ReactNode, string, boolean | null][] = [
+    ['Density harian', p.harian ? `D15 ${fmtD(p.harian.d15)}${p.harian.selisih !== null ? ` · ${bertanda(p.harian.selisih, 4)}` : ''}` : 'Belum ada uji', p.harian ? formatTanggalIso(p.harian.tanggal) : '', p.harian?.ok ?? null],
+    ['Pasca penerimaan', p.pasca ? `D15 ${fmtD(p.pasca.d15)}${p.pasca.selisih !== null ? ` · ${bertanda(p.pasca.selisih, 4)}` : ''}` : 'Belum ada uji', p.pasca ? `${formatTanggalIso(p.pasca.tanggal)} · ${p.pasca.nopol}` : '', p.pasca?.ok ?? null],
+    ['Kaleng sample', p.kaleng ? `D15 ${fmtD(p.kaleng.d15)} vs depot ${fmtD(p.kaleng.depot)}` : 'Belum ada data', p.kaleng ? `${formatTanggalIso(p.kaleng.tanggal)} · ${p.kaleng.nopol}` : '', p.kaleng?.ok ?? null],
+  ]
+  return (
+    <div className="flex flex-col gap-space-xs overflow-hidden rounded-xl bg-surface-container-low">
+      <div className="flex items-center gap-2 px-space-sm pt-space-sm">
+        <span aria-hidden="true" className="size-3 rounded-full" style={{ background: warna }} />
+        <span className="text-body-md font-bold text-on-surface">{p.produk}</span>
+      </div>
+      <div className="flex flex-col gap-1 px-space-sm">
+        {baris.map(([l, v, t, ok]) => (
+          <div key={l} className="flex items-start justify-between gap-2 rounded-lg bg-surface-container-lowest px-space-sm py-2">
+            <span className="flex min-w-0 flex-col">
+              <span className="text-xs text-on-surface-variant">{l}</span>
+              <span className="tabular text-body-sm font-semibold text-on-surface">{v}</span>
+              {t && <span className="text-[11px] text-on-surface-variant">{t}</span>}
+            </span>
+            <Status ok={ok} />
+          </div>
+        ))}
+      </div>
+      {p.nozzle.length > 0 && (
+        <div className="flex flex-col gap-1 px-space-sm pb-space-sm">
+          <span className="text-xs font-semibold text-on-surface-variant">Uji tera terbaru per nozzle</span>
+          <div className="flex flex-wrap gap-1.5">
+            {p.nozzle.map((n) => (
+              <span key={n.id} className={cn('tabular rounded-full px-2.5 py-1 text-xs font-semibold', n.status === 'lewat' ? 'bg-red-50 text-red-700' : n.status === 'ok' ? 'bg-emerald-50 text-emerald-700' : 'bg-surface-container-high text-on-surface-variant')}>
+                Nozzle {n.nama} · {n.ml ? `${n.ml} ml` : 'belum diuji'}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function UbinNozzle({ n }: { n: KualitasProduk['nozzle'][number] }) {
+  return (
+    <div className={cn('flex flex-col gap-0.5 rounded-xl p-space-sm ring-1 ring-inset', n.status === 'lewat' ? 'bg-red-50 ring-red-200' : n.status === 'ok' ? 'bg-emerald-50/60 ring-emerald-200' : 'bg-surface-container-low ring-outline-variant/40')}>
+      <span className="text-xs font-semibold text-on-surface-variant">Nozzle {n.nama}</span>
+      <span className={cn('tabular text-body-lg font-bold', n.status === 'lewat' ? 'text-red-700' : 'text-on-surface')}>{n.ml ? `${n.ml} ml` : '-'}</span>
+      <span className="text-[11px] text-on-surface-variant">{n.tanggal ? `Uji ${formatTanggalIso(n.tanggal)}` : 'Belum diuji'}</span>
+      <span className={cn('text-[11px] font-semibold', n.sertifikat === 'lewat' ? 'text-red-700' : n.sertifikat === 'segera' ? 'text-amber-700' : 'text-on-surface-variant')}>
+        {n.sertifikatSampai ? `Tera metrologi s/d ${formatTanggalIso(n.sertifikatSampai)}` : 'Sertifikat tera belum diisi'}
+      </span>
+    </div>
+  )
+}
+
+function UbinApar({ u }: { u: StatusAparUnit }) {
+  const gaya = u.status === 'bermasalah' ? 'bg-red-50 ring-red-200 text-red-700' : u.status === 'belum' ? 'bg-amber-50 ring-amber-200 text-amber-800' : 'bg-emerald-50/60 ring-emerald-200 text-emerald-700'
+  return (
+    <Link to={`/apar/unit/${encodeURIComponent(u.id)}`} className={cn('flex flex-col gap-0.5 rounded-xl p-space-sm ring-1 ring-inset active:scale-[0.98]', gaya)}>
+      <span className="flex items-center justify-between gap-1">
+        <span className="text-body-sm font-bold">{u.kode}</span>
+        <span className="text-[11px] font-semibold opacity-80">{u.tipe}</span>
+      </span>
+      <span className="truncate text-xs text-on-surface">{u.lokasi || '-'}</span>
+      <span className="text-[11px] font-semibold">{u.alasan}</span>
+    </Link>
+  )
+}
+
+function DaftarAnomali({ isi }: { isi: Anomali[] }) {
+  const [semua, setSemua] = useState(false)
+  if (!isi.length)
+    return (
+      <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-space-sm py-2.5 text-body-sm font-semibold text-emerald-800">
+        <CircleCheck aria-hidden="true" className="size-4" />
+        Tidak ada anomali pada periode ini.
+      </div>
+    )
+  return (
+    <div className="flex flex-col">
+      <ul className="flex flex-col divide-y divide-outline-variant/40">
+        {isi.slice(0, semua ? isi.length : 6).map((a, i) => (
+          <li key={i}>
+            <Link to={a.ke} className="flex min-h-12 items-start gap-space-sm py-2 active:bg-surface-container-low">
+              <span aria-hidden="true" className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', a.tingkat === 'tinggi' ? 'bg-error' : 'bg-amber-400')} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-body-sm font-semibold text-on-surface">{a.judul}</span>
+                <span className="text-xs text-on-surface-variant">
+                  {a.sub} · {a.detail}
+                </span>
+              </span>
+              <span className="tabular shrink-0 text-xs text-on-surface-variant">{formatTanggalIso(a.tanggal)}</span>
+              <ArrowRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-on-surface-variant" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {isi.length > 6 && (
+        <button type="button" onClick={() => setSemua(!semua)} className="min-h-11 self-start text-body-sm font-semibold text-primary">
+          {semua ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${isi.length})`}
+        </button>
+      )}
+    </div>
+  )
+}
+
+const Pil = ({ warna, children }: { warna: string; children: ReactNode }) => <span className={cn('rounded-full px-2.5 py-1', warna)}>{children}</span>
+const Kosong = ({ teks }: { teks: string }) => <p className="rounded-xl bg-surface-container-low px-space-sm py-2.5 text-body-sm text-on-surface-variant">{teks}</p>
 
 function KacaAngka({ label, nilai, sub }: { label: string; nilai: string; sub: string }) {
   return (

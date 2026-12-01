@@ -5,26 +5,31 @@
  * Operation (losses, kepatuhan housekeeping & perawatan, pembongkaran). Hanya fakta dari data aplikasi.
  */
 import { kondisiSemua, type KondisiUnit } from '@/lib/apar'
-import { ringkasClosing, type ClosingData } from '@/lib/closing'
+import type { ClosingData } from '@/lib/closing'
 import type { Catatan } from '@/lib/catatan'
 import { bejanaStatus, qqD15, type AparRecord, type InsidenRecord, type QqRecord, type TakarRecord } from '@/lib/daily'
 import { formatTanggalIso } from '@/lib/date'
-import { jenisLabel, statusMeta } from '@/lib/insiden'
+import { berlakuSertifikat, statusSertifikat } from '@/lib/berlaku'
+import { hentiDari, jenisLabel, labelMenit, menitHenti, statusMeta } from '@/lib/insiden'
+import type { DailyRecord } from '@/lib/daily'
 import { kepatuhanBulan, type OpsRecord } from '@/lib/ops'
-import { perluSettlement, rupiah, type PettyRecord } from '@/lib/petty'
+import type { PettyRecord } from '@/lib/petty'
 import { acuanD15 } from '@/lib/ringkasan'
 import type { ReportSummary, Rules, Settings } from '@/lib/sop'
 import { takarStatus } from '@/lib/takar'
 import { tripLoss, kunciNopol, tampilNopol } from '@/lib/losses'
 
-export type KategoriAnomali = 'Kualitas' | 'Kuantitas' | 'HSSE' | 'Finance' | 'Operation'
-export const KATEGORI_ANOMALI: { key: KategoriAnomali; desc: string }[] = [
-  { key: 'Kualitas', desc: 'Kualitas harian, pasca penerimaan, kaleng sample' },
-  { key: 'Kuantitas', desc: 'Uji tera / takaran' },
-  { key: 'HSSE', desc: 'Laporan kejadian & kerusakan, pengecekan APAR/APAB' },
-  { key: 'Finance', desc: 'Laporan sales (closing shift), petty cash' },
-  { key: 'Operation', desc: 'Losses, housekeeping, perawatan, pembongkaran' },
+export type KategoriAnomali = 'Kualitas' | 'Kuantitas' | 'HSSE' | 'Losses' | 'Operation'
+export const KATEGORI_ANOMALI: { key: KategoriAnomali; label: string; desc: string }[] = [
+  { key: 'Kualitas', label: 'Kualitas', desc: 'Kualitas harian, pasca penerimaan, kaleng sample' },
+  { key: 'Kuantitas', label: 'Kuantitas', desc: 'Uji tera / takaran per nozzle' },
+  { key: 'HSSE', label: 'HSSE', desc: 'Laporan kejadian & kerusakan, pengecekan APAR/APAB' },
+  { key: 'Losses', label: 'Bongkaran & Losses', desc: 'Transport & discharge loss, pembongkaran' },
+  { key: 'Operation', label: 'Operation', desc: 'Kepatuhan housekeeping & perawatan' },
 ]
+
+/** Batas discharge loss (persen volume DO) yang dianggap anomali; di bawah 2× batas = tingkat tinggi. */
+export const BATAS_DISCHARGE_PCT = -0.5
 
 export interface Anomali {
   kategori: KategoriAnomali
@@ -49,8 +54,8 @@ export interface DataAnomali {
   ops: OpsRecord[] | null
   formRawat: string[]
   formHk: string[]
-  closing: Catatan<ClosingData>[] | null
-  petty: PettyRecord[] | null
+  closing?: Catatan<ClosingData>[] | null
+  petty?: PettyRecord[] | null
 }
 
 const fmtD = (n: number) => n.toLocaleString('id-ID', { minimumFractionDigits: 4, maximumFractionDigits: 4 })
@@ -107,6 +112,16 @@ export function daftarAnomali(d: DataAnomali): Anomali[] {
       tingkat: r.data.status === 'selesai' ? 'sedang' : 'tinggi',
       ke: '/laporan/insiden',
     })
+  for (const x of hentiDari(d.daily as DailyRecord[]).filter((x) => dalam(x.h.mulai.slice(0, 10))))
+    out.push({
+      kategori: 'HSSE',
+      sub: 'Stop penyaluran',
+      tanggal: x.h.mulai.slice(0, 10),
+      judul: `Stop penyaluran ${x.h.produk.join(', ') || '-'}${x.h.selesai ? '' : ' (masih berhenti)'}`,
+      detail: `${x.h.nozzle?.length ? `Nozzle ${x.h.nozzle.join(', ')} · ` : ''}${x.alasan || '-'} · ${labelMenit(menitHenti(x.h))}`,
+      tingkat: x.h.selesai ? 'sedang' : 'tinggi',
+      ke: '/stop-penyaluran',
+    })
   const apar: KondisiUnit[] = kondisiSemua(d.settings, d.daily.filter((x): x is AparRecord => x.kind === 'apar'), d.hariIni)
   for (const k of apar) {
     const nama = `${k.tipe === 'apab' ? 'APAB' : 'APAR'} ${k.unit.kode}${k.unit.lokasi ? ` (${k.unit.lokasi})` : ''}`
@@ -115,33 +130,20 @@ export function daftarAnomali(d: DataAnomali): Anomali[] {
     if (k.isiUlang === 'lewat') out.push({ kategori: 'HSSE', sub: 'Pengecekan APAR/APAB', tanggal: d.hariIni, judul: `${nama}: masa isi ulang lewat`, detail: `Kedaluwarsa ${k.unit.kedaluwarsa ? formatTanggalIso(k.unit.kedaluwarsa) : '-'}`, tingkat: 'tinggi', ke: '/apar/data' })
   }
 
-  // ================= FINANCE =================
-  for (const r of (d.closing ?? []).filter((x) => dalam(x.tanggal))) {
-    const sel = ringkasClosing(r.data).selisih
-    if (sel !== null && sel < 0) out.push({ kategori: 'Finance', sub: 'Laporan sales (closing shift)', tanggal: r.tanggal, judul: `Closing shift ${r.shift} kurang ${rupiah(-sel)}`, detail: 'Uang fisik lebih kecil dari setoran seharusnya', tingkat: 'tinggi', ke: '/finance/closing' })
-  }
-  const tigaHari = 3 * 86400_000
-  for (const r of d.petty ?? []) {
-    if (!dalam(r.tanggal)) continue
-    if (perluSettlement(r) && r.data.keputusan?.at && Date.now() - Date.parse(r.data.keputusan.at) > tigaHari)
-      out.push({ kategori: 'Finance', sub: 'Petty cash', tanggal: r.tanggal, judul: `${r.no}: settlement lewat 3 hari`, detail: `${r.data.uraian} · ${rupiah(r.total)}`, tingkat: 'sedang', ke: '/finance/petty' })
-    if (r.status === 'Ditolak') out.push({ kategori: 'Finance', sub: 'Petty cash', tanggal: r.tanggal, judul: `${r.no}: pengajuan ditolak`, detail: `${r.data.uraian} · ${rupiah(r.total)}`, tingkat: 'sedang', ke: '/finance/petty' })
-  }
-
-  // ================= OPERATION =================
+  // ================= BONGKARAN & LOSSES / OPERATION =================
   const { trips: tTrans, tidakWajar } = tripLoss(d.reports, (r) => dalam(r.tanggal), 'transport')
   for (const t of tTrans) {
     const batas = t.r.volumeDO ? -0.0015 * t.r.volumeDO : null
     if (batas !== null && t.nilai < batas)
-      out.push({ kategori: 'Operation', sub: 'Losses', tanggal: t.r.tanggal, judul: `Transport loss ${bertanda(t.nilai, 0, ' L')} melewati batas`, detail: `${t.r.namaDriver || '-'} · ${tampilNopol(kunciNopol(t.r.nopol))} · ${t.r.produk} · batas ${bertanda(batas, 0, ' L')}`, tingkat: 'tinggi', ke: '/losses' })
+      out.push({ kategori: 'Losses', sub: 'Losses', tanggal: t.r.tanggal, judul: `Transport loss ${bertanda(t.nilai, 0, ' L')} melewati batas`, detail: `${t.r.namaDriver || '-'} · ${tampilNopol(kunciNopol(t.r.nopol))} · ${t.r.produk} · batas ${bertanda(batas, 0, ' L')}`, tingkat: 'tinggi', ke: '/losses' })
   }
   const { trips: tDis } = tripLoss(d.reports, (r) => dalam(r.tanggal), 'discharge')
   for (const t of tDis) {
     const pct = t.r.volumeDO ? (t.nilai / t.r.volumeDO) * 100 : null
-    if (pct !== null && pct < -0.15)
-      out.push({ kategori: 'Operation', sub: 'Losses', tanggal: t.r.tanggal, judul: `Discharge loss ${bertanda(t.nilai, 0, ' L')} (${bertanda(pct, 2, '%')} DO)`, detail: `${t.r.nopol || 'MT'} · ${t.r.produk} · batas -0,15% volume DO`, tingkat: pct < -0.3 ? 'tinggi' : 'sedang', ke: '/losses' })
+    if (pct !== null && pct < BATAS_DISCHARGE_PCT)
+      out.push({ kategori: 'Losses', sub: 'Losses', tanggal: t.r.tanggal, judul: `Discharge loss ${bertanda(t.nilai, 0, ' L')} (${bertanda(pct, 2, '%')} DO)`, detail: `${t.r.nopol || 'MT'} · ${t.r.produk} · batas ${String(BATAS_DISCHARGE_PCT).replace('.', ',')}% volume DO`, tingkat: pct < BATAS_DISCHARGE_PCT * 2 ? 'tinggi' : 'sedang', ke: '/losses' })
   }
-  for (const t of tidakWajar) out.push({ kategori: 'Operation', sub: 'Losses', tanggal: t.r.tanggal, judul: `Transport loss ${bertanda(t.nilai, 0, ' L')} perlu dicek`, detail: `Lebih dari 5% volume DO, kemungkinan salah isi · ${t.r.nopol || 'MT'}`, tingkat: 'sedang', ke: `/input/${encodeURIComponent(t.r.id)}` })
+  for (const t of tidakWajar) out.push({ kategori: 'Losses', sub: 'Losses', tanggal: t.r.tanggal, judul: `Transport loss ${bertanda(t.nilai, 0, ' L')} perlu dicek`, detail: `Lebih dari 5% volume DO, kemungkinan salah isi · ${t.r.nopol || 'MT'}`, tingkat: 'sedang', ke: `/input/${encodeURIComponent(t.r.id)}` })
 
   if (d.ops)
     for (const [forms, sub, ke] of [
@@ -165,10 +167,133 @@ export function daftarAnomali(d: DataAnomali): Anomali[] {
     }
 
   for (const r of selesai.filter((x) => x.status === 'anomali'))
-    out.push({ kategori: 'Operation', sub: 'Pembongkaran', tanggal: r.tanggal, judul: `Bongkaran ${r.produk} ditutup sebagai anomali`, detail: `${r.nopol || 'MT'}${r.noLOs.length ? ` · LO ${r.noLOs.join(', ')}` : ''}`, tingkat: 'tinggi', ke: `/input/${encodeURIComponent(r.id)}` })
+    out.push({ kategori: 'Losses', sub: 'Pembongkaran', tanggal: r.tanggal, judul: `Bongkaran ${r.produk} ditutup sebagai anomali`, detail: `${r.nopol || 'MT'}${r.noLOs.length ? ` · LO ${r.noLOs.join(', ')}` : ''}`, tingkat: 'tinggi', ke: `/input/${encodeURIComponent(r.id)}` })
   const kemarin = d.hariIni
   for (const r of d.reports.filter((x) => x.status === 'draft' && dalam(x.tanggal) && x.tanggal < kemarin))
-    out.push({ kategori: 'Operation', sub: 'Pembongkaran', tanggal: r.tanggal, judul: `Bongkaran ${r.produk || ''} belum diselesaikan`, detail: `${r.nopol || 'MT'} · masih draft (langkah ${r.doneCount}/14)`, tingkat: 'sedang', ke: `/input/${encodeURIComponent(r.id)}` })
+    out.push({ kategori: 'Losses', sub: 'Pembongkaran', tanggal: r.tanggal, judul: `Bongkaran ${r.produk || ''} belum diselesaikan`, detail: `${r.nopol || 'MT'} · masih draft (langkah ${r.doneCount}/14)`, tingkat: 'sedang', ke: `/input/${encodeURIComponent(r.id)}` })
 
   return out.sort((a, b) => (a.tingkat === b.tingkat ? b.tanggal.localeCompare(a.tanggal) : a.tingkat === 'tinggi' ? -1 : 1))
+}
+
+// ================= Ringkasan per produk (Kualitas) & per nozzle (uji tera) =================
+
+export interface NozzleTera {
+  id: string
+  nama: string
+  /** Uji takaran / bejana terakhir: selisih ml per 20 L. */
+  ml: string | null
+  tanggal: string | null
+  status: 'ok' | 'lewat' | 'kosong'
+  /** Sertifikat tera metrologi: tanggal berlaku sampai. */
+  sertifikatSampai: string | null
+  sertifikat: 'lewat' | 'segera' | 'ok' | 'belum' | null
+}
+
+export interface KualitasProduk {
+  produk: string
+  harian: { tanggal: string; d15: number; acuan: number | null; selisih: number | null; ok: boolean | null } | null
+  pasca: { tanggal: string; d15: number | null; selisih: number | null; ok: boolean | null; nopol: string } | null
+  kaleng: { tanggal: string; d15: number | null; depot: number | null; ok: boolean | null; nopol: string } | null
+  nozzle: NozzleTera[]
+}
+
+/** Kondisi terbaru tiap produk: density harian, pasca penerimaan, kaleng sample, dan uji tera tiap nozzle. */
+export function kualitasPerProduk(d: Pick<DataAnomali, 'daily' | 'reports' | 'rules' | 'settings' | 'sampai' | 'hariIni'>): KualitasProduk[] {
+  const nozzles = d.settings.nozzles ?? []
+  const produkList = [...new Set([...nozzles.map((n) => n.produk), ...d.reports.map((r) => r.produk)].filter(Boolean))]
+  const qq = d.daily.filter((x): x is QqRecord => x.kind === 'qq' && (x as QqRecord).tanggal <= d.sampai).sort((a, b) => (b.tanggal + b.shift).localeCompare(a.tanggal + a.shift))
+  const takar = d.daily.filter((x): x is TakarRecord => x.kind === 'takar' && (x as TakarRecord).tanggal <= d.sampai).sort((a, b) => (b.tanggal + b.data.jam).localeCompare(a.tanggal + a.data.jam))
+  const selesai = d.reports.filter((r) => r.status !== 'draft' && r.tanggal <= d.sampai).sort((a, b) => (b.tanggal + b.jam).localeCompare(a.tanggal + a.jam))
+  const tol = d.rules.densityTolerance
+  return produkList.map((produk) => {
+    let harian: KualitasProduk['harian'] = null
+    for (const r of qq) {
+      const k = r.data.kualitas.find((x) => x.produk === produk && qqD15(x).d15)
+      if (!k) continue
+      const d15 = qqD15(k).d15!.value
+      const ref = acuanD15(d.reports, produk, r.tanggal)
+      const sel = ref ? d15 - ref.d15 : null
+      harian = { tanggal: r.tanggal, d15, acuan: ref?.d15 ?? null, selisih: sel, ok: sel === null ? null : Math.abs(sel) <= tol + 1e-9 }
+      break
+    }
+    const rp = selesai.find((r) => r.produk === produk && r.sample2Jam)
+    const pasca = rp?.sample2Jam ? { tanggal: rp.sample2Jam.tanggal || rp.tanggal, d15: rp.sample2Jam.d15, selisih: rp.sample2Jam.selisih, ok: rp.sample2Jam.ok, nopol: rp.nopol } : null
+    const rk = selesai.find((r) => r.produk === produk && r.d15 !== null)
+    const kaleng = rk ? { tanggal: rk.tanggal, d15: rk.d15, depot: rk.d15Depot, ok: rk.densityOk, nopol: rk.nopol } : null
+    const nozzle = nozzles
+      .filter((n) => n.produk === produk)
+      .map((n): NozzleTera => {
+        const t = takar.find((x) => x.data.nozzle.trim() === n.nama.trim())
+        const q = qq.find((x) => x.data.kuantitas.some((k) => k.nozzleId === n.id && k.selisihMl.trim() !== ''))
+        const qk = q?.data.kuantitas.find((k) => k.nozzleId === n.id)
+        const pakaiTakar = t && (!q || t.tanggal >= q.tanggal)
+        const ml = pakaiTakar ? t!.data.hasilMl : (qk?.selisihMl ?? null)
+        const tanggal = pakaiTakar ? t!.tanggal : (q?.tanggal ?? null)
+        const st = ml ? bejanaStatus(ml) : 'kosong'
+        const sampai = n.teraTanggal ? berlakuSertifikat(n.teraTanggal) : null
+        return { id: n.id, nama: n.nama, ml, tanggal, status: st === 'lewat' ? 'lewat' : st === 'ok' ? 'ok' : 'kosong', sertifikatSampai: sampai, sertifikat: sampai ? statusSertifikat(n.teraTanggal, d.hariIni) : null }
+      })
+    return { produk, harian, pasca, kaleng, nozzle }
+  })
+}
+
+export interface StatusAparUnit {
+  id: string
+  kode: string
+  lokasi: string
+  tipe: 'APAR' | 'APAB'
+  status: 'sesuai' | 'bermasalah' | 'belum'
+  alasan: string
+}
+
+/** Status tiap unit APAR/APAB: sesuai, bermasalah (temuan / isi ulang lewat), atau belum diperiksa bulan ini. */
+export function statusApar(d: Pick<DataAnomali, 'daily' | 'settings' | 'hariIni'>): StatusAparUnit[] {
+  return kondisiSemua(d.settings, d.daily.filter((x): x is AparRecord => x.kind === 'apar'), d.hariIni).map((k) => {
+    const masalah = k.status === 'temuan' ? 'Ada temuan pemeriksaan' : k.isiUlang === 'lewat' ? 'Masa isi ulang lewat' : k.instansi === 'lewat' ? 'Pemeriksaan instansi lewat' : ''
+    return {
+      id: k.unit.id,
+      kode: k.unit.kode,
+      lokasi: k.unit.lokasi,
+      tipe: k.tipe === 'apab' ? 'APAB' : 'APAR',
+      status: masalah ? 'bermasalah' : k.bulanIni ? 'sesuai' : 'belum',
+      alasan: masalah || (k.bulanIni ? `Diperiksa ${k.terakhir ? formatTanggalIso(k.terakhir.tanggal) : 'bulan ini'}` : 'Belum diperiksa bulan ini'),
+    }
+  })
+}
+
+/** Tren discharge loss (% volume DO) per titik waktu: rata-rata bongkaran pada titik itu. */
+export function trenDischarge(reports: ReportSummary[], titik: { dari: string; sampai: string; label: string; judul: string }[]) {
+  const { trips } = tripLoss(reports, () => true, 'discharge')
+  return titik.map((p) => {
+    const isi = trips.filter((t) => t.r.tanggal >= p.dari && t.r.tanggal <= p.sampai && t.r.volumeDO)
+    const vol = isi.reduce((n, t) => n + (t.r.volumeDO ?? 0), 0)
+    return { label: p.label, judul: p.judul, value: isi.length && vol ? Math.round((isi.reduce((n, t) => n + t.nilai, 0) / vol) * 10000) / 100 : null, n: isi.length }
+  })
+}
+
+export interface StopProduk {
+  produk: string
+  kejadian: number
+  menit: number
+  berhenti: boolean
+  nozzle: string[]
+  alasan: string[]
+}
+
+/** Stop penyaluran pada periode, dirinci per produk (jumlah kejadian, lama, nozzle, alasan, masih berhenti). */
+export function stopPerProduk(d: Pick<DataAnomali, 'daily' | 'dari' | 'sampai'>): StopProduk[] {
+  const items = hentiDari(d.daily as DailyRecord[]).filter((x) => x.h.mulai.slice(0, 10) >= d.dari && x.h.mulai.slice(0, 10) <= d.sampai)
+  return [...new Set(items.flatMap((x) => x.h.produk))]
+    .map((produk) => {
+      const xs = items.filter((x) => x.h.produk.includes(produk))
+      return {
+        produk,
+        kejadian: xs.length,
+        menit: xs.reduce((n, x) => n + menitHenti(x.h), 0),
+        berhenti: xs.some((x) => !x.h.selesai),
+        nozzle: [...new Set(xs.flatMap((x) => x.h.nozzle ?? []))],
+        alasan: [...new Set(xs.map((x) => x.alasan).filter(Boolean))],
+      }
+    })
+    .sort((a, b) => b.menit - a.menit)
 }

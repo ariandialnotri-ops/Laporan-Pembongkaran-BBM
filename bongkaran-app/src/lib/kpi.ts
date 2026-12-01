@@ -247,8 +247,8 @@ export function kpiOperation(d: DataOperation): Kpi[] {
     arah: 'naik',
     satuanDelta: '%',
     rincian: `${loss.length} bongkaran terukur`,
-    target: '≥ -0,15% dari volume DO',
-    status: rataLoss === null ? 'kosong' : rataLoss >= -0.15 ? 'ok' : rataLoss >= -0.3 ? 'pengingat' : 'anomali',
+    target: '≥ -0,5% dari volume DO',
+    status: rataLoss === null ? 'kosong' : rataLoss >= -0.5 ? 'ok' : rataLoss >= -1 ? 'pengingat' : 'anomali',
     definisi: 'Rata-rata selisih volume diterima terhadap volume DO pada bongkaran pada periode ini (negatif = susut).',
     rumus: 'rata-rata (gain/loss ÷ volume DO × 100%)',
     sumber: 'Operation › Input Bongkaran',
@@ -452,7 +452,7 @@ export interface DataHsse {
   apar: KondisiUnit[]
   insiden: InsidenRecord[]
   henti: HentiItem[]
-  /** Persentase kepatuhan guard tour 7 hari (null bila tidak terbaca peran ini). */
+  /** Kepatuhan guard tour pada periode (null bila tidak terbaca peran ini). */
   guardTour: { ok: number; total: number } | null
 }
 
@@ -502,15 +502,15 @@ export function kpiHsse(d: DataHsse): Kpi[] {
     out.push({
       id: 'guard',
       modul: 'HSSE',
-      label: 'Kepatuhan guard tour 7 hari',
+      label: 'Kepatuhan guard tour',
       nilai: fmtPersen(p),
-      angka: null,
+      angka: p,
       arah: 'naik',
       satuanDelta: '%',
       rincian: `${d.guardTour.ok} dari ${d.guardTour.total} slot`,
       target: '≥ 90%',
       status: statusMin(p, 90, 15),
-      definisi: 'Persentase slot 2 jam (7 hari terakhir) dengan sampling penyaluran JBT & JBKP lengkap.',
+      definisi: 'Rata-rata kepatuhan pada periode filter: persentase slot 2 jam dengan sampling penyaluran JBT & JBKP lengkap.',
       rumus: 'slot lengkap ÷ slot yang sudah lewat × 100%',
       sumber: 'HSSE › Sampling Penyaluran Subsidi',
       ke: '/gts',
