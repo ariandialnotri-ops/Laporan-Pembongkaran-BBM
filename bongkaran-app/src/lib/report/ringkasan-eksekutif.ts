@@ -302,12 +302,12 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
   const semua = inp.modul.flatMap((m) => m.kini.map((k) => ({ k, lalu: m.lalu?.find((x) => x.id === k.id) })))
   const hitung = (st: StatusKpi) => semua.filter((x) => x.k.status === st).length
 
-  // ================= Halaman 1: sampul + ringkasan =================
+  // ================= Halaman 1: sampul + profil SPBU =================
   lapor(20, 'Menyusun halaman ringkasan')
   L.baru()
   // Header glassmorph: latar navy dengan cahaya warna brand, lalu kartu kaca bening di atasnya.
   L.warnaIsi(NAVY)
-  d.rect(0, 0, PW, 178, 'F')
+  d.rect(0, 0, PW, 124, 'F')
   const kaca = (opacity: number) => d.setGState(new (d as unknown as { GState: new (o: { opacity: number }) => unknown }).GState({ opacity }) as never)
   const orb = (x: number, y: number, r: number, c: RGB, o: number) => {
     kaca(o)
@@ -315,37 +315,44 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
     d.circle(x, y, r, 'F')
   }
   orb(PW - 70, 20, 120, [30, 136, 255], 0.55)
-  orb(PW - 200, 170, 90, [126, 211, 33], 0.35)
-  orb(80, 175, 80, [255, 59, 59], 0.28)
+  orb(PW - 200, 125, 80, [126, 211, 33], 0.35)
+  orb(80, 125, 70, [255, 59, 59], 0.28)
   orb(250, -20, 70, [30, 136, 255], 0.35)
   // Potong cahaya yang melewati batas header.
   kaca(1)
   L.warnaIsi(LATAR)
-  d.rect(0, 178, PW, PH - 178, 'F')
+  d.rect(0, 124, PW, PH - 124, 'F')
   kaca(0.14)
   L.warnaIsi(PUTIH)
-  d.roundedRect(M - 8, 26, LEBAR + 16, 128, 16, 16, 'F')
+  d.roundedRect(M - 8, 16, LEBAR + 16, 94, 16, 16, 'F')
   kaca(0.45)
   L.warnaGaris(PUTIH)
   d.setLineWidth(0.8)
-  d.roundedRect(M - 8, 26, LEBAR + 16, 128, 16, 16, 'S')
+  d.roundedRect(M - 8, 16, LEBAR + 16, 94, 16, 16, 'S')
   kaca(1)
   if (inp.logo) {
-    L.kotak(M + 8, 42, 56, 56, PUTIH, 14)
-    d.addImage(inp.logo, 'PNG', M + 14, 48, 44, 44)
+    L.kotak(M + 8, 30, 50, 50, PUTIH, 13)
+    d.addImage(inp.logo, 'PNG', M + 13, 35, 40, 40)
   }
-  L.teks('EXECUTIVE SUMMARY', M + 78, 56, { size: 9, bold: true, warna: [157, 230, 90] })
-  L.teks('Ringkasan Kinerja SPBU', M + 78, 80, { size: 22, bold: true, warna: PUTIH })
-  L.teks(inp.spbu, M + 78, 99, { size: 11.5, warna: [214, 228, 252] })
+  L.teks('EXECUTIVE SUMMARY', M + 72, 40, { size: 9, bold: true, warna: [157, 230, 90] })
+  L.teks('Ringkasan Kinerja SPBU', M + 72, 62, { size: 20, bold: true, warna: PUTIH })
+  L.teks(inp.spbu, M + 72, 78, { size: 11, warna: [214, 228, 252] })
   kaca(0.18)
   L.warnaIsi(PUTIH)
-  d.roundedRect(M + 8, 116, 250, 24, 12, 12, 'F')
+  d.roundedRect(M + 68, 85, 250, 18, 9, 9, 'F')
   kaca(1)
-  L.teks(`Periode: ${inp.periode}`, M + 20, 132, { size: 9.5, bold: true, warna: PUTIH })
-  L.teks(`Dibuat ${tgl(inp.dibuat)}`, PW - M - 6, 132, { size: 8.5, warna: [214, 228, 252], align: 'right' })
-  L.teks('One Ecosystem. Every Operation. Total Control.', PW - M - 6, 56, { size: 8.5, warna: [214, 228, 252], align: 'right' })
+  L.teks(`Periode: ${inp.periode}`, M + 78, 97.5, { size: 8.5, bold: true, warna: PUTIH })
+  L.teks(`Dibuat ${tgl(inp.dibuat)}`, PW - M - 6, 97.5, { size: 8.5, warna: [214, 228, 252], align: 'right' })
+  L.teks('One Ecosystem. Every Operation. Total Control.', PW - M - 6, 40, { size: 8.5, warna: [214, 228, 252], align: 'right' })
 
-  let y = 202
+  L.y = 136
+  lapor(22, 'Menyusun profil SPBU')
+  halamanProfil(L, inp, true)
+
+  // ================= Halaman 2: ringkasan KPI =================
+  lapor(26, 'Menyusun ringkasan KPI')
+  L.kepala('Ringkasan KPI', inp.periode)
+  let y = L.y + 4
   const tglId = (t: string) => t.split('-').reverse().join('/')
   // Status KPI (kiri) dan angka utama (kanan) dalam satu baris.
   const wl = LEBAR * 0.44
@@ -467,12 +474,54 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
     }
   }
 
-  // ================= Profil SPBU =================
-  lapor(24, 'Menyusun profil SPBU')
-  halamanProfil(L, inp)
+  // ================= KPI per modul =================
+  lapor(35, 'Menyusun tabel KPI per modul')
+  L.kepala('KPI per modul', `Nilai periode ini, perubahan terhadap periode sebelumnya yang sama panjang, target, dan tren di dalam periode · ${inp.periode}`)
+  const kol = { status: M + 8, label: M + 22, nilai: M + 250, delta: M + 318, target: M + 376, tren: M + 452 }
+  for (const m of inp.modul) {
+    if (!m.kini.length) continue
+    if (!L.muat(70)) L.kepala('KPI per modul (lanjutan)', inp.periode)
+    // Kepala modul
+    L.kotak(M, L.y, LEBAR, 24, NAVY, 6)
+    L.teks(m.judul, M + 10, L.y + 16, { size: 10.5, bold: true, warna: PUTIH })
+    const okM = m.kini.filter((k) => k.status === 'ok').length
+    L.teks(`${okM} dari ${m.kini.filter((k) => k.status !== 'kosong').length} capai target`, PW - M - 10, L.y + 16, { size: 8.5, warna: [202, 220, 252], align: 'right' })
+    L.y += 30
+    L.teks('KPI', kol.label, L.y + 8, { size: 7.5, bold: true, warna: ABU })
+    L.teks('Nilai', kol.nilai, L.y + 8, { size: 7.5, bold: true, warna: ABU })
+    L.teks('Perubahan', kol.delta, L.y + 8, { size: 7.5, bold: true, warna: ABU })
+    L.teks('Target', kol.target, L.y + 8, { size: 7.5, bold: true, warna: ABU })
+    L.teks('Tren', kol.tren, L.y + 8, { size: 7.5, bold: true, warna: ABU })
+    L.y += 14
+    m.kini.forEach((k, idx) => {
+      const nLabel = L.baris(k.label, 220, 9)
+      const nRinci = L.baris(k.rincian, 220, 7.5)
+      const nTarget = L.baris(k.target, 70, 7.5)
+      const h = Math.max(30, 10 + nLabel * 11 + nRinci * 9, 12 + nTarget * 9)
+      if (!L.muat(h)) {
+        L.kepala('KPI per modul (lanjutan)', `${m.judul} · ${inp.periode}`)
+      }
+      if (idx % 2 === 0) L.kotak(M, L.y, LEBAR, h, [250, 251, 253], 0)
+      L.warnaIsi(WARNA_STATUS[k.status])
+      d.circle(kol.status, L.y + 11, 3.5, 'F')
+      L.teks(k.label, kol.label, L.y + 13, { size: 9, bold: true, maxW: 220 })
+      L.teks(k.rincian, kol.label, L.y + 13 + nLabel * 11, { size: 7.5, warna: ABU, maxW: 220 })
+      L.teks(k.nilai, kol.nilai, L.y + 14, { size: 11, bold: true, warna: k.status === 'anomali' ? MERAH : k.status === 'pengingat' ? KUNING : TINTA })
+      const dl = delta(k, m.lalu?.find((x) => x.id === k.id))
+      L.teks(dl ? bertanda(dl.d, 1, k.satuanDelta) : '-', kol.delta, L.y + 14, { size: 9, bold: !!dl, warna: !dl || dl.baik === null ? ABU : dl.baik ? HIJAU : MERAH })
+      L.teks(k.target, kol.target, L.y + 13, { size: 7.5, warna: ABU, maxW: 70 })
+      const seri = (m.tren ?? []).map((t) => t.find((x) => x.id === k.id)?.angka ?? null)
+      L.sparkline(seri, kol.tren, L.y + 5, PW - M - kol.tren - 6, 18, WARNA_STATUS[k.status])
+      L.warnaGaris(GARIS)
+      d.setLineWidth(0.4)
+      d.line(M, L.y + h, PW - M, L.y + h)
+      L.y += h
+    })
+    L.y += 16
+  }
 
   // ================= Kualitas per produk, uji tera, APAR, stop penyaluran =================
-  lapor(28, 'Menyusun kualitas per produk')
+  lapor(50, 'Menyusun kualitas per produk')
   L.kepala('Kualitas & uji tera per produk', `Hasil terbaru sampai akhir periode · ${inp.periode}`)
   const fmtD = (n: number | null | undefined) => (n === null || n === undefined ? '-' : fmt(n, 4))
   const lc = (LEBAR - 12) / 2
@@ -610,117 +659,6 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
     L.y += 40
   }
 
-  // ================= Temuan per kategori =================
-  lapor(35, 'Menyusun daftar temuan')
-  L.kepala('Temuan per kategori', `Dari data aplikasi, tingkat tinggi lebih dulu · ${inp.periode}`)
-  // Ringkasan jumlah per kategori.
-  const lw = (LEBAR - 4 * 8) / 5
-  KATEGORI_ANOMALI.forEach((k, i) => {
-    const n = inp.anomali.filter((a) => a.kategori === k.key).length
-    const tinggi = inp.anomali.filter((a) => a.kategori === k.key && a.tingkat === 'tinggi').length
-    const x = M + i * (lw + 8)
-    L.kotak(x, L.y, lw, 52, PUTIH, 8, GARIS)
-    L.teks(k.label, x + 10, L.y + 16, { size: 8.5, bold: true, warna: NAVY, maxW: lw - 16 })
-    L.teks(String(n), x + 10, L.y + 40, { size: 18, bold: true, warna: n ? (tinggi ? MERAH : KUNING) : HIJAU })
-    L.teks(tinggi ? `${tinggi} tinggi` : n ? 'sedang' : 'nihil', x + lw - 10, L.y + 40, { size: 8, warna: ABU, align: 'right' })
-  })
-  L.y += 66
-  const MAKS_PER_KATEGORI = 25
-  for (const k of KATEGORI_ANOMALI) {
-    const isi = inp.anomali.filter((a) => a.kategori === k.key)
-    if (!L.muat(60)) L.kepala('Temuan per kategori (lanjutan)', inp.periode)
-    L.kotak(M, L.y, LEBAR, 24, NAVY, 6)
-    L.teks(`${k.label} · ${isi.length} temuan`, M + 10, L.y + 16, { size: 10.5, bold: true, warna: PUTIH })
-    L.teks(k.desc, PW - M - 10, L.y + 16, { size: 8, warna: [202, 220, 252], align: 'right' })
-    L.y += 30
-    if (k.key === 'Kuantitas') {
-      // Hasil uji tera terbaru tiap nozzle, dikelompokkan per produk.
-      const nz = inp.produk.flatMap((p) => p.nozzle.map((n) => ({ ...n, produk: p.produk })))
-      const wt = (LEBAR - 3 * 6) / 4
-      for (let i = 0; i < nz.length; i += 4) {
-        if (!L.muat(46)) L.kepala('Uji tera terbaru (lanjutan)', inp.periode)
-        nz.slice(i, i + 4).forEach((n, j) => {
-          const x = M + j * (wt + 6)
-          L.kotak(x, L.y, wt, 40, n.status === 'lewat' ? [253, 236, 236] : n.status === 'ok' ? [232, 246, 236] : [244, 245, 248], 5)
-          L.teks(`${n.produk} · Nozzle ${n.nama}`, x + 6, L.y + 11, { size: 7, bold: true, warna: ABU, maxW: wt - 12 })
-          L.teks(n.ml ? `${n.ml} ml${n.tanggal ? ` · ${n.tanggal.split('-').reverse().join('/')}` : ''}` : 'Belum diuji', x + 6, L.y + 23, { size: 8.5, bold: true, warna: n.status === 'lewat' ? MERAH : TINTA })
-          L.teks(n.sertifikatSampai ? `Tera s/d ${n.sertifikatSampai.split('-').reverse().join('/')}` : 'Sertifikat belum diisi', x + 6, L.y + 34, { size: 6.5, warna: n.sertifikat === 'lewat' ? MERAH : ABU })
-        })
-        L.y += 46
-      }
-    }
-    if (!isi.length) {
-      L.teks('Tidak ada temuan pada periode ini.', M + 12, L.y + 10, { size: 9, warna: HIJAU })
-      L.y += 24
-      continue
-    }
-    isi.slice(0, MAKS_PER_KATEGORI).forEach((a, idx) => {
-      const nJ = L.baris(a.judul, 300, 9)
-      const nD = L.baris(a.detail, 300, 7.5)
-      const h = Math.max(26, 8 + nJ * 11 + nD * 9)
-      if (!L.muat(h)) L.kepala(`Temuan ${k.label} (lanjutan)`, inp.periode)
-      if (idx % 2 === 0) L.kotak(M, L.y, LEBAR, h, [250, 251, 253], 0)
-      L.warnaIsi(a.tingkat === 'tinggi' ? MERAH : KUNING)
-      d.circle(M + 9, L.y + 10, 3.2, 'F')
-      L.teks(a.tanggal ? a.tanggal.split('-').reverse().join('/') : '-', M + 18, L.y + 12, { size: 8, warna: ABU })
-      L.teks(a.produk ?? a.sub, M + 80, L.y + 12, { size: a.produk ? 8.5 : 7.5, bold: true, warna: a.produk ? NAVY : ABU, maxW: 90 })
-      L.teks(a.judul, M + 180, L.y + 12, { size: 9, bold: true, maxW: LEBAR - 260 })
-      L.teks(a.detail, M + 180, L.y + 12 + nJ * 11, { size: 7.5, warna: ABU, maxW: LEBAR - 260 })
-      L.y += h
-    })
-    if (isi.length > MAKS_PER_KATEGORI) {
-      L.teks(`+${isi.length - MAKS_PER_KATEGORI} temuan lainnya, lihat menu Executive Summary di aplikasi`, M + 12, L.y + 12, { size: 8, warna: ABU })
-      L.y += 18
-    }
-    L.y += 12
-  }
-
-  // ================= KPI per modul =================
-  lapor(45, 'Menyusun tabel KPI per modul')
-  L.kepala('KPI per modul', `Nilai periode ini, perubahan terhadap periode sebelumnya yang sama panjang, target, dan tren di dalam periode · ${inp.periode}`)
-  const kol = { status: M + 8, label: M + 22, nilai: M + 250, delta: M + 318, target: M + 376, tren: M + 452 }
-  for (const m of inp.modul) {
-    if (!m.kini.length) continue
-    if (!L.muat(70)) L.kepala('KPI per modul (lanjutan)', inp.periode)
-    // Kepala modul
-    L.kotak(M, L.y, LEBAR, 24, NAVY, 6)
-    L.teks(m.judul, M + 10, L.y + 16, { size: 10.5, bold: true, warna: PUTIH })
-    const okM = m.kini.filter((k) => k.status === 'ok').length
-    L.teks(`${okM} dari ${m.kini.filter((k) => k.status !== 'kosong').length} capai target`, PW - M - 10, L.y + 16, { size: 8.5, warna: [202, 220, 252], align: 'right' })
-    L.y += 30
-    L.teks('KPI', kol.label, L.y + 8, { size: 7.5, bold: true, warna: ABU })
-    L.teks('Nilai', kol.nilai, L.y + 8, { size: 7.5, bold: true, warna: ABU })
-    L.teks('Perubahan', kol.delta, L.y + 8, { size: 7.5, bold: true, warna: ABU })
-    L.teks('Target', kol.target, L.y + 8, { size: 7.5, bold: true, warna: ABU })
-    L.teks('Tren', kol.tren, L.y + 8, { size: 7.5, bold: true, warna: ABU })
-    L.y += 14
-    m.kini.forEach((k, idx) => {
-      const nLabel = L.baris(k.label, 220, 9)
-      const nRinci = L.baris(k.rincian, 220, 7.5)
-      const nTarget = L.baris(k.target, 70, 7.5)
-      const h = Math.max(30, 10 + nLabel * 11 + nRinci * 9, 12 + nTarget * 9)
-      if (!L.muat(h)) {
-        L.kepala('KPI per modul (lanjutan)', `${m.judul} · ${inp.periode}`)
-      }
-      if (idx % 2 === 0) L.kotak(M, L.y, LEBAR, h, [250, 251, 253], 0)
-      L.warnaIsi(WARNA_STATUS[k.status])
-      d.circle(kol.status, L.y + 11, 3.5, 'F')
-      L.teks(k.label, kol.label, L.y + 13, { size: 9, bold: true, maxW: 220 })
-      L.teks(k.rincian, kol.label, L.y + 13 + nLabel * 11, { size: 7.5, warna: ABU, maxW: 220 })
-      L.teks(k.nilai, kol.nilai, L.y + 14, { size: 11, bold: true, warna: k.status === 'anomali' ? MERAH : k.status === 'pengingat' ? KUNING : TINTA })
-      const dl = delta(k, m.lalu?.find((x) => x.id === k.id))
-      L.teks(dl ? bertanda(dl.d, 1, k.satuanDelta) : '-', kol.delta, L.y + 14, { size: 9, bold: !!dl, warna: !dl || dl.baik === null ? ABU : dl.baik ? HIJAU : MERAH })
-      L.teks(k.target, kol.target, L.y + 13, { size: 7.5, warna: ABU, maxW: 70 })
-      const seri = (m.tren ?? []).map((t) => t.find((x) => x.id === k.id)?.angka ?? null)
-      L.sparkline(seri, kol.tren, L.y + 5, PW - M - kol.tren - 6, 18, WARNA_STATUS[k.status])
-      L.warnaGaris(GARIS)
-      d.setLineWidth(0.4)
-      d.line(M, L.y + h, PW - M, L.y + h)
-      L.y += h
-    })
-    L.y += 16
-  }
-
   // ================= Losses =================
   lapor(70, 'Menyusun ranking losses')
   const adaLoss = inp.losses.some((l) => l.n)
@@ -809,7 +747,7 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
   }
 
   // ================= Tindak lanjut =================
-  lapor(85, 'Menyusun daftar tindak lanjut')
+  lapor(82, 'Menyusun daftar tindak lanjut')
   const perlu = semua.filter((x) => x.k.status === 'anomali' || x.k.status === 'pengingat').sort((a, b) => (a.k.status === b.k.status ? 0 : a.k.status === 'anomali' ? -1 : 1))
   if (!L.muat(90)) L.kepala('Tindak lanjut', inp.periode)
   else {
@@ -836,6 +774,71 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
     L.teks(isi, M + 30, L.y + 30, { size: 8.5, warna: ABU, maxW: LEBAR - 60 })
     L.y += h
   })
+
+  // ================= Temuan per kategori =================
+  lapor(90, 'Menyusun daftar temuan')
+  L.kepala('Temuan per kategori', `Dari data aplikasi, tingkat tinggi lebih dulu · ${inp.periode}`)
+  // Ringkasan jumlah per kategori.
+  const lw = (LEBAR - 4 * 8) / 5
+  KATEGORI_ANOMALI.forEach((k, i) => {
+    const n = inp.anomali.filter((a) => a.kategori === k.key).length
+    const tinggi = inp.anomali.filter((a) => a.kategori === k.key && a.tingkat === 'tinggi').length
+    const x = M + i * (lw + 8)
+    L.kotak(x, L.y, lw, 52, PUTIH, 8, GARIS)
+    L.teks(k.label, x + 10, L.y + 16, { size: 8.5, bold: true, warna: NAVY, maxW: lw - 16 })
+    L.teks(String(n), x + 10, L.y + 40, { size: 18, bold: true, warna: n ? (tinggi ? MERAH : KUNING) : HIJAU })
+    L.teks(tinggi ? `${tinggi} tinggi` : n ? 'sedang' : 'nihil', x + lw - 10, L.y + 40, { size: 8, warna: ABU, align: 'right' })
+  })
+  L.y += 66
+  const MAKS_PER_KATEGORI = 25
+  for (const k of KATEGORI_ANOMALI) {
+    const isi = inp.anomali.filter((a) => a.kategori === k.key)
+    if (!L.muat(60)) L.kepala('Temuan per kategori (lanjutan)', inp.periode)
+    L.kotak(M, L.y, LEBAR, 24, NAVY, 6)
+    L.teks(`${k.label} · ${isi.length} temuan`, M + 10, L.y + 16, { size: 10.5, bold: true, warna: PUTIH })
+    L.teks(k.desc, PW - M - 10, L.y + 16, { size: 8, warna: [202, 220, 252], align: 'right' })
+    L.y += 30
+    if (k.key === 'Kuantitas') {
+      // Hasil uji tera terbaru tiap nozzle, dikelompokkan per produk.
+      const nz = inp.produk.flatMap((p) => p.nozzle.map((n) => ({ ...n, produk: p.produk })))
+      const wt = (LEBAR - 3 * 6) / 4
+      for (let i = 0; i < nz.length; i += 4) {
+        if (!L.muat(46)) L.kepala('Uji tera terbaru (lanjutan)', inp.periode)
+        nz.slice(i, i + 4).forEach((n, j) => {
+          const x = M + j * (wt + 6)
+          L.kotak(x, L.y, wt, 40, n.status === 'lewat' ? [253, 236, 236] : n.status === 'ok' ? [232, 246, 236] : [244, 245, 248], 5)
+          L.teks(`${n.produk} · Nozzle ${n.nama}`, x + 6, L.y + 11, { size: 7, bold: true, warna: ABU, maxW: wt - 12 })
+          L.teks(n.ml ? `${n.ml} ml${n.tanggal ? ` · ${n.tanggal.split('-').reverse().join('/')}` : ''}` : 'Belum diuji', x + 6, L.y + 23, { size: 8.5, bold: true, warna: n.status === 'lewat' ? MERAH : TINTA })
+          L.teks(n.sertifikatSampai ? `Tera s/d ${n.sertifikatSampai.split('-').reverse().join('/')}` : 'Sertifikat belum diisi', x + 6, L.y + 34, { size: 6.5, warna: n.sertifikat === 'lewat' ? MERAH : ABU })
+        })
+        L.y += 46
+      }
+    }
+    if (!isi.length) {
+      L.teks('Tidak ada temuan pada periode ini.', M + 12, L.y + 10, { size: 9, warna: HIJAU })
+      L.y += 24
+      continue
+    }
+    isi.slice(0, MAKS_PER_KATEGORI).forEach((a, idx) => {
+      const nJ = L.baris(a.judul, 300, 9)
+      const nD = L.baris(a.detail, 300, 7.5)
+      const h = Math.max(26, 8 + nJ * 11 + nD * 9)
+      if (!L.muat(h)) L.kepala(`Temuan ${k.label} (lanjutan)`, inp.periode)
+      if (idx % 2 === 0) L.kotak(M, L.y, LEBAR, h, [250, 251, 253], 0)
+      L.warnaIsi(a.tingkat === 'tinggi' ? MERAH : KUNING)
+      d.circle(M + 9, L.y + 10, 3.2, 'F')
+      L.teks(a.tanggal ? a.tanggal.split('-').reverse().join('/') : '-', M + 18, L.y + 12, { size: 8, warna: ABU })
+      L.teks(a.produk ?? a.sub, M + 80, L.y + 12, { size: a.produk ? 8.5 : 7.5, bold: true, warna: a.produk ? NAVY : ABU, maxW: 90 })
+      L.teks(a.judul, M + 180, L.y + 12, { size: 9, bold: true, maxW: LEBAR - 260 })
+      L.teks(a.detail, M + 180, L.y + 12 + nJ * 11, { size: 7.5, warna: ABU, maxW: LEBAR - 260 })
+      L.y += h
+    })
+    if (isi.length > MAKS_PER_KATEGORI) {
+      L.teks(`+${isi.length - MAKS_PER_KATEGORI} temuan lainnya, lihat menu Executive Summary di aplikasi`, M + 12, L.y + 12, { size: 8, warna: ABU })
+      L.y += 18
+    }
+    L.y += 12
+  }
 
   lapor(95, 'Menyimpan PDF')
   L.kaki()
@@ -890,11 +893,14 @@ function gambarTangki(L: Lembar, c: RGB, x: number, y: number, w: number, h: num
 }
 
 /** Halaman profil SPBU: angka fasilitas, pulau pompa → dispenser → nozzle, kartu tangki. */
-function halamanProfil(L: Lembar, inp: RingkasanInput) {
+function halamanProfil(L: Lembar, inp: RingkasanInput, diSampul = false) {
   const d = L.doc
   const pf = inp.profil
   const tglId = (t: string) => t.split('-').reverse().join('/')
-  L.kepala('Profil SPBU', `Fasilitas, produk, tangki, dan man power · ${inp.periode}`)
+  if (diSampul) {
+    L.teks('Profil SPBU', M, L.y + 4, { size: 13, bold: true, warna: NAVY })
+    L.y += 14
+  } else L.kepala('Profil SPBU', `Fasilitas, produk, tangki, dan man power · ${inp.periode}`)
   // Angka fasilitas.
   const tiles: { label: string; nilai: string; sub: string; ik: NamaIkon; warn?: boolean }[] = [
     { label: 'Pulau pompa', nilai: String(pf.pulau || '-'), sub: '', ik: 'pulau' },
@@ -988,7 +994,7 @@ function halamanProfil(L: Lembar, inp: RingkasanInput) {
   const tk = pf.tangki
   const kt = Math.min(5, Math.max(3, tk.length))
   const wt = (LEBAR - (kt - 1) * 10) / kt
-  const ht = 176
+  const ht = 164
   if (!L.muat(ht + 24)) L.kepala('Profil SPBU (lanjutan)', inp.periode)
   L.teks('Tangki pendam', M, L.y + 10, { size: 11.5, bold: true, warna: NAVY })
   L.y += 18
@@ -1008,15 +1014,15 @@ function halamanProfil(L: Lembar, inp: RingkasanInput) {
       d.rect(x, y + 80, wt, 12, 'F')
       gambarTangki(L, c, x + 16, y + 26, wt - 32, 52)
       logoProduk(L, t.produk, c, x + wt / 2, y + 52, 30)
-      L.teks(t.nama, x + 12, y + 110, { size: 11, bold: true, warna: NAVY })
-      L.teks(t.produk, x + 12, y + 123, { size: 9, bold: true, warna: gelap(c, 0.15) })
-      if (t.kapasitas > 0) L.teks(`${fmt(t.kapasitas)} L`, x + wt - 12, y + 110, { size: 7.5, warna: ABU, align: 'right' })
+      L.teks(t.nama, x + 12, y + 104, { size: 11, bold: true, warna: NAVY })
+      L.teks(t.produk, x + 12, y + 116, { size: 9, bold: true, warna: gelap(c, 0.15) })
+      if (t.kapasitas > 0) L.teks(`${fmt(t.kapasitas)} L`, x + wt - 12, y + 104, { size: 7.5, warna: ABU, align: 'right' })
       const wb = (wt - 30) / 2
       const kotakTgl = (bx: number, label: string, v: string | null, ik: NamaIkon) => {
-        L.kotak(bx, y + 132, wb, 34, [246, 248, 251], 6)
-        ikon(d, ik, bx + 9, y + 142, 4.5, v ? ABU : MERAH, false)
-        L.teks(label, bx + 17, y + 144, { size: 6.5, warna: ABU })
-        L.teks(v ? tglId(v) : 'Belum diisi', bx + 7, y + 159, { size: 8.5, bold: true, warna: v ? TINTA : MERAH })
+        L.kotak(bx, y + 122, wb, 32, [246, 248, 251], 6)
+        ikon(d, ik, bx + 9, y + 132, 4.5, v ? ABU : MERAH, false)
+        L.teks(label, bx + 17, y + 134, { size: 6.5, warna: ABU })
+        L.teks(v ? tglId(v) : 'Belum diisi', bx + 7, y + 148, { size: 8.5, bold: true, warna: v ? TINTA : MERAH })
       }
       kotakTgl(x + 10, 'Kalibrasi', t.kalibrasi, 'meter')
       kotakTgl(x + 20 + wb, 'Tank cleaning', t.cleaning, 'tangki')
