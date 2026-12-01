@@ -389,6 +389,8 @@ export interface Nozzle {
 /** Personil SPBU. `aktif` false = tidak lagi bertugas (tetap di riwayat jadwal). */
 export interface Personil {
   id: string
+  /** Employee ID dari file jadwal (Timeshift). */
+  nik?: string
   nama: string
   jabatan: string
   hp: string

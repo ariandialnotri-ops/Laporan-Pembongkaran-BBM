@@ -9,7 +9,7 @@
  */
 import type { Catatan } from '@/lib/catatan'
 import { todayIso } from '@/lib/date'
-import type { KodeJadwal } from '@/lib/personil'
+import { defKode, type KodeDefs, type KodeJadwal } from '@/lib/personil'
 import type { Personil } from '@/lib/sop'
 
 export type JenisAbsen = 'masuk' | 'istirahat' | 'kembali' | 'keluar'
@@ -125,11 +125,9 @@ export const menitKerja = (d: AbsenData, now = new Date()) => Math.max(0, menit(
 export const labelMenit = (m: number) => (m < 60 ? `${m} mnt` : `${Math.floor(m / 60)} j ${String(m % 60).padStart(2, '0')} mnt`)
 export const jamDari = (iso: string | undefined) => (iso ? new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':') : '-')
 
-/** Jam mulai shift jadwal. */
-const MULAI_SHIFT: Record<string, string> = { '1': '06:00', '2': '14:00', '3': '22:00' }
-/** Keterlambatan (menit) terhadap jam mulai shift jadwal; null bila tidak terjadwal shift. */
-export function menitTerlambat(d: AbsenData, kode: KodeJadwal | undefined, tanggal: string) {
-  const mulai = kode ? MULAI_SHIFT[kode] : undefined
+/** Keterlambatan (menit) terhadap jam mulai kode jadwal; null bila hari itu tidak terjadwal kerja. */
+export function menitTerlambat(d: AbsenData, kode: KodeJadwal | undefined, tanggal: string, defs?: KodeDefs) {
+  const mulai = defKode(kode, defs)?.mulai
   if (!mulai) return null
   const jadwal = new Date(`${tanggal}T${mulai}:00`)
   return Math.max(0, Math.round((Date.parse(d.masuk.at) - jadwal.getTime()) / 60000))

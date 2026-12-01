@@ -34,7 +34,7 @@ export async function absenXlsx(x: AbsenExport): Promise<Blob> {
     r.set(`E${b}`, y.terjadwal, N).set(`F${b}`, y.hadir, N).set(`G${b}`, y.terlambat, N).set(`H${b}`, y.menitTelat, N)
     r.set(`I${b}`, jam(y.kerja), { ...T, fmt: 'dec2' }).set(`J${b}`, jam(y.istirahat), { ...T, fmt: 'dec2' }).set(`K${b}`, y.tanpaKeluar, N)
   })
-  r.set(`B${7 + x.rekap.length}`, 'Jam kerja = masuk s.d. keluar dikurangi istirahat (jam desimal). Terlambat terhadap jam mulai shift jadwal: 06:00 / 14:00 / 22:00.', { italic: true })
+  r.set(`B${7 + x.rekap.length}`, 'Jam kerja = masuk s.d. keluar dikurangi istirahat (jam desimal). Terlambat terhadap jam mulai kode shift jadwal (mis. I 06:00, II 14:00, III 22:00, N1 08:00).', { italic: true })
 
   const d = new Lembar('Detail').kolom({ A: 2, B: 12, C: 24, D: 16, E: 12, F: 9, G: 10, H: 22, I: 9, J: 10, K: 10, L: 12, M: 18 })
   d.set('B2', `DETAIL ABSENSI ${x.spbu.toUpperCase()} · ${x.label}`, { b: true, sz: 12 })
@@ -42,7 +42,7 @@ export async function absenXlsx(x: AbsenExport): Promise<Blob> {
   x.detail.forEach((a, i) => {
     const b = 5 + i
     const kode = x.roster?.[a.data.personilId]?.[String(Number(a.tanggal.slice(8)))]
-    const telat = menitTerlambat(a.data, kodeInfo(kode)?.kode, a.tanggal)
+    const telat = menitTerlambat(a.data, kode, a.tanggal)
     d.baris(`B${b}`, [ddmmyyyy(a.tanggal), a.data.nama, a.data.jabatan, kodeInfo(kode)?.label ?? '-', jamDari(a.data.masuk.at)], T)
     d.set(`G${b}`, telat ?? null, N)
     d.set(`H${b}`, a.data.istirahat.map((s) => `${jamDari(s.mulai.at)}–${s.selesai ? jamDari(s.selesai.at) : '?'}`).join(', ') || '-', T)

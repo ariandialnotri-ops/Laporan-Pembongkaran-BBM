@@ -310,7 +310,7 @@ export function AbsensiMenu() {
 }
 
 function RingkasAbsen({ d, tanggal, kode }: { d: AbsenData; tanggal: string; kode?: string }) {
-  const telat = menitTerlambat(d, kodeInfo(kode)?.kode, tanggal)
+  const telat = menitTerlambat(d, kode, tanggal)
   return (
     <>
       <Baris k="Masuk" v={`${jamDari(d.masuk.at)}${tanggal !== todayIso() ? ` (${formatTanggalIso(tanggal)})` : ''}`} />
@@ -352,7 +352,7 @@ function rekapBulan(recs: AbsenRecord[], personil: Personil[], roster: Record<st
   }
   for (const p of personil) {
     const x = ambil(p.id, p.nama, p.jabatan)
-    x.terjadwal = Object.values(roster?.[p.id] ?? {}).filter((k) => k === '1' || k === '2' || k === '3').length
+    x.terjadwal = Object.values(roster?.[p.id] ?? {}).filter((k) => kodeInfo(k)?.kerja).length
   }
   for (const r of recs) {
     const x = ambil(r.data.personilId, r.data.nama, r.data.jabatan)
@@ -361,7 +361,7 @@ function rekapBulan(recs: AbsenRecord[], personil: Personil[], roster: Record<st
       x.kerja += menitKerja(r.data)
       x.istirahat += menitIstirahat(r.data)
     } else x.tanpaKeluar++
-    const t = menitTerlambat(r.data, kodeInfo(roster?.[r.data.personilId]?.[String(Number(r.tanggal.slice(8)))])?.kode, r.tanggal)
+    const t = menitTerlambat(r.data, roster?.[r.data.personilId]?.[String(Number(r.tanggal.slice(8)))], r.tanggal)
     if (t) {
       x.terlambat++
       x.menitTelat += t
@@ -474,7 +474,7 @@ export function AbsensiRekap() {
         <GlassCard level={2} className="flex flex-col divide-y divide-outline-variant/40 overflow-hidden">
           {detail.map((r) => {
             const kode = jadwal?.data.roster[r.data.personilId]?.[String(Number(r.tanggal.slice(8)))]
-            const telat = menitTerlambat(r.data, kodeInfo(kode)?.kode, r.tanggal)
+            const telat = menitTerlambat(r.data, kode, r.tanggal)
             return (
               <div key={r.id} className="flex items-start gap-space-sm px-space-md py-space-sm">
                 <span className="flex min-w-0 flex-1 flex-col">

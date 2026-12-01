@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarRange, ChevronRight, Copy, Pencil, Plus, Save, ScanLine, UserRound, Users } from 'lucide-react'
+import { CalendarRange, ChevronRight, Copy, FileSpreadsheet, Pencil, Plus, Save, ScanLine, Upload, UserRound, Users } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
@@ -16,7 +16,8 @@ import { useApp } from '@/lib/app-state'
 import type { Member } from '@/lib/backend'
 import { roleLabel } from '@/lib/roles'
 import { formatBulanTahun, todayIso } from '@/lib/date'
-import { bertugas, JABATAN, KODE_JADWAL, kodeInfo, personilAktif, personilId, shiftSekarang, type JadwalData, type KodeJadwal } from '@/lib/personil'
+import { bacaTimeshift, cocokkanPersonil, gridXlsx, type Pencocokan } from '@/lib/jadwal-xlsx'
+import { bertugas, JABATAN, KODE_MANUAL, kodeInfo, masukShift, personilAktif, personilId, shiftSekarang, type JadwalData, type KodeJadwal } from '@/lib/personil'
 import { SHIFTS, type Shift } from '@/lib/shift'
 import type { Personil } from '@/lib/sop'
 import { useJadwal } from '@/lib/use-jadwal'
@@ -26,7 +27,7 @@ const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 /** Daftar personil & jadwal diatur ABH / pengawas (sama dengan RLS bbm_jadwal). */
 const bolehAtur = (role: string) => role === 'abh' || role === 'pengawas'
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
-const URUTAN: (KodeJadwal | '')[] = ['', '1', '2', '3', 'L', 'C', 'I']
+const URUTAN: (KodeJadwal | '')[] = ['', ...KODE_MANUAL]
 
 /** Kartu personil yang sedang bertugas pada shift berjalan (dashboard & menu personil). */
 export function KartuBertugas({ className }: { className?: string }) {
@@ -249,13 +250,24 @@ export function PersonilMenu() {
   )
 }
 
-/** Personil > Jadwal shift bulanan: grid personil × tanggal (ketuk sel untuk mengganti shift/libur/cuti). */
+/** Pratinjau unggahan file Timeshift sebelum disimpan. */
+interface Unggahan {
+  file: string
+  bulan: string
+  hasil: Pencocokan[]
+  personil: Personil[]
+  data: JadwalData
+  tidakDikenal: string[]
+}
+
+/** Personil > Jadwal shift bulanan: unggah file Timeshift (.xlsx) per bulan; grid personil × tanggal, sel dapat diubah manual. */
 export function JadwalShift() {
   const app = useApp()
   const toast = useToast()
   const [bulan, setBulan] = useState(todayIso().slice(0, 7))
   const { jadwal, error, muat } = useJadwal(bulan)
   const [edit, setEdit] = useState<{ bulan: string; roster: JadwalData['roster'] } | null>(null)
+  const [unggah, setUnggah] = useState<Unggahan | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const nHari = new Date(Number(bulan.slice(0, 4)), Number(bulan.slice(5, 7)), 0).getDate()
@@ -263,12 +275,51 @@ export function JadwalShift() {
   if (!app.loaded || jadwal === undefined) return <Loading />
   const atur = bolehAtur(app.role)
   const roster = edit?.bulan === bulan ? edit.roster : (jadwal?.data.roster ?? {})
+  const defs = jadwal?.data.kode
   const orang = (app.settings.personil ?? []).filter((p) => p.aktif || Object.keys(roster[p.id] ?? {}).length)
+  const dipakai = [...new Set(Object.values(roster).flatMap((r) => Object.values(r)))].sort((a, b) => (kodeInfo(a, defs)?.kerja === kodeInfo(b, defs)?.kerja ? a.localeCompare(b) : kodeInfo(a, defs)?.kerja ? -1 : 1))
+  const bacaFile = async (f: File) => {
+    setErr(null)
+    try {
+      const h = bacaTimeshift(await gridXlsx(await f.arrayBuffer()))
+      const c = cocokkanPersonil(h, app.settings.personil ?? [])
+      setUnggah({ file: f.name, bulan: h.bulan, hasil: c.hasil, personil: c.personil, data: c.data, tidakDikenal: h.tidakDikenal })
+    } catch (e) {
+      setErr(`File tidak dapat dibaca: ${pesan(e)}`)
+    }
+  }
+  const simpanUnggahan = async (u: Unggahan) => {
+    setBusy(true)
+    setErr(null)
+    try {
+      const lama = (await app.backend.listCatatan<JadwalData>('jadwal', `${u.bulan}-01`, `${u.bulan}-01`)).find((r) => r.id === u.bulan)
+      await app.updateSettings({ personil: u.personil })
+      await app.backend.saveCatatan<JadwalData>('jadwal', {
+        id: u.bulan,
+        tanggal: `${u.bulan}-01`,
+        shift: 0,
+        data: { ...u.data, sumber: { file: u.file, diunggah: Date.now() } },
+        createdAt: lama?.createdAt ?? Date.now(),
+        updatedAt: Date.now(),
+        createdBy: lama?.createdBy ?? app.session.user?.id ?? null,
+      })
+      setUnggah(null)
+      setEdit(null)
+      if (u.bulan === bulan) await muat()
+      else setBulan(u.bulan)
+      toast(`Jadwal ${formatBulanTahun(new Date(`${u.bulan}-01T00:00:00`))} tersimpan`)
+    } catch (e) {
+      setErr(pesan(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   const hariIni = todayIso()
   const setSel = (pid: string, d: number) => {
     if (!atur) return
     const kini = roster[pid]?.[d] ?? ''
-    const next = URUTAN[(URUTAN.indexOf(kini) + 1) % URUTAN.length]
+    const i = URUTAN.indexOf(kini)
+    const next = URUTAN[i < 0 ? 1 : (i + 1) % URUTAN.length]
     const baris = { ...(roster[pid] ?? {}) }
     if (next) baris[d] = next
     else delete baris[d]
@@ -295,7 +346,7 @@ export function JadwalShift() {
         id: bulan,
         tanggal: `${bulan}-01`,
         shift: 0,
-        data: { roster },
+        data: { ...jadwal?.data, roster },
         createdAt: jadwal?.createdAt ?? Date.now(),
         updatedAt: Date.now(),
         createdBy: jadwal?.createdBy ?? app.session.user?.id ?? null,
@@ -309,7 +360,7 @@ export function JadwalShift() {
       setBusy(false)
     }
   }
-  const jumlah = (d: number, s: Shift) => orang.filter((p) => roster[p.id]?.[d] === String(s)).length
+  const jumlah = (d: number, s: Shift) => orang.filter((p) => masukShift(roster[p.id]?.[d], s, defs)).length
 
   return (
     <div className="flex flex-col gap-space-md">
@@ -317,22 +368,49 @@ export function JadwalShift() {
         <Field label="Bulan" htmlFor="js-bulan">
           <Input id="js-bulan" type="month" value={bulan} onChange={(e) => e.target.value && (setBulan(e.target.value), setEdit(null))} />
         </Field>
-        <div className="flex flex-wrap gap-1.5">
-          {KODE_JADWAL.map((k) => (
-            <span key={k.kode} className={cn('rounded-full px-2.5 py-1 text-[12px] font-semibold', k.kelas)}>
-              {k.kode} = {k.label}
-            </span>
-          ))}
-        </div>
+        {atur && (
+          <label className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'cursor-pointer')}>
+            <Upload aria-hidden="true" />
+            Unggah jadwal (Excel Timeshift)
+            <input
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) void bacaFile(f)
+              }}
+            />
+          </label>
+        )}
+        {jadwal?.data.sumber && (
+          <span className="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
+            <FileSpreadsheet aria-hidden="true" className="size-4" />
+            Dari file {jadwal.data.sumber.file} · diunggah {new Date(jadwal.data.sumber.diunggah).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}
+          </span>
+        )}
+        {dipakai.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {dipakai.map((k) => {
+              const info = kodeInfo(k, defs)!
+              return (
+                <span key={k} className={cn('rounded-full px-2.5 py-1 text-[12px] font-semibold', info.kelas)}>
+                  {info.label}
+                </span>
+              )
+            })}
+          </div>
+        )}
         <span className="text-body-sm text-on-surface-variant">
-          {atur ? 'Ketuk sel untuk berganti: kosong → Shift 1 → 2 → 3 → Libur → Cuti → Izin. Simpan setelah selesai.' : 'Jadwal diatur pengawas / ABH.'} {formatBulanTahun(new Date(`${bulan}-01T00:00:00`))}.
+          {atur ? 'Unggah file jadwal bulanan format Timeshift. Sel dapat diubah dengan diketuk: I → II → III → N1 → O (libur) → C (cuti) → S (sakit/izin) → kosong, lalu simpan.' : 'Jadwal diatur pengawas / ABH.'} {formatBulanTahun(new Date(`${bulan}-01T00:00:00`))}.
         </span>
         <ErrorBox text={error ?? err} />
       </GlassCard>
 
       {!orang.length ? (
         <GlassCard level={1} className="p-space-md text-center text-body-sm text-on-surface-variant">
-          Belum ada personil aktif. Tambahkan di <Link to="/personil" className="font-semibold text-primary">Daftar personil</Link>.
+          Belum ada personil aktif. Unggah file jadwal atau tambahkan di <Link to="/personil" className="font-semibold text-primary">Daftar personil</Link>.
         </GlassCard>
       ) : (
         <GlassCard level={2} className="overflow-x-auto p-0">
@@ -361,7 +439,7 @@ export function JadwalShift() {
                   </td>
                   {hari.map((d) => {
                     const k = roster[p.id]?.[d]
-                    const info = kodeInfo(k)
+                    const info = kodeInfo(k, defs)
                     return (
                       <td key={d} className="border-t border-outline-variant/40 p-0.5 text-center">
                         <button
@@ -369,7 +447,7 @@ export function JadwalShift() {
                           disabled={!atur}
                           aria-label={`${p.nama} tanggal ${d}: ${info?.label ?? 'kosong'}`}
                           onClick={() => setSel(p.id, d)}
-                          className={cn('tabular h-8 w-8 rounded text-[12px] font-bold', info?.kelas ?? 'bg-surface-container-low text-on-surface-variant/40')}
+                          className={cn('tabular h-8 w-9 rounded text-[11px] font-bold', info?.kelas ?? 'bg-surface-container-low text-on-surface-variant/40')}
                         >
                           {k ?? '·'}
                         </button>
@@ -405,6 +483,43 @@ export function JadwalShift() {
           </Button>
         </div>
       )}
+      <Sheet open={!!unggah} onOpenChange={(o) => !o && setUnggah(null)} title="Pratinjau jadwal dari Excel">
+        {unggah && (
+          <div className="flex flex-col gap-space-md">
+            <div className="flex flex-col gap-0.5 text-body-sm text-on-surface-variant">
+              <span className="text-body-md font-bold text-on-surface">{formatBulanTahun(new Date(`${unggah.bulan}-01T00:00:00`))}</span>
+              <span>{unggah.file}</span>
+              <span>
+                {unggah.hasil.length} personil · {unggah.hasil.filter((x) => !x.baru).length} cocok dengan daftar personil · {unggah.hasil.filter((x) => x.baru).length} personil baru akan ditambahkan
+              </span>
+            </div>
+            {unggah.tidakDikenal.length > 0 && (
+              <ErrorBox text={`Kode tanpa keterangan jam: ${unggah.tidakDikenal.join(', ')}. Sel dengan kode ini tidak dihitung bertugas dan tidak dipakai untuk keterlambatan.`} />
+            )}
+            {unggah.bulan === bulan && jadwal && <ErrorBox text="Jadwal bulan ini sudah ada dan akan diganti dengan isi file." />}
+            <GlassCard level={1} className="flex flex-col divide-y divide-outline-variant/40 overflow-hidden">
+              {unggah.hasil.map((x) => {
+                const n = Object.values(x.baris.kode).filter((k) => kodeInfo(k, unggah.data.kode)?.kerja).length
+                return (
+                  <div key={x.personil.id} className="flex items-center gap-space-sm px-space-sm py-1.5 text-body-sm">
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate font-semibold text-on-surface">{x.baris.nama}</span>
+                      <span className="truncate text-xs text-on-surface-variant">
+                        {x.baris.nik || 'tanpa ID'} · {x.baru ? `ditambahkan sebagai ${x.personil.jabatan}` : x.personil.jabatan} · {n} hari kerja
+                      </span>
+                    </span>
+                    {x.baru ? <Pill tone="info">Baru</Pill> : <Pill tone="success">Cocok</Pill>}
+                  </div>
+                )
+              })}
+            </GlassCard>
+            <Button size="lg" disabled={busy} onClick={() => void simpanUnggahan(unggah)}>
+              <Save aria-hidden="true" />
+              Simpan jadwal {formatBulanTahun(new Date(`${unggah.bulan}-01T00:00:00`))}
+            </Button>
+          </div>
+        )}
+      </Sheet>
     </div>
   )
 }
