@@ -16,7 +16,6 @@ import { kepatuhanBulan, type OpsRecord } from '@/lib/ops'
 import { jenisPetty, type PettyRecord } from '@/lib/petty'
 import { acuanD15 } from '@/lib/ringkasan'
 import { currentShift, type Shift } from '@/lib/shift'
-import { rataRata, slaOf } from '@/lib/sla'
 import type { Nozzle, Plan, ReportSummary, Rules } from '@/lib/sop'
 import { takarStatus } from '@/lib/takar'
 import type { Tank } from '@/lib/tank'
@@ -222,7 +221,7 @@ export function kpiOperation(d: DataOperation): Kpi[] {
   out.push({
     id: 'bongkar-normal',
     modul: 'Delivery',
-    label: 'Bongkaran tanpa anomali',
+    label: 'Bongkaran tanpa temuan',
     nilai: fmtPersen(pNormal),
     angka: pNormal,
     arah: 'naik',
@@ -255,22 +254,31 @@ export function kpiOperation(d: DataOperation): Kpi[] {
     ke: '/laporan/bongkaran',
   })
 
-  const sla = rataRata(selesai.map((r) => slaOf(r, d.plans).permintaan))
+  // SLA perjalanan MT: gate out depot sampai MT datang di SPBU (menit), nilai tidak wajar (< 0 atau > 3 hari) diabaikan.
+  const tempuh = selesai
+    .map((r) => {
+      if (!r.tanggalKeluar || !r.jamKeluar || !r.tanggal || !r.jam) return null
+      const m = Math.round((Date.parse(`${r.tanggal}T${r.jam}:00`) - Date.parse(`${r.tanggalKeluar}T${r.jamKeluar}:00`)) / 60000)
+      return Number.isFinite(m) && m >= 0 && m <= 4320 ? m : null
+    })
+    .filter((x): x is number => x !== null)
+  const sla = tempuh.length ? Math.round(tempuh.reduce((a, b) => a + b, 0) / tempuh.length) : null
+  const lewat8 = tempuh.filter((m) => m > 480).length
   out.push({
     id: 'sla',
     modul: 'Delivery',
-    label: 'Rata-rata waktu kirim',
+    label: 'SLA (Gate out – MT datang)',
     nilai: sla === null ? '-' : sla >= 60 ? `${Math.floor(sla / 60)} j ${sla % 60} m` : `${sla} m`,
     angka: sla,
     arah: 'turun',
     satuanDelta: ' mnt',
-    rincian: 'permintaan MS2 → bongkar selesai',
-    target: '≤ 24 jam',
-    status: sla === null ? 'kosong' : sla <= 1440 ? 'ok' : sla <= 1800 ? 'pengingat' : 'anomali',
-    definisi: 'Rata-rata waktu dari permintaan MS2 sampai bongkar selesai untuk bongkaran pada periode ini.',
-    rumus: 'rata-rata (jam bongkar selesai − jam permintaan MS2)',
-    sumber: 'Delivery › Plan Pengiriman & Input Bongkaran',
-    ke: '/plan',
+    rincian: tempuh.length ? `rata-rata ${tempuh.length} bongkaran${lewat8 ? ` · ${lewat8} lebih dari 8 jam` : ''}` : 'belum ada data gate out',
+    target: '≤ 8 jam',
+    status: sla === null ? 'kosong' : sla <= 480 ? 'ok' : sla <= 600 ? 'pengingat' : 'anomali',
+    definisi: 'Rata-rata waktu perjalanan MT dari gate out depot sampai datang di SPBU pada periode ini.',
+    rumus: 'rata-rata (tanggal & jam MT datang − tanggal & jam gate out depot)',
+    sumber: 'Operation › Input Bongkaran (data LO: jam keluar depot & jam datang)',
+    ke: '/laporan/bongkaran',
   })
 
   const takar = d.daily.filter((x): x is TakarRecord => x.kind === 'takar' && dalam((x as TakarRecord).tanggal, periode))
@@ -416,7 +424,7 @@ export function kpiFinance(d: DataFinance): Kpi[] {
       sumber: 'Finance › Petty Cash › Realisasi',
       ke: '/finance/petty/realisasi',
     })
-    const batas = 3 * 86400_000
+    const batas = 1 * 86400_000
     const disetujui = d.petty.filter((r) => r.status === 'Disetujui' && jenisPetty(r) === 'pengadaan' && r.data.keputusan)
     const nilai = disetujui
       .map((r) => {
@@ -429,7 +437,7 @@ export function kpiFinance(d: DataFinance): Kpi[] {
     out.push({
       id: 'settlement',
       modul: 'Finance',
-      label: 'Settlement ≤ 3 hari',
+      label: 'Settlement ≤ 1 hari',
       nilai: fmtPersen(ps),
       angka: ps,
       arah: 'naik',
@@ -437,8 +445,8 @@ export function kpiFinance(d: DataFinance): Kpi[] {
       rincian: `${nilai.filter(Boolean).length} dari ${nilai.length} pengajuan`,
       target: '≥ 90%',
       status: statusMin(ps, 90, 15),
-      definisi: 'Persentase pengajuan pengadaan yang disetujui ABH lalu dibuat settlement (struk & foto barang) paling lambat 3 hari.',
-      rumus: 'settlement ≤ 3 hari ÷ (settlement + belum settlement > 3 hari) × 100%',
+      definisi: 'Persentase pengajuan pengadaan yang disetujui ABH lalu dibuat settlement (struk & foto barang) paling lambat 1 hari.',
+      rumus: 'settlement ≤ 1 hari ÷ (settlement + belum settlement > 1 hari) × 100%',
       sumber: 'Finance › Pengajuan Anggaran',
       ke: '/finance/petty/pengajuan',
     })
@@ -452,7 +460,7 @@ export interface DataHsse {
   apar: KondisiUnit[]
   insiden: InsidenRecord[]
   henti: HentiItem[]
-  /** Kepatuhan guard tour pada periode (null bila tidak terbaca peran ini). */
+  /** Kepatuhan sampling subsidi (guard tour) pada periode (null bila tidak terbaca peran ini). */
   guardTour: { ok: number; total: number } | null
 }
 
@@ -502,7 +510,7 @@ export function kpiHsse(d: DataHsse): Kpi[] {
     out.push({
       id: 'guard',
       modul: 'HSSE',
-      label: 'Kepatuhan guard tour',
+      label: 'Kepatuhan sampling subsidi',
       nilai: fmtPersen(p),
       angka: p,
       arah: 'naik',
@@ -544,6 +552,8 @@ export function kpiHsse(d: DataHsse): Kpi[] {
   })
   const hentiP = d.henti.filter((x) => dalam(x.h.mulai.slice(0, 10), d.periode))
   const r = { kejadian: hentiP.length, aktif: d.henti.filter((x) => !x.h.selesai), totalMenit: hentiP.reduce((n, x) => n + menitHenti(x.h), 0) }
+  const terlama = Math.max(0, ...hentiP.map((x) => menitHenti(x.h)), ...r.aktif.map((x) => menitHenti(x.h)))
+  const lewatHari = [...new Set([...hentiP, ...r.aktif])].filter((x) => menitHenti(x.h) >= 1440).length
   out.push({
     id: 'henti',
     modul: 'HSSE',
@@ -552,9 +562,9 @@ export function kpiHsse(d: DataHsse): Kpi[] {
     angka: r.totalMenit,
     arah: 'turun',
     satuanDelta: ' mnt',
-    rincian: `${r.kejadian} kejadian${r.aktif.length ? `, ${r.aktif.length} masih berhenti` : ''}`,
-    target: '0 jam, tidak ada yang masih berhenti',
-    status: r.aktif.length ? 'anomali' : r.totalMenit > 240 ? 'pengingat' : 'ok',
+    rincian: `${r.kejadian} kejadian${terlama ? ` · terlama ${terlama >= 60 ? `${Math.floor(terlama / 60)} j ${terlama % 60} m` : `${terlama} m`}` : ''}${r.aktif.length ? `, ${r.aktif.length} masih berhenti` : ''}`,
+    target: '< 1 hari per kejadian',
+    status: lewatHari ? 'anomali' : r.aktif.length ? 'pengingat' : 'ok',
     definisi: 'Total lama penyaluran produk dihentikan pada periode ini (downtime).',
     rumus: 'Σ (jam penyaluran kembali − jam mulai berhenti)',
     sumber: 'Operation › Stop Penyaluran',

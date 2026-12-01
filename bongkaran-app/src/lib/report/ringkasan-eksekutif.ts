@@ -54,7 +54,7 @@ export interface RingkasanInput {
   dibuat: Date
   /** Logo HERMES (PNG dataURL). */
   logo?: string
-  bongkar: { jumlah: number; volume: number; anomali: number; produk: { produk: string; volume: number }[] }
+  bongkar: { jumlah: number; volume: number; anomali: number; produk: { produk: string; volume: number; n?: number }[] }
   modul: ModulRingkasan[]
   losses: LossRingkasan[]
   anomali: Anomali[]
@@ -180,7 +180,7 @@ function sorotan(inp: RingkasanInput, semua: { k: Kpi; lalu?: Kpi }[]) {
   if (inp.bongkar.jumlah)
     out.push({
       warna: BIRU,
-      teks: `${fmt(inp.bongkar.jumlah)} bongkaran BBM selesai, ${fmt(inp.bongkar.volume)} L diterima${inp.bongkar.anomali ? `; ${inp.bongkar.anomali} ditutup sebagai anomali` : ''}.`,
+      teks: `${fmt(inp.bongkar.jumlah)} bongkaran BBM selesai, ${fmt(inp.bongkar.volume)} L diterima${inp.bongkar.anomali ? `; ${inp.bongkar.anomali} ditutup dengan temuan` : ''}.`,
     })
   for (const l of inp.losses)
     if (l.n)
@@ -311,16 +311,21 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
       d.rect(px, y, Math.max(0, w - 2), 10, 'F')
       px += w
     })
-    y += 22
-    let lx = M
+    y += 16
+    // Volume per produk: ubin liter, jumlah bongkaran, porsi.
+    const kol = Math.min(5, inp.bongkar.produk.length)
+    const wv = (LEBAR - (kol - 1) * 6) / kol
     inp.bongkar.produk.forEach((p, i) => {
-      const s = `${p.produk} ${Math.round((p.volume / inp.bongkar.volume) * 100)}%`
+      if (i && i % kol === 0) y += 44
+      const x = M + (i % kol) * (wv + 6)
+      L.kotak(x, y, wv, 38, PUTIH, 5, GARIS)
       L.warnaIsi(WP[i % WP.length])
-      d.circle(lx + 4, y - 3, 3.5, 'F')
-      L.teks(s, lx + 11, y, { size: 8.5, warna: TINTA })
-      d.setFontSize(8.5)
-      lx += 11 + d.getTextWidth(aman(s)) + 16
+      d.circle(x + 9, y + 11, 3, 'F')
+      L.teks(p.produk, x + 16, y + 13, { size: 7.5, bold: true, warna: ABU, maxW: wv - 22 })
+      L.teks(`${fmt(p.volume)} L`, x + 8, y + 25, { size: 10, bold: true, warna: TINTA })
+      L.teks(`${p.n ?? 0} bongkar · ${((q) => (q > 0 && q < 1 ? '<1' : Math.round(q)))((p.volume / inp.bongkar.volume) * 100)}%`, x + 8, y + 34, { size: 6.5, warna: ABU })
     })
+    y += 38
     y += 18
   }
 
@@ -461,9 +466,9 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
     L.y += 56
   }
 
-  // ================= Anomali per kategori =================
-  lapor(35, 'Menyusun daftar anomali')
-  L.kepala('Anomali per kategori', `Temuan dari data aplikasi, tingkat tinggi lebih dulu · ${inp.periode}`)
+  // ================= Temuan per kategori =================
+  lapor(35, 'Menyusun daftar temuan')
+  L.kepala('Temuan per kategori', `Dari data aplikasi, tingkat tinggi lebih dulu · ${inp.periode}`)
   // Ringkasan jumlah per kategori.
   const lw = (LEBAR - 4 * 8) / 5
   KATEGORI_ANOMALI.forEach((k, i) => {
@@ -479,13 +484,29 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
   const MAKS_PER_KATEGORI = 25
   for (const k of KATEGORI_ANOMALI) {
     const isi = inp.anomali.filter((a) => a.kategori === k.key)
-    if (!L.muat(60)) L.kepala('Anomali per kategori (lanjutan)', inp.periode)
+    if (!L.muat(60)) L.kepala('Temuan per kategori (lanjutan)', inp.periode)
     L.kotak(M, L.y, LEBAR, 24, NAVY, 6)
-    L.teks(`${k.label} · ${isi.length} anomali`, M + 10, L.y + 16, { size: 10.5, bold: true, warna: PUTIH })
+    L.teks(`${k.label} · ${isi.length} temuan`, M + 10, L.y + 16, { size: 10.5, bold: true, warna: PUTIH })
     L.teks(k.desc, PW - M - 10, L.y + 16, { size: 8, warna: [202, 220, 252], align: 'right' })
     L.y += 30
+    if (k.key === 'Kuantitas') {
+      // Hasil uji tera terbaru tiap nozzle, dikelompokkan per produk.
+      const nz = inp.produk.flatMap((p) => p.nozzle.map((n) => ({ ...n, produk: p.produk })))
+      const wt = (LEBAR - 3 * 6) / 4
+      for (let i = 0; i < nz.length; i += 4) {
+        if (!L.muat(46)) L.kepala('Uji tera terbaru (lanjutan)', inp.periode)
+        nz.slice(i, i + 4).forEach((n, j) => {
+          const x = M + j * (wt + 6)
+          L.kotak(x, L.y, wt, 40, n.status === 'lewat' ? [253, 236, 236] : n.status === 'ok' ? [232, 246, 236] : [244, 245, 248], 5)
+          L.teks(`${n.produk} · Nozzle ${n.nama}`, x + 6, L.y + 11, { size: 7, bold: true, warna: ABU, maxW: wt - 12 })
+          L.teks(n.ml ? `${n.ml} ml${n.tanggal ? ` · ${n.tanggal.split('-').reverse().join('/')}` : ''}` : 'Belum diuji', x + 6, L.y + 23, { size: 8.5, bold: true, warna: n.status === 'lewat' ? MERAH : TINTA })
+          L.teks(n.sertifikatSampai ? `Tera s/d ${n.sertifikatSampai.split('-').reverse().join('/')}` : 'Sertifikat belum diisi', x + 6, L.y + 34, { size: 6.5, warna: n.sertifikat === 'lewat' ? MERAH : ABU })
+        })
+        L.y += 46
+      }
+    }
     if (!isi.length) {
-      L.teks('Tidak ada anomali pada periode ini.', M + 12, L.y + 10, { size: 9, warna: HIJAU })
+      L.teks('Tidak ada temuan pada periode ini.', M + 12, L.y + 10, { size: 9, warna: HIJAU })
       L.y += 24
       continue
     }
@@ -493,18 +514,18 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
       const nJ = L.baris(a.judul, 300, 9)
       const nD = L.baris(a.detail, 300, 7.5)
       const h = Math.max(26, 8 + nJ * 11 + nD * 9)
-      if (!L.muat(h)) L.kepala(`Anomali ${k.key} (lanjutan)`, inp.periode)
+      if (!L.muat(h)) L.kepala(`Temuan ${k.label} (lanjutan)`, inp.periode)
       if (idx % 2 === 0) L.kotak(M, L.y, LEBAR, h, [250, 251, 253], 0)
       L.warnaIsi(a.tingkat === 'tinggi' ? MERAH : KUNING)
       d.circle(M + 9, L.y + 10, 3.2, 'F')
       L.teks(a.tanggal ? a.tanggal.split('-').reverse().join('/') : '-', M + 18, L.y + 12, { size: 8, warna: ABU })
-      L.teks(a.sub, M + 80, L.y + 12, { size: 7.5, bold: true, warna: ABU, maxW: 90 })
+      L.teks(a.produk ?? a.sub, M + 80, L.y + 12, { size: a.produk ? 8.5 : 7.5, bold: true, warna: a.produk ? NAVY : ABU, maxW: 90 })
       L.teks(a.judul, M + 180, L.y + 12, { size: 9, bold: true, maxW: 300 })
       L.teks(a.detail, M + 180, L.y + 12 + nJ * 11, { size: 7.5, warna: ABU, maxW: 300 })
       L.y += h
     })
     if (isi.length > MAKS_PER_KATEGORI) {
-      L.teks(`+${isi.length - MAKS_PER_KATEGORI} anomali lainnya, lihat menu Executive Summary di aplikasi`, M + 12, L.y + 12, { size: 8, warna: ABU })
+      L.teks(`+${isi.length - MAKS_PER_KATEGORI} temuan lainnya, lihat menu Executive Summary di aplikasi`, M + 12, L.y + 12, { size: 8, warna: ABU })
       L.y += 18
     }
     L.y += 12
@@ -615,7 +636,7 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
     }
     for (const l of inp.losses) {
       if (!l.n) continue
-      const top = l.top.slice(0, 8)
+      const top = l.top.slice(0, 10)
       const hBlok = 52 + top.length * 30
       if (!L.muat(hBlok)) L.kepala('Losses per supir MT (lanjutan)', inp.periode)
       L.kotak(M, L.y, LEBAR, hBlok, PUTIH, 8, GARIS)

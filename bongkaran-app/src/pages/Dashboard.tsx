@@ -124,10 +124,10 @@ type PilihanDashboard = { value: JenisDashboard; label: string; pendek: string; 
 function pilihanDashboard(role: string | null): PilihanDashboard[] {
   const op: PilihanDashboard = { value: 'operation', label: 'Operation', pendek: 'Operation', sub: 'Bongkaran, kualitas, stok & perawatan', icon: Fuel, nada: 'from-[#0050cb] to-[#2a78d6]' }
   const sales: PilihanDashboard = { value: 'sales', label: 'Sales & Finance', pendek: 'Sales', sub: 'Penjualan, closing & petty cash', icon: TrendingUp, nada: 'from-[#00694a] to-[#1baf7a]' }
-  const hsse: PilihanDashboard = { value: 'hsse', label: 'HSSE', pendek: 'HSSE', sub: 'APAR, insiden, guard tour & stop penyaluran', icon: ShieldCheck, nada: 'from-[#9a3412] to-[#eb6834]' }
+  const hsse: PilihanDashboard = { value: 'hsse', label: 'HSSE', pendek: 'HSSE', sub: 'APAR, insiden, sampling subsidi & stop penyaluran', icon: ShieldCheck, nada: 'from-[#9a3412] to-[#eb6834]' }
   if (role === 'abh') return [op, sales, hsse]
   if (role === 'admin') return [sales]
-  if (role === 'security') return [{ value: 'security', label: 'Security', pendek: 'Security', sub: 'Guard tour, bongkaran & LO', icon: ScanEye, nada: 'from-[#3b2a9e] to-[#6250d6]' }, hsse]
+  if (role === 'security') return [{ value: 'security', label: 'Security', pendek: 'Security', sub: 'Sampling subsidi, bongkaran & LO', icon: ScanEye, nada: 'from-[#3b2a9e] to-[#6250d6]' }, hsse]
   if (role === 'cs') return [{ value: 'cs', label: 'Housekeeping', pendek: 'Housekeeping', sub: 'Progres & kepatuhan kebersihan', icon: BrushCleaning, nada: 'from-[#00694a] to-[#1baf7a]' }]
   return [op, hsse]
 }

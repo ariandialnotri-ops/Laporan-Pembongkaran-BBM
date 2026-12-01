@@ -1,5 +1,5 @@
 /**
- * Daftar anomali Executive Summary, dikelompokkan per kategori utama:
+ * Daftar temuan Executive Summary, dikelompokkan per kategori utama:
  * Kualitas (kualitas harian, pasca penerimaan, kaleng sample), Kuantitas (uji tera / takaran),
  * HSSE (laporan kejadian & kerusakan, pengecekan APAR/APAB), Finance (laporan sales/closing, petty cash),
  * Operation (losses, kepatuhan housekeeping & perawatan, pembongkaran). Hanya fakta dari data aplikasi.
@@ -35,6 +35,8 @@ export interface Anomali {
   kategori: KategoriAnomali
   /** Sub kategori, mis. "Kualitas harian". */
   sub: string
+  /** Produk terkait (temuan Kualitas). */
+  produk?: string
   tanggal: string
   judul: string
   detail: string
@@ -76,19 +78,21 @@ export function daftarAnomali(d: DataAnomali): Anomali[] {
       if (!d15 || !ref) continue
       const sel = d15.value - ref.d15
       if (Math.abs(sel) > tol + 1e-9)
-        out.push({ kategori: 'Kualitas', sub: 'Kualitas harian', tanggal: r.tanggal, judul: `Density ${k.produk} di luar toleransi`, detail: `D15 ${fmtD(d15.value)} vs acuan ${fmtD(ref.d15)} (selisih ${bertanda(sel, 4)}; toleransi ±${fmtD(tol)})`, tingkat: 'tinggi', ke: '/laporan/kualitas' })
+        out.push({ kategori: 'Kualitas', sub: 'Kualitas harian', produk: k.produk, tanggal: r.tanggal, judul: `Density ${k.produk} di luar toleransi`, detail: `D15 ${fmtD(d15.value)} vs acuan ${fmtD(ref.d15)} (selisih ${bertanda(sel, 4)}; toleransi ±${fmtD(tol)})`, tingkat: 'tinggi', ke: '/laporan/kualitas' })
     }
   }
   const selesai = d.reports.filter((r) => r.status !== 'draft' && dalam(r.tanggal))
   for (const r of selesai) {
     if (r.sample2Jam && r.sample2Jam.ok === false)
-      out.push({ kategori: 'Kualitas', sub: 'Pasca penerimaan', tanggal: r.sample2Jam.tanggal || r.tanggal, judul: `Uji pasca penerimaan ${r.produk} tidak sesuai`, detail: `${r.nopol || 'MT'} · selisih D15 ${r.sample2Jam.selisih !== null ? bertanda(r.sample2Jam.selisih, 4) : '-'} terhadap dokumen depot`, tingkat: 'tinggi', ke: `/sample/${encodeURIComponent(r.id)}` })
+      out.push({ kategori: 'Kualitas', sub: 'Pasca penerimaan', produk: r.produk, tanggal: r.sample2Jam.tanggal || r.tanggal, judul: `Uji pasca penerimaan ${r.produk} tidak sesuai`, detail: `${r.nopol || 'MT'} · selisih D15 ${r.sample2Jam.selisih !== null ? bertanda(r.sample2Jam.selisih, 4) : '-'} terhadap dokumen depot`, tingkat: 'tinggi', ke: `/sample/${encodeURIComponent(r.id)}` })
     if (r.densityAnomaly || r.densityOk === false)
-      out.push({ kategori: 'Kualitas', sub: 'Kaleng sample', tanggal: r.tanggal, judul: `Density sample MT ${r.produk} tidak sesuai`, detail: `${r.nopol || 'MT'} · D15 ${r.d15 !== null ? fmtD(r.d15) : '-'} vs depot ${r.d15Depot !== null ? fmtD(r.d15Depot) : '-'}`, tingkat: 'tinggi', ke: '/kaleng' })
+      out.push({ kategori: 'Kualitas', sub: 'Kaleng sample', produk: r.produk, tanggal: r.tanggal, judul: `Density sample MT ${r.produk} tidak sesuai`, detail: `${r.nopol || 'MT'} · D15 ${r.d15 !== null ? fmtD(r.d15) : '-'} vs depot ${r.d15Depot !== null ? fmtD(r.d15Depot) : '-'}`, tingkat: 'tinggi', ke: '/kaleng' })
   }
-  const belumPasca = selesai.filter((r) => r.status === 'selesai' && !r.sample2Jam).length
-  if (belumPasca)
-    out.push({ kategori: 'Kualitas', sub: 'Pasca penerimaan', tanggal: d.sampai, judul: `${belumPasca} penerimaan belum diuji pasca penerimaan`, detail: `Dari ${selesai.length} bongkaran selesai pada periode`, tingkat: 'sedang', ke: '/sample' })
+  for (const produk of [...new Set(selesai.map((r) => r.produk).filter(Boolean))]) {
+    const xs = selesai.filter((r) => r.produk === produk)
+    const belum = xs.filter((r) => r.status === 'selesai' && !r.sample2Jam).length
+    if (belum) out.push({ kategori: 'Kualitas', sub: 'Pasca penerimaan', produk, tanggal: d.sampai, judul: `${belum} penerimaan ${produk} belum diuji pasca penerimaan`, detail: `Dari ${xs.length} bongkaran ${produk} selesai pada periode`, tingkat: 'sedang', ke: '/sample' })
+  }
 
   // ================= KUANTITAS (uji tera) =================
   const takar = d.daily.filter((x): x is TakarRecord => x.kind === 'takar' && dalam((x as TakarRecord).tanggal))
@@ -132,13 +136,17 @@ export function daftarAnomali(d: DataAnomali): Anomali[] {
 
   // ================= BONGKARAN & LOSSES / OPERATION =================
   const { trips: tTrans, tidakWajar } = tripLoss(d.reports, (r) => dalam(r.tanggal), 'transport')
-  for (const t of tTrans) {
+  // Hanya 10 transport loss & 10 discharge loss terbesar yang melewati batas.
+  const transLewat = tTrans.filter((t) => t.r.volumeDO && t.nilai < -0.0015 * t.r.volumeDO).sort((a, b) => a.nilai - b.nilai).slice(0, 10)
+  for (const t of transLewat) {
     const batas = t.r.volumeDO ? -0.0015 * t.r.volumeDO : null
     if (batas !== null && t.nilai < batas)
       out.push({ kategori: 'Losses', sub: 'Losses', tanggal: t.r.tanggal, judul: `Transport loss ${bertanda(t.nilai, 0, ' L')} melewati batas`, detail: `${t.r.namaDriver || '-'} · ${tampilNopol(kunciNopol(t.r.nopol))} · ${t.r.produk} · batas ${bertanda(batas, 0, ' L')}`, tingkat: 'tinggi', ke: '/losses' })
   }
   const { trips: tDis } = tripLoss(d.reports, (r) => dalam(r.tanggal), 'discharge')
-  for (const t of tDis) {
+  const pctDis = (t: (typeof tDis)[number]) => (t.r.volumeDO ? (t.nilai / t.r.volumeDO) * 100 : 0)
+  const disLewat = tDis.filter((t) => t.r.volumeDO && pctDis(t) < BATAS_DISCHARGE_PCT).sort((a, b) => pctDis(a) - pctDis(b)).slice(0, 10)
+  for (const t of disLewat) {
     const pct = t.r.volumeDO ? (t.nilai / t.r.volumeDO) * 100 : null
     if (pct !== null && pct < BATAS_DISCHARGE_PCT)
       out.push({ kategori: 'Losses', sub: 'Losses', tanggal: t.r.tanggal, judul: `Discharge loss ${bertanda(t.nilai, 0, ' L')} (${bertanda(pct, 2, '%')} DO)`, detail: `${t.r.nopol || 'MT'} · ${t.r.produk} · batas ${String(BATAS_DISCHARGE_PCT).replace('.', ',')}% volume DO`, tingkat: pct < BATAS_DISCHARGE_PCT * 2 ? 'tinggi' : 'sedang', ke: '/losses' })
@@ -167,7 +175,7 @@ export function daftarAnomali(d: DataAnomali): Anomali[] {
     }
 
   for (const r of selesai.filter((x) => x.status === 'anomali'))
-    out.push({ kategori: 'Losses', sub: 'Pembongkaran', tanggal: r.tanggal, judul: `Bongkaran ${r.produk} ditutup sebagai anomali`, detail: `${r.nopol || 'MT'}${r.noLOs.length ? ` · LO ${r.noLOs.join(', ')}` : ''}`, tingkat: 'tinggi', ke: `/input/${encodeURIComponent(r.id)}` })
+    out.push({ kategori: 'Losses', sub: 'Pembongkaran', tanggal: r.tanggal, judul: `Bongkaran ${r.produk} ditutup dengan temuan`, detail: `${r.nopol || 'MT'}${r.noLOs.length ? ` · LO ${r.noLOs.join(', ')}` : ''}`, tingkat: 'tinggi', ke: `/input/${encodeURIComponent(r.id)}` })
   const kemarin = d.hariIni
   for (const r of d.reports.filter((x) => x.status === 'draft' && dalam(x.tanggal) && x.tanggal < kemarin))
     out.push({ kategori: 'Losses', sub: 'Pembongkaran', tanggal: r.tanggal, judul: `Bongkaran ${r.produk || ''} belum diselesaikan`, detail: `${r.nopol || 'MT'} · masih draft (langkah ${r.doneCount}/14)`, tingkat: 'sedang', ke: `/input/${encodeURIComponent(r.id)}` })

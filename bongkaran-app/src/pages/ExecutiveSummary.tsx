@@ -39,7 +39,7 @@ async function logoPng() {
 
 /**
  * Menu Executive Summary: ringkasan seluruh dashboard untuk periode terpilih — kualitas per produk & uji tera per
- * nozzle, status APAR/APAB, tren discharge loss, anomali per kategori — dan unduhan PDF.
+ * nozzle, status APAR/APAB, tren discharge loss, temuan per kategori — dan unduhan PDF.
  */
 export function ExecutiveSummary() {
   const app = useApp()
@@ -64,6 +64,17 @@ export function ExecutiveSummary() {
   const apar = useMemo(() => (app.loaded ? statusApar(dasar) : []), [app.loaded, dasar])
   const stop = useMemo(() => (app.loaded ? stopPerProduk(dasar) : []), [app.loaded, dasar])
   const tren = useMemo(() => trenDischarge(app.reports, titikPeriode(periode)), [app.reports, periode])
+  const volume = useMemo(() => {
+    const xs = app.reports.filter((r) => r.status !== 'draft' && r.tanggal >= periode.dari && r.tanggal <= periode.sampai)
+    const m = new Map<string, { volume: number; n: number }>()
+    for (const r of xs) {
+      const v = r.terimaAktual ?? r.volumeDO ?? 0
+      const x = m.get(r.produk || '-') ?? { volume: 0, n: 0 }
+      m.set(r.produk || '-', { volume: x.volume + v, n: x.n + 1 })
+    }
+    const produk = [...m.entries()].map(([produk, x]) => ({ produk, volume: Math.round(x.volume), n: x.n })).sort((a, b) => b.volume - a.volume)
+    return { total: Math.round([...m.values()].reduce((n, x) => n + x.volume, 0)), produk }
+  }, [app.reports, periode])
 
   if (!app.loaded) return <Loading />
 
@@ -83,12 +94,10 @@ export function ExecutiveSummary() {
         const dalam = (t: string) => t >= periode.dari && t <= periode.sampai
         const selesai = app.reports.filter((r) => r.status !== 'draft' && dalam(r.tanggal))
         const vol = (r: (typeof selesai)[number]) => r.terimaAktual ?? r.volumeDO ?? 0
-        const perProduk = new Map<string, number>()
-        for (const r of selesai) perProduk.set(r.produk || '-', (perProduk.get(r.produk || '-') ?? 0) + vol(r))
         const losses = (['transport', 'discharge'] as const).map((jenis) => {
           const { trips } = tripLoss(app.reports, (r) => dalam(r.tanggal), jenis)
           const ring = ringkasLoss(trips)
-          return { judul: jenis === 'transport' ? 'Transport loss' : 'Discharge loss', total: ring.total, pct: ring.pct, n: ring.n, nLoss: ring.nLoss, top: grupLoss(trips, 'supir').filter((g) => g.total < 0).slice(0, 8) }
+          return { judul: jenis === 'transport' ? 'Transport loss' : 'Discharge loss', total: ring.total, pct: ring.pct, n: ring.n, nLoss: ring.nLoss, top: grupLoss(trips, 'supir').filter((g) => g.total < 0).slice(0, 10) }
         })
         const { buatRingkasanEksekutif } = await import('@/lib/report/ringkasan-eksekutif')
         const spbu = app.settings.namaSpbu || 'SPBU'
@@ -102,7 +111,7 @@ export function ExecutiveSummary() {
               jumlah: selesai.length,
               volume: selesai.reduce((a, r) => a + vol(r), 0),
               anomali: selesai.filter((r) => r.status === 'anomali').length,
-              produk: [...perProduk.entries()].map(([produk, volume]) => ({ produk, volume })).sort((a, b) => b.volume - a.volume),
+              produk: volume.produk,
             },
             modul: [...pakai('Operation, Delivery & Kualitas', op), ...pakai('HSSE', hsse)],
             losses,
@@ -144,7 +153,7 @@ export function ExecutiveSummary() {
           </div>
           <div className="grid grid-cols-3 gap-space-xs">
             <KacaAngka label="Skor KPI" nilai={skor === null ? '-' : `${skor}%`} sub={`${hitung('ok')} dari ${dinilai} capai target`} />
-            <KacaAngka label="Anomali" nilai={String(anomali.length)} sub={`${anomali.filter((a) => a.tingkat === 'tinggi').length} tingkat tinggi`} />
+            <KacaAngka label="Temuan" nilai={String(anomali.length)} sub={`${anomali.filter((a) => a.tingkat === 'tinggi').length} tingkat tinggi`} />
             <KacaAngka label="APAR/APAB" nilai={`${apar.filter((u) => u.status === 'sesuai').length}/${apar.length}`} sub="unit sesuai" />
           </div>
           <PilihPeriode value={periode} onChange={setPeriode} className="w-full" />
@@ -174,6 +183,35 @@ export function ExecutiveSummary() {
           )
         })}
       </div>
+
+      {kategori === 'semua' && (
+        <section className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-body-lg font-bold text-on-surface">Volume BBM diterima</h2>
+            <span className="tabular text-body-sm font-bold text-on-surface">{volume.total.toLocaleString('id-ID')} L</span>
+          </div>
+          {volume.produk.length ? (
+            <div className="grid grid-cols-2 gap-space-xs sm:grid-cols-3 lg:grid-cols-5">
+              {volume.produk.map((x, i) => (
+                <div key={x.produk} className="flex flex-col gap-0.5 rounded-xl bg-surface-container-low px-space-sm py-space-xs">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-on-surface-variant">
+                    <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: warnaProduk(x.produk, i) }} />
+                    {x.produk}
+                  </span>
+                  <span className="tabular text-body-lg font-bold text-on-surface">
+                    {x.volume.toLocaleString('id-ID')} <span className="text-xs font-semibold text-on-surface-variant">L</span>
+                  </span>
+                  <span className="text-xs text-on-surface-variant">
+                    {x.n} bongkaran · {porsi(x.volume, volume.total)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Kosong teks="Belum ada bongkaran selesai pada periode ini." />
+          )}
+        </section>
+      )}
 
       {tampil('Kualitas') && (
         <Bagian kat="Kualitas" n={anomali.filter((a) => a.kategori === 'Kualitas').length}>
@@ -289,7 +327,7 @@ function Bagian({ kat, n, children }: { kat: KategoriAnomali; n: number; childre
           <h2 className="text-body-lg font-bold text-on-surface">{k.label}</h2>
           <span className="truncate text-xs text-on-surface-variant">{k.desc}</span>
         </span>
-        <span className={cn('tabular shrink-0 rounded-full px-2.5 py-1 text-xs font-bold', n ? 'bg-error-container text-on-error-container' : 'bg-emerald-50 text-emerald-700')}>{n ? `${n} anomali` : 'Nihil'}</span>
+        <span className={cn('tabular shrink-0 rounded-full px-2.5 py-1 text-xs font-bold', n ? 'bg-error-container text-on-error-container' : 'bg-emerald-50 text-emerald-700')}>{n ? `${n} temuan` : 'Nihil'}</span>
       </div>
       {children}
     </section>
@@ -373,7 +411,7 @@ function DaftarAnomali({ isi }: { isi: Anomali[] }) {
     return (
       <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-space-sm py-2.5 text-body-sm font-semibold text-emerald-800">
         <CircleCheck aria-hidden="true" className="size-4" />
-        Tidak ada anomali pada periode ini.
+        Tidak ada temuan pada periode ini.
       </div>
     )
   return (
@@ -383,6 +421,7 @@ function DaftarAnomali({ isi }: { isi: Anomali[] }) {
           <li key={i}>
             <Link to={a.ke} className="flex min-h-12 items-start gap-space-sm py-2 active:bg-surface-container-low">
               <span aria-hidden="true" className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', a.tingkat === 'tinggi' ? 'bg-error' : 'bg-amber-400')} />
+              {a.produk && <span className="mt-0.5 w-24 shrink-0 truncate rounded-md bg-surface-container-high px-2 py-0.5 text-center text-xs font-bold text-on-surface">{a.produk}</span>}
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-body-sm font-semibold text-on-surface">{a.judul}</span>
                 <span className="text-xs text-on-surface-variant">
@@ -415,4 +454,10 @@ function KacaAngka({ label, nilai, sub }: { label: string; nilai: string; sub: s
       <span className="truncate text-[11px] text-white/70">{sub}</span>
     </div>
   )
+}
+
+/** Porsi volume: di bawah 1% ditulis "<1%" agar tidak terbaca nol. */
+const porsi = (v: number, total: number) => {
+  const p = total ? (v / total) * 100 : 0
+  return p > 0 && p < 1 ? '<1%' : `${Math.round(p)}%`
 }

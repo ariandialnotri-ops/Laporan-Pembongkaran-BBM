@@ -144,7 +144,7 @@ export function KartuGuardTour({ className, periode }: { className?: string; per
   const app = useApp()
   const hariIni = todayIso()
   const kini = slotKini()
-  const dari = periode?.dari ?? todayIso(addDays(new Date(`${kini.tanggal}T00:00:00`), -6))
+  const dari = periode?.dari ?? `${kini.tanggal.slice(0, 8)}01`
   const sampai = periode && periode.sampai < kini.tanggal ? periode.sampai : kini.tanggal
   const kunci = `${app.spbuId}|${dari}|${hariIni}`
   const [hasil, setHasil] = useState<{ kunci: string; recs: GtsRecord[] } | null>(null)
@@ -167,14 +167,14 @@ export function KartuGuardTour({ className, periode }: { className?: string; per
   const ok = patuh.reduce((a, h) => a + h.sudah, 0)
   const hari = patuh.find((h) => h.t === kini.tanggal) ?? patuh[patuh.length - 1]
   return (
-      <Kartu icon={ScanEye} judul="Kepatuhan guard tour (sampling JBT/JBKP)" sub={`Slot 2 jam lengkap JBT & JBKP, ${periode ? 'rata-rata periode filter' : '7 hari terakhir'}`} ke="/gts" aksi="Sampling" className={className}>
+      <Kartu icon={ScanEye} judul="Kepatuhan sampling subsidi (JBT/JBKP)" sub={`Slot 2 jam lengkap JBT & JBKP, ${periode ? 'rata-rata periode filter' : 'rata-rata bulan ini'}`} ke="/gts" aksi="Sampling" className={className}>
         {gts === null ? (
           <span className="text-body-sm text-on-surface-variant">Memuat…</span>
         ) : (
           <>
             <Angka
               items={[
-                [periode ? 'Kepatuhan periode' : 'Kepatuhan 7 hari', `${tot ? Math.round((ok / tot) * 100) : 0}%`, tot > 0 && ok / tot < 0.9],
+                [periode ? 'Kepatuhan periode' : 'Kepatuhan bulan ini', `${tot ? Math.round((ok / tot) * 100) : 0}%`, tot > 0 && ok / tot < 0.9],
                 ['Hari ini', `${hari.sudah}/${hari.dinilai}`, hari.sudah < hari.dinilai],
                 ['Slot terlewat', hari.st.filter((x) => x === 'terlewat').length, hari.st.includes('terlewat')],
               ]}
