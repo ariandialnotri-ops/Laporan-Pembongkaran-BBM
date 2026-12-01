@@ -1,5 +1,5 @@
 /**
- * Executive Summary dashboard (PDF A4 tegak): ringkasan seluruh dashboard pada periode terpilih —
+ * Executive Summary dashboard (PDF A4 horizontal): ringkasan seluruh dashboard pada periode terpilih —
  * scorecard status KPI, sorotan otomatis, angka bongkaran & losses, tabel KPI per modul dengan perubahan dan
  * garis tren, ranking losses per supir, serta daftar tindak lanjut. Semua digambar vektor (tajam saat dicetak).
  */
@@ -9,6 +9,7 @@ import type { GrupLoss } from '@/lib/losses'
 import { BATAS_DISCHARGE_PCT, KATEGORI_ANOMALI, type Anomali, type KualitasProduk, type StatusAparUnit, type StopProduk } from '@/lib/anomali'
 import type { Lapor } from '@/lib/ekspor'
 import type { ProfilSpbu } from '@/lib/profil-spbu'
+import { kodeProduk, warnaProduk } from '@/lib/warna-produk'
 
 type RGB = [number, number, number]
 const NAVY: RGB = [11, 42, 107]
@@ -23,8 +24,8 @@ const GARIS: RGB = [213, 221, 234]
 const LATAR: RGB = [244, 247, 251]
 const PUTIH: RGB = [255, 255, 255]
 
-const PW = 595.28
-const PH = 841.89
+const PW = 841.89
+const PH = 595.28
 const M = 36
 const LEBAR = PW - M * 2
 const BAWAH = PH - 44
@@ -181,7 +182,7 @@ function delta(k: Kpi, lalu?: Kpi) {
 }
 
 class Lembar {
-  doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: true })
+  doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4', compress: true })
   y = M
   halaman = 0
   judul: string
@@ -344,74 +345,14 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
   L.teks(`Dibuat ${tgl(inp.dibuat)}`, PW - M - 6, 132, { size: 8.5, warna: [214, 228, 252], align: 'right' })
   L.teks('One Ecosystem. Every Operation. Total Control.', PW - M - 6, 56, { size: 8.5, warna: [214, 228, 252], align: 'right' })
 
-  // Profil SPBU: fasilitas, man power, produk, komposisi BBK vs BBM, metrologi, tangki.
-  let y = 200
-  const pf = inp.profil
+  let y = 202
   const tglId = (t: string) => t.split('-').reverse().join('/')
-  L.teks('Profil SPBU', M, y, { size: 12, bold: true, warna: NAVY })
-  y += 10
-  const ubin = (x: number, w: number, label: string, nilai: string, sub: string, ik: NamaIkon, warn = false) => {
-    L.kotak(x, y, w, 44, PUTIH, 7, GARIS)
-    L.teks(label, x + 10, y + 13, { size: 7.5, warna: ABU, maxW: w - 40 })
-    L.teks(nilai, x + 10, y + 29, { size: 12, bold: true, warna: warn ? MERAH : TINTA, maxW: w - 40 })
-    if (sub) L.teks(sub, x + 10, y + 39, { size: 6.5, warna: ABU, maxW: w - 34 })
-    ikon(d, ik, x + w - 18, y + 17, 10, warn ? MERAH : BIRU)
-  }
-  const baris4 = (LEBAR - 3 * 8) / 4
-  ubin(M, baris4, 'Pulau pompa', String(pf.pulau || '-'), '', 'pulau')
-  ubin(M + (baris4 + 8), baris4, 'Dispenser', String(pf.dispenser || '-'), '', 'pompa')
-  ubin(M + 2 * (baris4 + 8), baris4, 'Nozzle', String(pf.nozzle || '-'), '', 'nozzle')
-  ubin(M + 3 * (baris4 + 8), baris4, 'Operator', String(pf.operator), `${pf.manPower.length} man power aktif`, 'orang')
-  y += 50
-  const baris3 = (LEBAR - 2 * 8) / 3
-  ubin(M, baris3, 'Tera metrologi berlaku s/d', pf.metrologi.sampai ? tglId(pf.metrologi.sampai) : 'Belum diisi', pf.metrologi.lewat ? `${pf.metrologi.lewat} nozzle lewat masa berlaku` : pf.metrologi.belum ? `${pf.metrologi.belum} nozzle belum diisi` : `${pf.metrologi.total} nozzle (paling awal habis)`, 'lencana', !!pf.metrologi.lewat || !pf.metrologi.sampai)
-  L.kotak(M + baris3 + 8, y, baris3, 44, PUTIH, 7, GARIS)
-  L.teks(`Produk dijual (${pf.produk.length})`, M + baris3 + 18, y + 13, { size: 7.5, warna: ABU })
-  L.teks(pf.produk.join(', ') || '-', M + baris3 + 18, y + 25, { size: 7.5, bold: true, maxW: baris3 - 44 })
-  ikon(d, 'tetes', M + 2 * baris3 + 8 - 18, y + 17, 10, BIRU)
-  const xk = M + 2 * (baris3 + 8)
-  L.kotak(xk, y, baris3, 44, PUTIH, 7, GARIS)
-  L.teks('Komposisi BBK vs BBM', xk + 10, y + 13, { size: 7.5, warna: ABU })
-  ikon(d, 'pai', xk + baris3 - 18, y + 17, 10, BIRU)
-  if (pf.komposisi) {
-    const tk = pf.komposisi.bbk + pf.komposisi.bbm
-    const wbar = baris3 - 46
-    const wbk = (pf.komposisi.bbk / tk) * wbar
-    L.warnaIsi([42, 120, 214])
-    d.rect(xk + 10, y + 19, Math.max(0, wbk - 1), 6, 'F')
-    L.warnaIsi([237, 161, 0])
-    d.rect(xk + 10 + wbk, y + 19, Math.max(0, wbar - wbk), 6, 'F')
-    L.teks(`BBK ${Math.round((pf.komposisi.bbk / tk) * 100)}% · ${fmt(pf.komposisi.bbk)} L`, xk + 10, y + 33, { size: 6.5, bold: true, warna: [42, 120, 214] })
-    L.teks(`BBM ${Math.round((pf.komposisi.bbm / tk) * 100)}% · ${fmt(pf.komposisi.bbm)} L`, xk + 10, y + 41, { size: 6.5, bold: true, warna: [190, 125, 0] })
-  } else L.teks('Belum ada bongkaran selesai', xk + 10, y + 28, { size: 8, warna: ABU })
-  y += 50
-  // Kalibrasi & tank cleaning per tangki.
-  const nT = pf.tangki.length
-  const ht = 22 + Math.max(1, nT) * 13
-  L.kotak(M, y, LEBAR, ht, PUTIH, 7, GARIS)
-  ikon(d, 'tangki', M + 16, y + 12, 8, BIRU)
-  const kx = [M + 30, M + 250, M + 380]
-  L.teks('Tangki', kx[0], y + 15, { size: 7.5, bold: true, warna: ABU })
-  ikon(d, 'meter', kx[1] - 7, y + 12, 4.5, ABU, false)
-  L.teks('Kalibrasi terakhir', kx[1], y + 15, { size: 7.5, bold: true, warna: ABU })
-  ikon(d, 'tangki', kx[2] - 7, y + 12, 4.5, ABU, false)
-  L.teks('Tank cleaning terakhir', kx[2], y + 15, { size: 7.5, bold: true, warna: ABU })
-  let ty = y + 29
-  if (!nT) L.teks('Belum ada data tangki.', kx[0], ty, { size: 8, warna: ABU })
-  for (const t of pf.tangki) {
-    L.warnaGaris(GARIS)
-    d.setLineWidth(0.4)
-    d.line(M + 10, ty - 9, PW - M - 10, ty - 9)
-    L.teks(`${t.nama} · ${t.produk}`, kx[0], ty, { size: 8, bold: true })
-    L.teks(t.kalibrasi ? tglId(t.kalibrasi) : 'Belum diisi', kx[1], ty, { size: 8, bold: true, warna: t.kalibrasi ? TINTA : MERAH })
-    L.teks(t.cleaning ? tglId(t.cleaning) : 'Belum diisi', kx[2], ty, { size: 8, bold: true, warna: t.cleaning ? TINTA : MERAH })
-    ty += 13
-  }
-  y += ht
-  y += 18
-
-  // Scorecard status KPI
+  // Status KPI (kiri) dan angka utama (kanan) dalam satu baris.
+  const wl = LEBAR * 0.44
+  const xr = M + wl + 18
+  const wr = LEBAR - wl - 18
   L.teks('Status KPI periode ini', M, y, { size: 12, bold: true, warna: NAVY })
+  L.teks('Angka utama', xr, y, { size: 12, bold: true, warna: NAVY })
   y += 12
   const kartu: [StatusKpi, string][] = [
     ['ok', 'Capai target'],
@@ -419,45 +360,40 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
     ['anomali', 'Di bawah target'],
     ['kosong', 'Belum ada data'],
   ]
-  const lk = (LEBAR - 3 * 10) / 4
+  const lk = (wl - 3 * 8) / 4
   kartu.forEach(([st, label], i) => {
-    const x = M + i * (lk + 10)
-    L.kotak(x, y, lk, 50, PUTIH, 8, GARIS)
+    const x = M + i * (lk + 8)
+    L.kotak(x, y, lk, 58, PUTIH, 8, GARIS)
     L.warnaIsi(WARNA_STATUS[st])
-    d.circle(x + 14, y + 15, 4, 'F')
-    L.teks(label, x + 24, y + 18, { size: 8.5, warna: ABU })
-    L.teks(String(hitung(st)), x + 12, y + 41, { size: 20, bold: true, warna: st === 'kosong' ? ABU : WARNA_STATUS[st] })
-    L.teks('KPI', x + 12 + d.getTextWidth(String(hitung(st))) + 6, y + 41, { size: 9, warna: ABU })
+    d.circle(x + 12, y + 15, 3.5, 'F')
+    L.teks(label, x + 20, y + 18, { size: 7.5, warna: ABU, maxW: lk - 24 })
+    L.teks(String(hitung(st)), x + 10, y + 46, { size: 20, bold: true, warna: st === 'kosong' ? ABU : WARNA_STATUS[st] })
+    L.teks('KPI', x + 10 + d.getTextWidth(String(hitung(st))) + 5, y + 46, { size: 8.5, warna: ABU })
   })
-  y += 58
-  // Bilah komposisi status (identitas juga di label kartu, tidak hanya warna).
-  const total = semua.length || 1
-  let bx = M
-  for (const [st] of kartu) {
-    const w = (hitung(st) / total) * LEBAR
-    if (w <= 0) continue
-    L.warnaIsi(WARNA_STATUS[st])
-    d.rect(bx, y, Math.max(0, w - 2), 8, 'F')
-    bx += w
-  }
-  y += 26
-
-  // Angka utama operasional
-  L.teks('Angka utama', M, y, { size: 12, bold: true, warna: NAVY })
-  y += 12
   const angka: { label: string; nilai: string; sub: string; warna: RGB }[] = [
     { label: 'Volume BBM diterima', nilai: `${fmt(inp.bongkar.volume)} L`, sub: `${inp.bongkar.jumlah} bongkaran`, warna: NAVY },
     ...inp.losses.map((l) => ({ label: l.judul, nilai: l.n ? bertanda(l.total, 0, ' L') : '-', sub: l.n ? `${l.pct !== null ? bertanda(l.pct, 2, '%') + ' dari DO · ' : ''}${l.nLoss}/${l.n} loss` : 'belum ada data', warna: l.total < 0 ? MERAH : HIJAU })),
   ]
-  const la = (LEBAR - (angka.length - 1) * 10) / angka.length
+  const la = (wr - (angka.length - 1) * 8) / angka.length
   angka.forEach((a, i) => {
-    const x = M + i * (la + 10)
-    L.kotak(x, y, la, 66, PUTIH, 8, GARIS)
-    L.teks(a.label, x + 12, y + 18, { size: 8.5, warna: ABU })
-    L.teks(a.nilai, x + 12, y + 42, { size: 17, bold: true, warna: a.warna })
-    L.teks(a.sub, x + 12, y + 57, { size: 8, warna: ABU })
+    const x = xr + i * (la + 8)
+    L.kotak(x, y, la, 58, PUTIH, 8, GARIS)
+    L.teks(a.label, x + 10, y + 16, { size: 8, warna: ABU })
+    L.teks(a.nilai, x + 10, y + 37, { size: 15, bold: true, warna: a.warna })
+    L.teks(a.sub, x + 10, y + 50, { size: 7, warna: ABU, maxW: la - 16 })
   })
-  y += 80
+  y += 64
+  // Bilah komposisi status (identitas juga di label kartu, tidak hanya warna).
+  const total = semua.length || 1
+  let bx = M
+  for (const [st] of kartu) {
+    const w = (hitung(st) / total) * wl
+    if (w <= 0) continue
+    L.warnaIsi(WARNA_STATUS[st])
+    d.rect(bx, y, Math.max(0, w - 2), 6, 'F')
+    bx += w
+  }
+  y += 18
   // Komposisi volume per produk (bilah bertumpuk + legenda teks).
   if (inp.bongkar.produk.length && inp.bongkar.volume > 0) {
     const WP: RGB[] = [[42, 120, 214], [27, 175, 122], [237, 161, 0], [98, 80, 214], [227, 73, 72], [235, 104, 52]]
@@ -490,7 +426,7 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
   const sor = sorotan(inp, semua)
   const tinggiSor = sor.reduce((h, s) => h + L.baris(s.teks, LEBAR - 40, 9.5) * 12.5 + 8, 16)
   if (y + 16 + tinggiSor > BAWAH) {
-    L.kepala('Sorotan', inp.periode)
+    L.kepala('Sorotan & capaian KPI', inp.periode)
     y = L.y - 6
   }
   y += 6
@@ -530,6 +466,10 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
       L.y += 34
     }
   }
+
+  // ================= Profil SPBU =================
+  lapor(24, 'Menyusun profil SPBU')
+  halamanProfil(L, inp)
 
   // ================= Kualitas per produk, uji tera, APAR, stop penyaluran =================
   lapor(28, 'Menyusun kualitas per produk')
@@ -724,8 +664,8 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
       d.circle(M + 9, L.y + 10, 3.2, 'F')
       L.teks(a.tanggal ? a.tanggal.split('-').reverse().join('/') : '-', M + 18, L.y + 12, { size: 8, warna: ABU })
       L.teks(a.produk ?? a.sub, M + 80, L.y + 12, { size: a.produk ? 8.5 : 7.5, bold: true, warna: a.produk ? NAVY : ABU, maxW: 90 })
-      L.teks(a.judul, M + 180, L.y + 12, { size: 9, bold: true, maxW: 300 })
-      L.teks(a.detail, M + 180, L.y + 12 + nJ * 11, { size: 7.5, warna: ABU, maxW: 300 })
+      L.teks(a.judul, M + 180, L.y + 12, { size: 9, bold: true, maxW: LEBAR - 260 })
+      L.teks(a.detail, M + 180, L.y + 12 + nJ * 11, { size: 7.5, warna: ABU, maxW: LEBAR - 260 })
       L.y += h
     })
     if (isi.length > MAKS_PER_KATEGORI) {
@@ -900,4 +840,187 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
   lapor(95, 'Menyimpan PDF')
   L.kaki()
   d.save(filename)
+}
+
+const hexRgb = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
+const campur = (c: RGB, t: number): RGB => [Math.round(c[0] + (255 - c[0]) * t), Math.round(c[1] + (255 - c[1]) * t), Math.round(c[2] + (255 - c[2]) * t)]
+const gelap = (c: RGB, t: number): RGB => [Math.round(c[0] * (1 - t)), Math.round(c[1] * (1 - t)), Math.round(c[2] * (1 - t))]
+
+/** Lencana produk: kotak membulat warna produk, tetes putih, kode singkat. */
+function logoProduk(L: Lembar, produk: string, c: RGB, cx: number, cy: number, s: number) {
+  const d = L.doc
+  L.warnaIsi(gelap(c, 0.08))
+  d.roundedRect(cx - s / 2, cy - s / 2, s, s, s * 0.28, s * 0.28, 'F')
+  L.warnaIsi(campur(c, 0.18))
+  d.roundedRect(cx - s / 2, cy - s / 2, s, s * 0.5, s * 0.28, s * 0.28, 'F')
+  L.warnaIsi(gelap(c, 0.08))
+  d.rect(cx - s / 2, cy - s * 0.12, s, s * 0.14, 'F')
+  L.warnaGaris(PUTIH)
+  d.setLineWidth(s * 0.04)
+  d.roundedRect(cx - s / 2, cy - s / 2, s, s, s * 0.28, s * 0.28, 'S')
+  L.warnaIsi(PUTIH)
+  d.triangle(cx, cy - s * 0.36, cx - s * 0.15, cy - s * 0.08, cx + s * 0.15, cy - s * 0.08, 'F')
+  d.circle(cx, cy - s * 0.04, s * 0.16, 'F')
+  L.teks(kodeProduk(produk), cx, cy + s * 0.36, { size: s * 0.26, bold: true, warna: PUTIH, align: 'center' })
+}
+
+/** Tangki pendam (silinder horizontal) berwarna produk. */
+function gambarTangki(L: Lembar, c: RGB, x: number, y: number, w: number, h: number) {
+  const d = L.doc
+  const r = h / 2
+  L.warnaIsi([230, 234, 242])
+  d.ellipse(x + w / 2, y + h + 8, w * 0.46, 3.5, 'F')
+  L.warnaIsi([154, 164, 182])
+  d.roundedRect(x + w * 0.18, y + h - 4, w * 0.08, 12, 2, 2, 'F')
+  d.roundedRect(x + w * 0.74, y + h - 4, w * 0.08, 12, 2, 2, 'F')
+  L.warnaIsi([125, 136, 156])
+  d.roundedRect(x + w * 0.43, y - 8, w * 0.14, 10, 2, 2, 'F')
+  L.warnaIsi([95, 107, 128])
+  d.roundedRect(x + w * 0.47, y - 12, w * 0.06, 5, 1, 1, 'F')
+  L.warnaIsi(c)
+  d.roundedRect(x, y, w, h, r, r, 'F')
+  L.warnaIsi(campur(c, 0.28))
+  d.roundedRect(x + r * 0.5, y + h * 0.1, w - r, h * 0.16, h * 0.08, h * 0.08, 'F')
+  L.warnaIsi(gelap(c, 0.14))
+  d.roundedRect(x + r * 0.3, y + h * 0.78, w - r * 0.6, h * 0.12, h * 0.06, h * 0.06, 'F')
+  L.warnaGaris(gelap(c, 0.18))
+  d.setLineWidth(1.2)
+  d.line(x + w * 0.22, y + 2, x + w * 0.22, y + h - 2)
+  d.line(x + w * 0.78, y + 2, x + w * 0.78, y + h - 2)
+}
+
+/** Halaman profil SPBU: angka fasilitas, pulau pompa → dispenser → nozzle, kartu tangki. */
+function halamanProfil(L: Lembar, inp: RingkasanInput) {
+  const d = L.doc
+  const pf = inp.profil
+  const tglId = (t: string) => t.split('-').reverse().join('/')
+  L.kepala('Profil SPBU', `Fasilitas, produk, tangki, dan man power · ${inp.periode}`)
+  // Angka fasilitas.
+  const tiles: { label: string; nilai: string; sub: string; ik: NamaIkon; warn?: boolean }[] = [
+    { label: 'Pulau pompa', nilai: String(pf.pulau || '-'), sub: '', ik: 'pulau' },
+    { label: 'Dispenser', nilai: String(pf.dispenser || '-'), sub: '', ik: 'pompa' },
+    { label: 'Nozzle', nilai: String(pf.nozzle || '-'), sub: `${pf.produk.length} produk dijual`, ik: 'nozzle' },
+    { label: 'Operator', nilai: String(pf.operator), sub: `${pf.manPower.length} man power aktif`, ik: 'orang' },
+    {
+      label: 'Tera metrologi s/d',
+      nilai: pf.metrologi.sampai ? tglId(pf.metrologi.sampai) : 'Belum diisi',
+      sub: pf.metrologi.lewat ? `${pf.metrologi.lewat} nozzle lewat masa berlaku` : pf.metrologi.belum ? `${pf.metrologi.belum} nozzle belum diisi` : `${pf.metrologi.total} nozzle`,
+      ik: 'lencana',
+      warn: !!pf.metrologi.lewat || !pf.metrologi.sampai,
+    },
+  ]
+  const wk = (LEBAR - 5 * 8) / 6
+  tiles.forEach((t, i) => {
+    const x = M + i * (wk + 8)
+    L.kotak(x, L.y, wk, 50, PUTIH, 8, GARIS)
+    L.teks(t.label, x + 10, L.y + 14, { size: 7.5, warna: ABU, maxW: wk - 40 })
+    L.teks(t.nilai, x + 10, L.y + 32, { size: 13, bold: true, warna: t.warn ? MERAH : TINTA })
+    if (t.sub) L.teks(t.sub, x + 10, L.y + 43, { size: 6.5, warna: ABU, maxW: wk - 14 })
+    ikon(d, t.ik, x + wk - 17, L.y + 17, 10, t.warn ? MERAH : BIRU)
+  })
+  // Komposisi BBK vs BBM.
+  const xk = M + 5 * (wk + 8)
+  L.kotak(xk, L.y, wk, 50, PUTIH, 8, GARIS)
+  L.teks('BBK vs BBM', xk + 10, L.y + 14, { size: 7.5, warna: ABU })
+  ikon(d, 'pai', xk + wk - 17, L.y + 17, 10, BIRU)
+  if (pf.komposisi) {
+    const tk = pf.komposisi.bbk + pf.komposisi.bbm
+    const wbar = wk - 20
+    const wbk = (pf.komposisi.bbk / tk) * wbar
+    L.warnaIsi([42, 120, 214])
+    d.rect(xk + 10, L.y + 24, Math.max(0, wbk - 1), 6, 'F')
+    L.warnaIsi([237, 161, 0])
+    d.rect(xk + 10 + wbk, L.y + 24, Math.max(0, wbar - wbk), 6, 'F')
+    L.teks(`BBK ${Math.round((pf.komposisi.bbk / tk) * 100)}%`, xk + 10, L.y + 42, { size: 7.5, bold: true, warna: [42, 120, 214] })
+    L.teks(`BBM ${Math.round((pf.komposisi.bbm / tk) * 100)}%`, xk + wk - 10, L.y + 42, { size: 7.5, bold: true, warna: [190, 125, 0], align: 'right' })
+  } else L.teks('Belum ada data', xk + 10, L.y + 32, { size: 8, warna: ABU })
+  L.y += 62
+
+  // Pulau pompa → dispenser → nozzle.
+  const pl = pf.pulauPompa
+  L.teks('Pulau pompa, dispenser & nozzle', M, L.y + 10, { size: 11.5, bold: true, warna: NAVY })
+  L.y += 18
+  if (!pl.length) {
+    L.teks('Belum ada data dispenser di Pengaturan.', M, L.y + 10, { size: 9, warna: ABU })
+    L.y += 20
+  }
+  const kol = Math.min(4, Math.max(2, pl.length))
+  const wp = (LEBAR - (kol - 1) * 10) / kol
+  const chipW = (wp - 28) / 3
+  const tinggiPulau = (p: ProfilSpbu['pulauPompa'][number]) => 32 + p.dispenser.reduce((h, dp) => h + 22 + Math.ceil(Math.max(1, dp.nozzle.length) / 3) * 20 + 6, 0)
+  for (let i = 0; i < pl.length; i += kol) {
+    const baris = pl.slice(i, i + kol)
+    const h = Math.max(...baris.map(tinggiPulau))
+    if (!L.muat(h)) L.kepala('Profil SPBU (lanjutan)', inp.periode)
+    baris.forEach((p, j) => {
+      const x = M + j * (wp + 10)
+      let y = L.y
+      L.kotak(x, y, wp, h, PUTIH, 10, GARIS)
+      L.kotak(x + 10, y + 8, 18, 18, NAVY, 5)
+      ikon(d, 'pulau', x + 19, y + 17, 8, PUTIH, false)
+      L.teks(p.nama, x + 34, y + 17, { size: 10, bold: true, warna: NAVY, maxW: wp - 110 })
+      const nn = p.dispenser.reduce((a, dp) => a + dp.nozzle.length, 0)
+      L.teks(`${p.dispenser.filter((dp) => dp.id !== '-').length} dispenser · ${nn} nozzle`, x + wp - 10, y + 17, { size: 7.5, warna: ABU, align: 'right' })
+      y += 32
+      for (const dp of p.dispenser) {
+        const hd = 22 + Math.ceil(Math.max(1, dp.nozzle.length) / 3) * 20
+        L.kotak(x + 8, y, wp - 16, hd, [246, 248, 251], 7)
+        ikon(d, 'pompa', x + 18, y + 11, 6.5, BIRU, false)
+        L.teks(dp.id === '-' ? 'Tanpa dispenser' : `${dp.nama}${dp.merk ? ` · ${dp.merk}` : ''}`, x + 28, y + 14, { size: 8.5, bold: true, maxW: wp - 44 })
+        dp.nozzle.forEach((z, k) => {
+          const c = hexRgb(warnaProduk(z.produk, k))
+          const cx = x + 14 + (k % 3) * chipW
+          const cy = y + 22 + Math.floor(k / 3) * 20
+          L.kotak(cx, cy, chipW - 4, 16, campur(c, 0.88), 8)
+          L.warnaIsi(c)
+          d.circle(cx + 8, cy + 8, 6.5, 'F')
+          L.teks(z.nama, cx + 8, cy + 10.5, { size: 7, bold: true, warna: PUTIH, align: 'center' })
+          L.teks(z.produk, cx + 18, cy + 10.8, { size: 7, bold: true, warna: gelap(c, 0.25), maxW: chipW - 24 })
+        })
+        if (!dp.nozzle.length) L.teks('Belum ada nozzle', x + 14, y + 34, { size: 7.5, warna: ABU })
+        y += hd + 6
+      }
+    })
+    L.y += h + 12
+  }
+
+  // Kartu tangki: gambar besar, logo produk, kalibrasi & tank cleaning.
+  const tk = pf.tangki
+  const kt = Math.min(5, Math.max(3, tk.length))
+  const wt = (LEBAR - (kt - 1) * 10) / kt
+  const ht = 176
+  if (!L.muat(ht + 24)) L.kepala('Profil SPBU (lanjutan)', inp.periode)
+  L.teks('Tangki pendam', M, L.y + 10, { size: 11.5, bold: true, warna: NAVY })
+  L.y += 18
+  if (!tk.length) {
+    L.teks('Belum ada data tangki. Isi di Database Tangki.', M, L.y + 10, { size: 9, warna: ABU })
+    L.y += 20
+  }
+  for (let i = 0; i < tk.length; i += kt) {
+    if (!L.muat(ht)) L.kepala('Tangki pendam (lanjutan)', inp.periode)
+    tk.slice(i, i + kt).forEach((t, j) => {
+      const c = hexRgb(warnaProduk(t.produk, i + j))
+      const x = M + j * (wt + 10)
+      const y = L.y
+      L.kotak(x, y, wt, ht, PUTIH, 12, GARIS)
+      L.warnaIsi(campur(c, 0.9))
+      d.roundedRect(x, y, wt, 92, 12, 12, 'F')
+      d.rect(x, y + 80, wt, 12, 'F')
+      gambarTangki(L, c, x + 16, y + 26, wt - 32, 52)
+      logoProduk(L, t.produk, c, x + wt / 2, y + 52, 30)
+      L.teks(t.nama, x + 12, y + 110, { size: 11, bold: true, warna: NAVY })
+      L.teks(t.produk, x + 12, y + 123, { size: 9, bold: true, warna: gelap(c, 0.15) })
+      if (t.kapasitas > 0) L.teks(`${fmt(t.kapasitas)} L`, x + wt - 12, y + 110, { size: 7.5, warna: ABU, align: 'right' })
+      const wb = (wt - 30) / 2
+      const kotakTgl = (bx: number, label: string, v: string | null, ik: NamaIkon) => {
+        L.kotak(bx, y + 132, wb, 34, [246, 248, 251], 6)
+        ikon(d, ik, bx + 9, y + 142, 4.5, v ? ABU : MERAH, false)
+        L.teks(label, bx + 17, y + 144, { size: 6.5, warna: ABU })
+        L.teks(v ? tglId(v) : 'Belum diisi', bx + 7, y + 159, { size: 8.5, bold: true, warna: v ? TINTA : MERAH })
+      }
+      kotakTgl(x + 10, 'Kalibrasi', t.kalibrasi, 'meter')
+      kotakTgl(x + 20 + wb, 'Tank cleaning', t.cleaning, 'tangki')
+    })
+    L.y += ht + 12
+  }
 }

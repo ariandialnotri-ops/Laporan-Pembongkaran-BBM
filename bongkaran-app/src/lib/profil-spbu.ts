@@ -5,7 +5,7 @@
 import { berlakuSertifikat, statusSertifikat } from '@/lib/berlaku'
 import { JABATAN } from '@/lib/personil'
 import type { ReportSummary, Settings } from '@/lib/sop'
-import { tankName, type TankDef } from '@/lib/tank'
+import { buatTank, tankName, type TankDef } from '@/lib/tank'
 
 /** BBM = Pertalite (JBKP) & Biosolar (JBT); produk lain dihitung BBK (bahan bakar khusus/non-subsidi). */
 export const PRODUK_BBM = ['Pertalite', 'Biosolar']
@@ -45,7 +45,9 @@ export interface ProfilSpbu {
   cleaning: TanggalTangki
   kalibrasi: TanggalTangki
   /** Rincian per tangki: tanggal kalibrasi & tank cleaning terakhir (YYYY-MM-DD, null = belum diisi). */
-  tangki: { id: string; nama: string; produk: string; kalibrasi: string | null; cleaning: string | null }[]
+  tangki: { id: string; nama: string; produk: string; kapasitas: number; kalibrasi: string | null; cleaning: string | null }[]
+  /** Pulau pompa → dispenser → nozzle (nozzle tanpa dispenser dikumpulkan di "Belum ditautkan"). */
+  pulauPompa: { nama: string; dispenser: { id: string; nama: string; merk: string; nozzle: { nama: string; produk: string }[] }[] }[]
   manPower: Orang[]
 }
 
@@ -98,9 +100,29 @@ export function profilSpbu(d: { settings: Settings; tanks: TankDef[]; reports: R
     kalibrasi: tanggalTangki(d.tanks, (t) => t.tanggalKalibrasi),
     tangki: [...d.tanks]
       .sort((a, b) => Number(!/^\d+$/.test(a.tankNo)) - Number(!/^\d+$/.test(b.tankNo)) || a.tankNo.localeCompare(b.tankNo, 'id', { numeric: true }))
-      .map((t) => ({ id: t.id, nama: tankName(t.tankNo), produk: t.produk, kalibrasi: isoDari(t.tanggalKalibrasi), cleaning: isoDari(t.tanggalCleaning ?? null) })),
+      .map((t) => ({ id: t.id, nama: tankName(t.tankNo), produk: t.produk, kapasitas: t.tabel.volumes.length ? buatTank(t).capacity : 0, kalibrasi: isoDari(t.tanggalKalibrasi), cleaning: isoDari(t.tanggalCleaning ?? null) })),
+    pulauPompa: pulauPompa(s),
     manPower: [...aktif]
       .sort((a, b) => urut(a.jabatan) - urut(b.jabatan) || a.nama.localeCompare(b.nama))
       .map((p) => ({ id: p.id, nama: p.nama.replace(/\s+/g, ' ').trim(), jabatan: p.jabatan, inisial: inisial(p.nama) })),
   }
+}
+
+const angkaUrut = (a: string, b: string) => a.localeCompare(b, 'id', { numeric: true })
+function pulauPompa(s: Settings): ProfilSpbu['pulauPompa'] {
+  const nozzles = s.nozzles ?? []
+  const nz = (id?: string) =>
+    nozzles
+      .filter((n) => (id ? n.dispenserId === id : !n.dispenserId || !(s.dispensers ?? []).some((d) => d.id === n.dispenserId)))
+      .map((n) => ({ nama: n.nama, produk: n.produk }))
+      .sort((a, b) => angkaUrut(a.nama, b.nama))
+  const peta = new Map<string, ProfilSpbu['pulauPompa'][number]['dispenser']>()
+  for (const d of [...(s.dispensers ?? [])].sort((a, b) => angkaUrut(a.nama, b.nama))) {
+    const k = d.pulau?.trim() || 'Pulau belum diisi'
+    peta.set(k, [...(peta.get(k) ?? []), { id: d.id, nama: d.nama, merk: d.merk, nozzle: nz(d.id) }])
+  }
+  const out = [...peta.entries()].sort((a, b) => angkaUrut(a[0], b[0])).map(([nama, dispenser]) => ({ nama, dispenser }))
+  const lepas = nz()
+  if (lepas.length) out.push({ nama: 'Nozzle belum ditautkan ke dispenser', dispenser: [{ id: '-', nama: '-', merk: '', nozzle: lepas }] })
+  return out
 }

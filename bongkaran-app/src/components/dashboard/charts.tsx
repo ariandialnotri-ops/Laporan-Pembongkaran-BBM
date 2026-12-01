@@ -8,17 +8,9 @@ import { cn } from '@/lib/utils'
  * warna seri), ketuk/hover untuk nilai. Palet kategori tervalidasi (CVD & normal-vision lolos).
  */
 
-/** Warna kategori tetap (urutan tidak diputar). */
-export const KATEGORI = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948']
-/** Warna produk untuk grafik (identitas tetap per produk, tervalidasi sebagai satu set). */
-export const WARNA_PRODUK: Record<string, string> = {
-  Pertalite: '#1baf7a',
-  Pertamax: '#2a78d6',
-  'Pertamax Turbo': '#e34948',
-  Biosolar: '#eda100',
-  'Pertamina Dex': '#6250d6',
-}
-export const warnaProduk = (p: string, i: number) => WARNA_PRODUK[p] ?? KATEGORI[i % KATEGORI.length]
+import { KATEGORI, WARNA_PRODUK, warnaProduk } from '@/lib/warna-produk'
+export { KATEGORI, WARNA_PRODUK, warnaProduk }
+
 /** Warna status (tidak dipakai untuk seri biasa). */
 export const STATUS_WARNA = { baik: '#0ca30c', peringatan: '#fab219', serius: '#ec835a', kritis: '#d03b3b' }
 

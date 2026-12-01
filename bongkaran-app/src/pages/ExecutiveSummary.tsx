@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, BadgeCheck, Beaker, ChartPie, CircleCheck, ClipboardCheck, Columns3, Droplet, FileDown, FireExtinguisher, Fuel, Gauge, LoaderCircle, Ruler, ShieldAlert, Sparkles, Truck, TriangleAlert, UserRound, Users, type LucideIcon } from 'lucide-react'
 import { Loading } from '@/components/bongkaran/load-state'
 import { TrendChart, warnaProduk } from '@/components/dashboard/charts'
+import { kodeProduk } from '@/lib/warna-produk'
 import { useKpiHsse, useKpiOperation, type HasilKpi } from '@/components/dashboard/kpi-highlight'
 import { labelPeriode, periodeDari, PilihPeriode, titikPeriode, type PeriodeDashboard } from '@/components/dashboard/periode'
 import { Button } from '@/components/ui/button'
@@ -539,50 +540,34 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
           </div>
         ))}
       </div>
-      <div className="flex flex-col gap-1 rounded-xl bg-surface-container-low px-space-sm py-space-xs">
-        <span className="flex items-center justify-between text-xs font-semibold text-on-surface-variant">
-          Kalibrasi & tank cleaning per tangki
+      <div className="flex flex-col gap-space-xs">
+        <span className="flex items-center gap-1.5 text-body-sm font-bold text-on-surface">
+          <Columns3 aria-hidden="true" className="size-4 text-primary" />
+          Pulau pompa, dispenser & nozzle
+        </span>
+        {p.pulauPompa.length ? (
+          <div className="grid grid-cols-1 gap-space-xs sm:grid-cols-2">
+            {p.pulauPompa.map((pl) => (
+              <KartuPulau key={pl.nama} pl={pl} />
+            ))}
+          </div>
+        ) : (
+          <Kosong teks="Belum ada data dispenser. Isi di Pengaturan > Data SPBU." />
+        )}
+      </div>
+      <div className="flex flex-col gap-space-xs">
+        <span className="flex items-center gap-1.5 text-body-sm font-bold text-on-surface">
           <Gauge aria-hidden="true" className="size-4 text-primary" />
+          Tangki pendam: kalibrasi & tank cleaning
         </span>
         {p.tangki.length ? (
-          <table className="w-full text-left text-body-sm">
-            <thead>
-              <tr className="text-[11px] text-on-surface-variant">
-                <th className="py-1 pr-2 font-semibold">Tangki</th>
-                <th className="py-1 pr-2 font-semibold">
-                  <span className="inline-flex items-center gap-1">
-                    <Gauge aria-hidden="true" className="size-3.5" />
-                    Kalibrasi terakhir
-                  </span>
-                </th>
-                <th className="py-1 font-semibold">
-                  <span className="inline-flex items-center gap-1">
-                    <Sparkles aria-hidden="true" className="size-3.5" />
-                    Tank cleaning terakhir
-                  </span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-outline-variant/40">
-              {p.tangki.map((t, i) => (
-                <tr key={t.id}>
-                  <td className="py-1.5 pr-2">
-                    <span className="flex items-center gap-1.5">
-                      <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: warnaProduk(t.produk, i) }} />
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate font-semibold text-on-surface">{t.nama}</span>
-                        <span className="truncate text-[11px] text-on-surface-variant">{t.produk}</span>
-                      </span>
-                    </span>
-                  </td>
-                  <td className={cn('tabular py-1.5 pr-2 font-semibold', t.kalibrasi ? 'text-on-surface' : 'text-error')}>{t.kalibrasi ? formatTanggalIso(t.kalibrasi) : 'Belum diisi'}</td>
-                  <td className={cn('tabular py-1.5 font-semibold', t.cleaning ? 'text-on-surface' : 'text-error')}>{t.cleaning ? formatTanggalIso(t.cleaning) : 'Belum diisi'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="grid grid-cols-2 gap-space-xs lg:grid-cols-3">
+            {p.tangki.map((t, i) => (
+              <KartuTangki key={t.id} t={t} warna={warnaProduk(t.produk, i)} />
+            ))}
+          </div>
         ) : (
-          <span className="text-body-sm text-on-surface-variant">Belum ada data tangki. Isi di Database Tangki.</span>
+          <Kosong teks="Belum ada data tangki. Isi di Database Tangki." />
         )}
       </div>
       <div className="flex flex-col gap-1 rounded-xl bg-surface-container-low px-space-sm py-space-xs">
@@ -675,5 +660,132 @@ function KartuManPower({ p }: { p: ProfilSpbu }) {
         <Kosong teks="Belum ada personil aktif. Isi di menu Personil." />
       )}
     </section>
+  )
+}
+
+/** Lencana produk modern: kotak membulat bergradasi warna produk, ikon tetes, dan kode singkat. */
+function LogoProduk({ produk, warna, besar }: { produk: string; warna: string; besar?: boolean }) {
+  const id = `lg-${produk.replace(/\W/g, '')}`
+  return (
+    <svg viewBox="0 0 48 48" className={besar ? 'size-12' : 'size-7'} role="img" aria-label={`Logo ${produk}`}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={warna} stopOpacity="0.75" />
+          <stop offset="1" stopColor={warna} />
+        </linearGradient>
+      </defs>
+      <rect x="2" y="2" width="44" height="44" rx="13" fill={`url(#${id})`} />
+      <rect x="2" y="2" width="44" height="22" rx="13" fill="#fff" opacity="0.14" />
+      <path d="M24 8c5 6.5 8 10.6 8 14.2A8 8 0 0 1 16 22.2C16 18.6 19 14.5 24 8Z" fill="#fff" />
+      <text x="24" y="41" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#fff" fontFamily="inherit" letterSpacing="0.5">
+        {kodeProduk(produk)}
+      </text>
+    </svg>
+  )
+}
+
+/** Gambar tangki pendam (silinder horizontal) berwarna produk. */
+function GambarTangki({ warna }: { warna: string }) {
+  return (
+    <svg viewBox="0 0 220 110" className="h-auto w-full" aria-hidden="true">
+      <ellipse cx="110" cy="100" rx="92" ry="6" fill="#0b2a6b" opacity="0.08" />
+      <rect x="44" y="82" width="16" height="16" rx="3" fill="#9aa4b6" />
+      <rect x="160" y="82" width="16" height="16" rx="3" fill="#9aa4b6" />
+      <rect x="96" y="6" width="28" height="12" rx="3" fill="#7d889c" />
+      <rect x="104" y="2" width="12" height="6" rx="2" fill="#5f6b80" />
+      <rect x="18" y="16" width="184" height="72" rx="36" fill={warna} />
+      <rect x="18" y="16" width="184" height="72" rx="36" fill="url(#kilap)" />
+      <defs>
+        <linearGradient id="kilap" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.45" />
+          <stop offset="0.45" stopColor="#fff" stopOpacity="0.05" />
+          <stop offset="1" stopColor="#000" stopOpacity="0.18" />
+        </linearGradient>
+      </defs>
+      <path d="M60 16v72M160 16v72" stroke="#000" strokeOpacity="0.12" strokeWidth="3" />
+      <rect x="30" y="24" width="160" height="6" rx="3" fill="#fff" opacity="0.35" />
+    </svg>
+  )
+}
+
+function KartuTangki({ t, warna }: { t: ProfilSpbu['tangki'][number]; warna: string }) {
+  const tgl = (v: string | null) => (v ? formatTanggalIso(v) : 'Belum diisi')
+  return (
+    <div className="flex flex-col overflow-hidden rounded-2xl bg-surface-container-low ring-1 ring-inset ring-outline-variant/40">
+      <div className="relative px-space-md pt-space-sm" style={{ background: `linear-gradient(180deg, ${warna}22, transparent)` }}>
+        <GambarTangki warna={warna} />
+        <span className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 drop-shadow-md">
+          <LogoProduk produk={t.produk} warna={warna} besar />
+        </span>
+      </div>
+      <div className="flex flex-col gap-1.5 px-space-sm pb-space-sm">
+        <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="text-body-md font-bold text-on-surface">
+            {t.nama} <span style={{ color: warna }}>{t.produk}</span>
+          </span>
+          {t.kapasitas > 0 && <span className="tabular shrink-0 text-xs text-on-surface-variant">{t.kapasitas.toLocaleString('id-ID')} L</span>}
+        </span>
+        <span className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          <span className="flex flex-col rounded-lg bg-surface-container-lowest px-2 py-1.5">
+            <span className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+              <Gauge aria-hidden="true" className="size-3.5" />
+              Kalibrasi
+            </span>
+            <span className={cn('tabular text-body-sm font-bold', t.kalibrasi ? 'text-on-surface' : 'text-error')}>{tgl(t.kalibrasi)}</span>
+          </span>
+          <span className="flex flex-col rounded-lg bg-surface-container-lowest px-2 py-1.5">
+            <span className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+              <Sparkles aria-hidden="true" className="size-3.5" />
+              Tank cleaning
+            </span>
+            <span className={cn('tabular text-body-sm font-bold', t.cleaning ? 'text-on-surface' : 'text-error')}>{tgl(t.cleaning)}</span>
+          </span>
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function KartuPulau({ pl }: { pl: ProfilSpbu['pulauPompa'][number] }) {
+  const n = pl.dispenser.reduce((a, d) => a + d.nozzle.length, 0)
+  return (
+    <div className="flex flex-col gap-space-xs rounded-2xl bg-surface-container-low p-space-sm ring-1 ring-inset ring-outline-variant/40">
+      <span className="flex items-center gap-2">
+        <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-on-primary">
+          <Columns3 aria-hidden="true" className="size-4.5" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-body-md font-bold text-on-surface">{pl.nama}</span>
+          <span className="text-xs text-on-surface-variant">
+            {pl.dispenser.filter((d) => d.id !== '-').length} dispenser · {n} nozzle
+          </span>
+        </span>
+      </span>
+      {pl.dispenser.map((d) => (
+        <div key={d.id} className="flex flex-col gap-1.5 rounded-xl bg-surface-container-lowest p-space-xs">
+          {d.id !== '-' && (
+            <span className="flex items-center gap-1.5 text-body-sm font-semibold text-on-surface">
+              <Fuel aria-hidden="true" className="size-4 text-primary" />
+              {d.nama}
+              {d.merk && <span className="font-normal text-on-surface-variant">· {d.merk}</span>}
+            </span>
+          )}
+          <div className="flex flex-wrap gap-1.5">
+            {d.nozzle.map((z, i) => {
+              const w = warnaProduk(z.produk, i)
+              return (
+                <span key={z.nama} className="flex items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2.5 text-xs font-semibold text-on-surface ring-1 ring-inset" style={{ background: `${w}14`, ['--tw-ring-color' as string]: `${w}55` }}>
+                  <span className="tabular flex size-5 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: w }}>
+                    {z.nama}
+                  </span>
+                  {z.produk}
+                </span>
+              )
+            })}
+            {!d.nozzle.length && <span className="text-xs text-on-surface-variant">Belum ada nozzle</span>}
+          </div>
+        </div>
+      ))}
+    </div>
   )
 }
