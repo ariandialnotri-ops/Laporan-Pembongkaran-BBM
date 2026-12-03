@@ -58,6 +58,13 @@ const kunci = (v: Sel) => norm(v).toUpperCase().replace(/[^A-Z0-9]/g, '')
 /** Nomor seri tanggal Excel → YYYY-MM-DD. */
 const seriKeIso = (n: number) => new Date(Math.round((n - 25569) * 86400000)).toISOString().slice(0, 10)
 
+/** Rapikan kode sel: huruf besar untuk N/MS/LS, dan salah ketik huruf I untuk angka 1 (mis. "LSI" -> "LS1"). */
+export const kodeRapi = (v: string) => {
+  const u = v.toUpperCase()
+  if (/^(LS|MS|N)[0-9I]+$/.test(u)) return u.replace(/^(LS|MS|N)(.*)$/, (_, a: string, b: string) => a + b.replace(/I/g, '1'))
+  return v
+}
+
 export interface BarisTimeshift {
   nik: string
   nama: string
@@ -119,7 +126,7 @@ export function bacaTimeshift(grid: Grid): HasilTimeshift {
     if (['CATATAN', 'KODESHIFT'].includes(kunci(nama))) break
     const kode: Record<string, string> = {}
     for (const k of kolom) {
-      const v = norm(r?.[k.c])
+      const v = kodeRapi(norm(r?.[k.c]))
       if (v) kode[String(k.hari)] = v
     }
     baris.push({ nik: cNik >= 0 ? norm(r?.[cNik]) : '', nama, posisi: cPos >= 0 ? norm(r?.[cPos]) : '', kode })
@@ -149,7 +156,7 @@ export function bacaTimeshift(grid: Grid): HasilTimeshift {
 
 const JABATAN_FILE: [RegExp, string][] = [
   [/PENGAWAS|SPV|SUPERVISOR/, 'Pengawas'],
-  [/KA\s*SHIFT|KEPALA\s*SHIFT|KASHIFT/, 'Kepala Shift'],
+  [/KA\.?\s*SHIFT|KEPALA\s*SHIFT|KASHIFT/, 'Kepala Shift'],
   [/ADMIN/, 'Admin / Cashier'],
   [/KASIR|CASHIER/, 'Kasir'],
   [/OPERATOR|OPT/, 'Operator'],
