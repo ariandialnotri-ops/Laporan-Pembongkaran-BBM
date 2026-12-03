@@ -74,7 +74,14 @@ function bacaSimpan(k: string) {
 type Posisi = { lat: number; lng: number; akurasi: number }
 const pesanGps = (e: GeolocationPositionError) =>
   e.code === e.PERMISSION_DENIED
-    ? 'Akses lokasi ditolak. Izinkan Lokasi untuk HERMES/browser (Android: Setelan > Aplikasi > Chrome > Izin > Lokasi; iPhone: Pengaturan > Privasi > Layanan Lokasi > Safari), lalu coba lagi. Jika dibuka dari WhatsApp, buka di Chrome/Safari atau dari ikon HERMES.'
+    ? [
+        'Akses lokasi belum diizinkan.',
+        '• Muncul "Situs ini tidak dapat meminta izin Anda"? Ada aplikasi yang tampil mengambang di layar: balon chat (Messenger/WhatsApp), filter layar/mode baca, perekam layar, pengukur kecepatan internet, atau aplikasi keamanan/booster. Tutup atau matikan dulu, lalu ketuk Coba lagi.',
+        '• Atau izinkan langsung: Chrome ⋮ > Setelan > Setelan situs > Lokasi > laporan-pembongkaran-bbm.vercel.app > Izinkan.',
+        '• Pastikan Lokasi HP menyala dan Chrome diizinkan: Setelan HP > Aplikasi > Chrome > Izin > Lokasi > Izinkan.',
+        '• iPhone: Pengaturan > Privasi > Layanan Lokasi > Safari > Saat Menggunakan.',
+        '• Dibuka dari WhatsApp? Buka di Chrome/Safari atau dari ikon HERMES.',
+      ].join('\n')
     : e.code === e.TIMEOUT
       ? 'GPS belum mendapat lokasi. Pastikan GPS/Lokasi HP aktif, pindah ke area terbuka, lalu coba lagi.'
       : 'Lokasi tidak dapat dibaca. Aktifkan GPS/Lokasi HP lalu coba lagi.'
