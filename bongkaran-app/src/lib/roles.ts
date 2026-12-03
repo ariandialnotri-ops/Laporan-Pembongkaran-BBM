@@ -2,7 +2,7 @@
  * Peran pengguna dan modul yang boleh dibuka. Satu tempat untuk menu dock, kartu menu
  * Input/Laporan, dan penjaga halaman. Aturan tulis di database (RLS) mengikuti tabel ini.
  */
-export type Role = 'abh' | 'pengawas' | 'kashift' | 'security' | 'cs' | 'admin'
+export type Role = 'abh' | 'pengawas' | 'kashift' | 'security' | 'cs' | 'admin' | 'operator'
 
 export const ROLES: { key: Role; label: string; desc: string }[] = [
   { key: 'abh', label: 'ABH', desc: 'Area Business Head: beberapa unit bisnis (SPBU), semua modul, anggota, pengaturan SPBU, data utama APAR' },
@@ -10,6 +10,7 @@ export const ROLES: { key: Role; label: string; desc: string }[] = [
   { key: 'kashift', label: 'Kepala Shift', desc: 'Dashboard (sama dengan pengawas), closing shift (hitung buta + WhatsApp), totalizer awal/akhir shift, pengajuan petty cash, pengukuran grounding, stok awal, bongkaran, kontrol kualitas harian (density & water content), uji kualitas pasca penerimaan, uji takaran, tracking SO & LO, inspeksi APAR/APAB, kartu perawatan & pantauan lingkungan (Operasional SPBU)' },
   { key: 'security', label: 'Security', desc: 'Dashboard security (pembongkaran, tracking LO, kepatuhan sampling subsidi, laporan kejadian, petty cash security), totalizer awal/akhir shift, sampling penyaluran subsidi JBT/JBKP tiap 2 jam, inspeksi APAR/APAB, sumur pantau & oil catcher, pelaporan insiden / near miss, pengajuan petty cash' },
   { key: 'cs', label: 'Cleaning Service', desc: 'Satu-satunya pengisi checklist housekeeping harian; dashboard CS (progres & kepatuhan housekeeping, petty cash CS, laporan kejadian), pelaporan insiden / near miss, pengajuan petty cash' },
+  { key: 'operator', label: 'Operator', desc: 'Absensi (QR & GPS), jadwal shift, pelaporan insiden / near miss, stop penyaluran, WBS' },
   { key: 'admin', label: 'Admin / Cashier', desc: 'Finance: persetujuan 1 petty cash, realisasi petty cash (pilih akun COA, nota, bayar reimburse, voucher realisasi), pengajuan petty cash, laporan stock opname (BA bulanan)' },
 ]
 
@@ -134,6 +135,7 @@ const AKSES: Record<Exclude<Role, 'abh'>, string[]> = {
   ],
   security: ['/', '/laporan/bongkaran', '/laporan/lo', '/laporan/lo/', '/plan', '/plan/lo/', '/finance', '/finance/petty', '/finance/petty/pengajuan', '/finance/petty/pengajuan/', '/finance/petty/settlement/', '/input', '/totalizer', '/totalizer/', '/laporan/totalizer', '/gts', '/gts/', '/laporan/gts', '/apar', '/apar/inspeksi', '/apar/inspeksi/', '/apar/unit/', '/ops', '/ops/', '/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
   admin: ['/', '/finance', '/finance/', '/laporan/totalizer', '/laporan/so', '/laporan/so/', '/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
+  operator: ['/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
   cs: ['/', '/finance', '/finance/petty', '/finance/petty/pengajuan', '/finance/petty/pengajuan/', '/finance/petty/settlement/', '/input', '/ops', '/ops/', '/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
 }
 
@@ -161,4 +163,4 @@ export function bolehBuka(role: Role, path: string) {
 }
 
 /** Halaman awal peran yang tidak punya Dashboard. */
-export const berandaPeran = (role: Role) => (bolehBuka(role, '/') ? '/' : role === 'security' ? '/hsse' : role === 'cs' ? '/ops' : role === 'admin' ? '/finance' : '/operation')
+export const berandaPeran = (role: Role) => (bolehBuka(role, '/') ? '/' : role === 'security' ? '/hsse' : role === 'cs' ? '/ops' : role === 'admin' ? '/finance' : role === 'operator' ? '/absen' : '/operation')
