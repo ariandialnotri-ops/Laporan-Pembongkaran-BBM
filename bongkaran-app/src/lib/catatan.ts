@@ -2,11 +2,11 @@
  * Catatan per tanggal & shift (atau per bulan) yang disimpan di tabel tersendiri dengan bentuk sama:
  * totalizer digital (bbm_totalizer), closing shift (bbm_closing), stock opname bulanan (bbm_so),
  * pengukuran grounding (bbm_grounding, per tanggal), jadwal shift personil (bbm_jadwal, per bulan), dan absensi
- * personil (bbm_absen, per tanggal & personil; ditulis lewat backend.absen).
+ * personil (bbm_absen, per tanggal & personil; ditulis lewat backend.absen), briefing pergantian shift (bbm_briefing).
  */
-export type JenisCatatan = 'totalizer' | 'closing' | 'so' | 'grounding' | 'jadwal' | 'absen'
+export type JenisCatatan = 'totalizer' | 'closing' | 'so' | 'grounding' | 'jadwal' | 'absen' | 'briefing'
 
-export const TABEL_CATATAN: Record<JenisCatatan, string> = { totalizer: 'bbm_totalizer', closing: 'bbm_closing', so: 'bbm_so', grounding: 'bbm_grounding', jadwal: 'bbm_jadwal', absen: 'bbm_absen' }
+export const TABEL_CATATAN: Record<JenisCatatan, string> = { totalizer: 'bbm_totalizer', closing: 'bbm_closing', so: 'bbm_so', grounding: 'bbm_grounding', jadwal: 'bbm_jadwal', absen: 'bbm_absen', briefing: 'bbm_briefing' }
 
 export interface Catatan<T> {
   /** `${tanggal}_${shift}`; stock opname: `YYYY-MM`. */

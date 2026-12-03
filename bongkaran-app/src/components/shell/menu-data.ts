@@ -253,6 +253,15 @@ export function useMenu(): GrupMenu[] {
           nada: (s.personil ?? []).some((p) => p.aktif) ? 'ok' : 'pengingat',
         },
         {
+          to: '/briefing', ilustrasi: 'briefing' as const,
+          path: '/briefing',
+          icon: Megaphone,
+          title: 'Briefing Pergantian Shift',
+          desc: 'Peserta & paraf, materi, foto, checklist operator dan kebersihan; PDF dikirim ke grup WA',
+          status: 'Diisi kepala shift tiap pergantian shift',
+          nada: 'ok',
+        },
+        {
           to: '/performa', ilustrasi: 'performa' as const,
           path: '/performa',
           icon: TrendingUp,
