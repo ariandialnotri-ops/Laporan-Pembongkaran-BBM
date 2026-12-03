@@ -6,12 +6,12 @@ import { GlassCard } from '@/components/ui/glass-card'
 import { InfoPop } from '@/components/ui/info-pop'
 import { Sheet } from '@/components/ui/sheet'
 import { kondisiSemua } from '@/lib/apar'
+import { jendelaBongkar, semuaHenti } from '@/lib/bongkar-jendela'
 import { useApp } from '@/lib/app-state'
 import type { ClosingData } from '@/lib/closing'
 import type { AparRecord, InsidenRecord } from '@/lib/daily'
 import { addDays, todayIso } from '@/lib/date'
 import { JUMLAH_SLOT, slotKini, statusSlot, type GtsRecord } from '@/lib/gts'
-import { hentiDari } from '@/lib/insiden'
 import { kpiFinance, kpiHsse, kpiOperation, periodeSebelum, type Kpi, type ModulKpi, type Periode, type StatusKpi } from '@/lib/kpi'
 import { formKategori } from '@/lib/ops'
 import type { PettyRecord } from '@/lib/petty'
@@ -323,13 +323,14 @@ export function useKpiHsse(periode: Periode): HasilKpi {
   const gts = gtsHasil?.kunci === kunciGts ? gtsHasil.recs : null
   const hitung = (p: Periode) => {
     const kini = slotKini()
+    const jeda = jendelaBongkar(app.reports)
     let guardTour: { ok: number; total: number } | null = null
     if (bacaGts && gts) {
       guardTour = { ok: 0, total: 0 }
       for (let t = p.dari; t <= p.sampai && t <= kini.tanggal; t = todayIso(addDays(new Date(`${t}T00:00:00`), 1))) {
         for (let s = 0; s < JUMLAH_SLOT; s++) {
-          const st = statusSlot(t, s, gts, kini)
-          if (st === 'nanti') continue
+          const st = statusSlot(t, s, gts, kini, jeda)
+          if (st === 'nanti' || st === 'dijeda') continue
           guardTour.total++
           if (st === 'sudah') guardTour.ok++
         }
@@ -340,7 +341,7 @@ export function useKpiHsse(periode: Periode): HasilKpi {
       now,
       apar: kondisiSemua(app.settings, app.daily.filter((d): d is AparRecord => d.kind === 'apar'), todayIso(now)),
       insiden: app.daily.filter((d): d is InsidenRecord => d.kind === 'insiden'),
-      henti: hentiDari(app.daily),
+      henti: semuaHenti(app.daily, app.reports, app.settings),
       guardTour,
     })
   }

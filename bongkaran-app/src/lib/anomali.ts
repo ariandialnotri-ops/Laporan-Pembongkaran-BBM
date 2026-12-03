@@ -18,6 +18,7 @@ import { acuanD15 } from '@/lib/ringkasan'
 import type { ReportSummary, Rules, Settings } from '@/lib/sop'
 import { takarStatus } from '@/lib/takar'
 import { tripLoss, kunciNopol, tampilNopol } from '@/lib/losses'
+import { semuaHenti } from '@/lib/bongkar-jendela'
 
 export type KategoriAnomali = 'Kualitas' | 'Kuantitas' | 'HSSE' | 'Losses' | 'Operation'
 export const KATEGORI_ANOMALI: { key: KategoriAnomali; label: string; desc: string }[] = [
@@ -297,8 +298,8 @@ export interface StopProduk {
 }
 
 /** Stop penyaluran pada periode, dirinci per produk (jumlah kejadian, lama, nozzle, alasan, masih berhenti). */
-export function stopPerProduk(d: Pick<DataAnomali, 'daily' | 'dari' | 'sampai'>): StopProduk[] {
-  const items = hentiDari(d.daily as DailyRecord[]).filter((x) => x.h.mulai.slice(0, 10) >= d.dari && x.h.mulai.slice(0, 10) <= d.sampai)
+export function stopPerProduk(d: Pick<DataAnomali, 'daily' | 'dari' | 'sampai' | 'reports' | 'settings'>): StopProduk[] {
+  const items = semuaHenti(d.daily as DailyRecord[], d.reports, d.settings).filter((x) => x.h.mulai.slice(0, 10) >= d.dari && x.h.mulai.slice(0, 10) <= d.sampai)
   return [...new Set(items.flatMap((x) => x.h.produk))]
     .map((produk) => {
       const xs = items.filter((x) => x.h.produk.includes(produk))

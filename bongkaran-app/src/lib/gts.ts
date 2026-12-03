@@ -10,6 +10,10 @@ import { addDays, todayIso } from '@/lib/date'
 import type { Shift } from '@/lib/shift'
 import type { Photo, Settings } from '@/lib/sop'
 import type { StatusIsi } from '@/lib/status-isi'
+import { adaBongkar, type JendelaBongkar } from '@/lib/bongkar-jendela'
+
+/** Status slot; "dijeda" = slot beririsan dengan pembongkaran (security mengawasi bongkar), tidak dinilai. */
+export type StatusSlot = StatusIsi | 'dijeda'
 
 export type JenisGts = 'JBT' | 'JBKP'
 export const JENIS_GTS: { value: JenisGts; label: string; produk: string; desc: string }[] = [
@@ -70,10 +74,23 @@ export function slotKini(now = new Date()) {
   return { tanggal, slot: Math.floor((((h - 6) % 24) + 24) % 24 / 2) }
 }
 
-/** Status slot: hijau = JBT & JBKP lengkap, oranye = slot berjalan belum lengkap, merah = slot lewat belum lengkap. */
-export function statusSlot(tanggal: string, slot: number, recs: GtsRecord[], now = slotKini()): StatusIsi {
+/** Rentang waktu slot (ms epoch, waktu lokal). */
+export function rentangSlot(tanggal: string, slot: number) {
+  const a = new Date(`${tanggal}T06:00:00`).getTime() + slot * 2 * 3_600_000
+  return { a, b: a + 2 * 3_600_000 }
+}
+
+/**
+ * Status slot: hijau = JBT & JBKP lengkap, oranye = slot berjalan belum lengkap, merah = slot lewat belum lengkap,
+ * dijeda = slot beririsan dengan pembongkaran BBM (bila `bongkar` diberikan).
+ */
+export function statusSlot(tanggal: string, slot: number, recs: GtsRecord[], now = slotKini(), bongkar?: JendelaBongkar[]): StatusSlot {
   const isi = recs.filter((r) => r.tanggal === tanggal && r.slot === slot)
   if (isi.some((r) => r.jenis === 'JBT') && isi.some((r) => r.jenis === 'JBKP')) return 'sudah'
+  if (bongkar?.length) {
+    const { a, b } = rentangSlot(tanggal, slot)
+    if (a <= Date.now() && adaBongkar(bongkar, a, b)) return 'dijeda'
+  }
   const a = `${tanggal}#${pad(slot)}`
   const b = `${now.tanggal}#${pad(now.slot)}`
   return a < b ? 'terlewat' : a === b ? 'belum' : 'nanti'

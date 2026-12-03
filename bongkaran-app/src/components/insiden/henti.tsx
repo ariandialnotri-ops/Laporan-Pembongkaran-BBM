@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
 import { Ban, Check, ChevronRight, CircleCheck } from 'lucide-react'
 import { GlassCard } from '@/components/ui/glass-card'
+import { semuaHenti } from '@/lib/bongkar-jendela'
 import { useApp } from '@/lib/app-state'
 import { formatTanggalIso, todayIso } from '@/lib/date'
-import { durasiHenti, hentiDari, labelMenit, labelWaktu, ringkasHenti, type HentiPenyaluran } from '@/lib/insiden'
+import { durasiHenti, labelMenit, labelWaktu, ringkasHenti, type HentiPenyaluran } from '@/lib/insiden'
 import { cn } from '@/lib/utils'
 
 /** Ringkasan pemberhentian penyaluran: produk, dari–sampai, lama. */
@@ -101,7 +102,7 @@ export function PilihProduk({ value, onChange, options }: { value: string[]; onC
 /** Kartu dashboard: status penyaluran sekarang dan ringkasan stop penyaluran bulan ini. */
 export function KartuStopPenyaluran({ className }: { className?: string }) {
   const app = useApp()
-  const r = ringkasHenti(hentiDari(app.daily), todayIso().slice(0, 7))
+  const r = ringkasHenti(semuaHenti(app.daily, app.reports, app.settings), todayIso().slice(0, 7))
   return (
     <GlassCard level={2} className={cn('flex flex-col gap-space-sm p-space-md', r.aktif.length > 0 && 'ring-1 ring-error/40', className)}>
       <div className="flex items-start gap-space-sm">
@@ -120,7 +121,7 @@ export function KartuStopPenyaluran({ className }: { className?: string }) {
         </Link>
       </div>
       {r.aktif.map((x) => (
-        <Link key={x.id} to={`/laporan/insiden/${encodeURIComponent(x.id)}`}>
+        <Link key={x.id} to={x.ke ?? `/laporan/insiden/${encodeURIComponent(x.id)}`}>
           <HentiInfo h={x.h} />
         </Link>
       ))}

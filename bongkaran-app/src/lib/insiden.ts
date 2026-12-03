@@ -153,6 +153,10 @@ export interface HentiItem {
   tanggal: string
   alasan: string
   h: HentiPenyaluran
+  /** Tautan detail (bawaan: laporan insiden). */
+  ke?: string
+  /** Dicatat otomatis oleh sistem (mis. selama pembongkaran). */
+  otomatis?: boolean
 }
 
 /**

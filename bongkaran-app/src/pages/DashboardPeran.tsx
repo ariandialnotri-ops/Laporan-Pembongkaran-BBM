@@ -8,6 +8,7 @@ import { useApp, useSyncOnOpen } from '@/lib/app-state'
 import type { InsidenRecord } from '@/lib/daily'
 import { addDays, formatTanggalIso, todayIso } from '@/lib/date'
 import { JUMLAH_SLOT, slotKini, statusSlot, type GtsRecord } from '@/lib/gts'
+import { jendelaBongkar } from '@/lib/bongkar-jendela'
 import { JENIS_INSIDEN, jenisLabel, statusMeta } from '@/lib/insiden'
 import { formKategori, jatuhTempoAktivitas, judulForm, kepatuhanBulan } from '@/lib/ops'
 import { bolehLihatNominal, labelStatus, rupiah, type PettyRecord } from '@/lib/petty'
@@ -144,6 +145,7 @@ export function KartuGuardTour({ className, periode }: { className?: string; per
   const app = useApp()
   const hariIni = todayIso()
   const kini = slotKini()
+  const jeda = jendelaBongkar(app.reports)
   const dari = periode?.dari ?? `${kini.tanggal.slice(0, 8)}01`
   const sampai = periode && periode.sampai < kini.tanggal ? periode.sampai : kini.tanggal
   const kunci = `${app.spbuId}|${dari}|${hariIni}`
@@ -159,8 +161,8 @@ export function KartuGuardTour({ className, periode }: { className?: string; per
   const daftarHari: string[] = []
   for (let t = dari; t <= sampai; t = todayIso(addDays(new Date(`${t}T00:00:00`), 1))) daftarHari.push(t)
   const patuh = (daftarHari.length ? daftarHari : [kini.tanggal]).map((t) => {
-    const st = Array.from({ length: JUMLAH_SLOT }, (_, s) => statusSlot(t, s, gts ?? [], kini))
-    const dinilai = st.filter((x) => x !== 'nanti')
+    const st = Array.from({ length: JUMLAH_SLOT }, (_, s) => statusSlot(t, s, gts ?? [], kini, jeda))
+    const dinilai = st.filter((x) => x !== 'nanti' && x !== 'dijeda')
     return { t, sudah: st.filter((x) => x === 'sudah').length, dinilai: dinilai.length, st }
   })
   const tot = patuh.reduce((a, h) => a + h.dinilai, 0)
@@ -181,7 +183,7 @@ export function KartuGuardTour({ className, periode }: { className?: string; per
             />
             <div className="grid grid-cols-12 gap-1" role="img" aria-label="Status 12 slot hari ini">
               {hari.st.map((x, i) => (
-                <span key={i} title={`Slot ${i + 1}`} className={cn('h-3 rounded-sm', x === 'sudah' ? 'bg-emerald-500' : x === 'terlewat' ? 'bg-red-400' : x === 'belum' ? 'bg-amber-400' : 'bg-surface-container-high')} />
+                <span key={i} title={`Slot ${i + 1}`} className={cn('h-3 rounded-sm', x === 'sudah' ? 'bg-emerald-500' : x === 'terlewat' ? 'bg-red-400' : x === 'belum' ? 'bg-amber-400' : x === 'dijeda' ? 'bg-sky-300' : 'bg-surface-container-high')} />
               ))}
             </div>
           </>

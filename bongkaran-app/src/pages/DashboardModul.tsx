@@ -1,3 +1,4 @@
+import { semuaHenti } from '@/lib/bongkar-jendela'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Ban, Banknote, ChevronRight, FireExtinguisher, Fuel, HandCoins, ShieldAlert, TrendingUp, Zap, type LucideIcon } from 'lucide-react'
@@ -14,7 +15,7 @@ import { tambahBulan } from '@/lib/berlaku'
 import type { AparRecord, InsidenRecord } from '@/lib/daily'
 import { labelSelisih, ringkasClosing, rupiah, type ClosingData } from '@/lib/closing'
 import { formatTanggalIso, todayIso } from '@/lib/date'
-import { hentiDari, produkSpbu } from '@/lib/insiden'
+import { produkSpbu } from '@/lib/insiden'
 import { formatNumber } from '@/lib/format'
 import { SELANG_BULAN, type GroundingData } from '@/lib/grounding'
 import type { Periode } from '@/lib/kpi'
@@ -97,7 +98,7 @@ function GrafikHenti({ periode }: { periode: Periode }) {
   const app = useApp()
   const sekarang = new Date()
   const kini = `${todayIso(sekarang)}T${String(sekarang.getHours()).padStart(2, '0')}:${String(sekarang.getMinutes()).padStart(2, '0')}`
-  const items = hentiDari(app.daily)
+  const items = semuaHenti(app.daily, app.reports, app.settings)
     .map((x) => ({ ...x, menit: menitDalam(x.h.mulai, x.h.selesai || kini, periode) }))
     .filter((x) => x.menit > 0)
   const urut = produkSpbu(app.settings)

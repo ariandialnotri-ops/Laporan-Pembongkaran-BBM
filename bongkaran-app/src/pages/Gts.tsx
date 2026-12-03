@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RecordTable } from '@/components/bongkaran/record-table'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Camera, ChevronRight, LoaderCircle, Save, ScanEye, Send, Trash2 } from 'lucide-react'
+import { Camera, ChevronRight, LoaderCircle, PauseCircle, Save, ScanEye, Send, Trash2 } from 'lucide-react'
 import { Choice, Field } from '@/components/bongkaran/form-bits'
 import { FotoWajib, type FotoLokal } from '@/components/bongkaran/foto-lokal'
 import { LayarKirimWa } from '@/components/bongkaran/kirim-wa'
@@ -19,7 +19,8 @@ import { useToast } from '@/components/ui/toast'
 import { useApp } from '@/lib/app-state'
 import { addDays, formatTanggalIso, hariSingkat, nowHm, todayIso } from '@/lib/date'
 import { parseAngka } from '@/lib/format'
-import { FOTO_GTS, gtsId, JENIS_GTS, JENIS_KENDARAAN, jenisGts, JUMLAH_SLOT, labelSlot, namaSpbuWa, slotKini, statusSlot, teksWaGts, type FotoGtsKey, type GtsRecord, type JenisGts, type SesuaiGts } from '@/lib/gts'
+import { FOTO_GTS, gtsId, JENIS_GTS, JENIS_KENDARAAN, jenisGts, JUMLAH_SLOT, labelSlot, namaSpbuWa, slotKini, statusSlot, teksWaGts, type FotoGtsKey, type GtsRecord, type JenisGts, type SesuaiGts, type StatusSlot } from '@/lib/gts'
+import { bongkarAktif, jendelaBongkar, type JendelaBongkar } from '@/lib/bongkar-jendela'
 import { capWaktu, compressImage, genId, zonaWaktu } from '@/lib/image'
 import { buatKolase } from '@/lib/kolase'
 import { currentShift } from '@/lib/shift'
@@ -56,8 +57,26 @@ function useGts(from: string, to: string) {
 const ada = (recs: GtsRecord[], tanggal: string, slot: number, jenis: JenisGts) => recs.some((r) => r.tanggal === tanggal && r.slot === slot && r.jenis === jenis)
 
 /** Kotak slot ringkas berwarna status, dengan tanda JBT/JBKP. */
-function KotakSlot({ slot, status, jbt, jbkp, kini }: { slot: number; status: StatusIsi; jbt: boolean; jbkp: boolean; kini?: boolean }) {
-  const g = GAYA_STATUS[status]
+/** Kartu pembongkaran yang sedang berjalan: sampling / guard tour dijeda, security mengawasi bongkar. */
+function InfoJeda({ aktif }: { aktif: JendelaBongkar[] }) {
+  if (!aktif.length) return null
+  return (
+    <div className="flex items-start gap-space-sm rounded-lg bg-sky-50 p-space-sm text-sky-900 ring-1 ring-inset ring-sky-200">
+      <PauseCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+      <span className="flex flex-col text-body-sm">
+        <b>Guard tour dijeda: pembongkaran sedang berlangsung</b>
+        <span>
+          {aktif.map((x) => `${x.produk} · ${x.nopol || '-'} (mulai ${new Date(x.mulai).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })})`).join('; ')}. Security mengawasi pembongkaran; slot sampling selama pembongkaran tidak dihitung terlewat.
+        </span>
+      </span>
+    </div>
+  )
+}
+
+const GAYA_JEDA = { kartu: 'border-sky-200 bg-sky-50', label: 'text-sky-800' }
+
+function KotakSlot({ slot, status, jbt, jbkp, kini }: { slot: number; status: StatusSlot; jbt: boolean; jbkp: boolean; kini?: boolean }) {
+  const g = status === 'dijeda' ? GAYA_JEDA : GAYA_STATUS[status]
   return (
     <div className={cn('flex flex-col gap-1 rounded-lg border p-space-xs', g.kartu, kini && 'ring-2 ring-primary')}>
       <span className="tabular text-body-sm font-bold text-on-surface">{labelSlot(slot).replace(' - ', '–')}</span>
@@ -65,7 +84,7 @@ function KotakSlot({ slot, status, jbt, jbkp, kini }: { slot: number; status: St
         <span className={cn('rounded px-1.5 text-xs font-bold', jbt ? 'bg-emerald-600 text-white' : 'bg-white/80 text-on-surface-variant')}>JBT</span>
         <span className={cn('rounded px-1.5 text-xs font-bold', jbkp ? 'bg-emerald-600 text-white' : 'bg-white/80 text-on-surface-variant')}>JBKP</span>
       </span>
-      <span className={cn('text-xs font-semibold', g.label)}>{status === 'sudah' ? 'Lengkap' : status === 'belum' ? 'Berjalan' : status === 'terlewat' ? 'Terlewat' : 'Nanti'}</span>
+      <span className={cn('text-xs font-semibold', g.label)}>{status === 'sudah' ? 'Lengkap' : status === 'belum' ? 'Berjalan' : status === 'terlewat' ? 'Terlewat' : status === 'dijeda' ? 'Dijeda · bongkar' : 'Nanti'}</span>
     </div>
   )
 }
@@ -86,8 +105,10 @@ export function GtsMenu() {
   const jbkp = ada(data, now.tanggal, now.slot, 'JBKP')
   const bisaIsi = app.role === 'security' || app.role === 'abh'
   const kurang: JenisGts | null = !jbt ? 'JBT' : !jbkp ? 'JBKP' : null
-  const lengkap = (t: string) => SLOTS.filter((s) => statusSlot(t, s, data, now) === 'sudah').length
-  const lewat = (t: string) => SLOTS.filter((s) => statusSlot(t, s, data, now) !== 'nanti').length
+  const jeda = jendelaBongkar(app.reports)
+  const aktif = bongkarAktif(jeda)
+  const lengkap = (t: string) => SLOTS.filter((s) => statusSlot(t, s, data, now, jeda) === 'sudah').length
+  const lewat = (t: string) => SLOTS.filter((s) => !['nanti', 'dijeda'].includes(statusSlot(t, s, data, now, jeda))).length
 
   return (
     <div className="flex flex-col gap-space-md">
@@ -104,7 +125,8 @@ export function GtsMenu() {
             </span>
           </div>
         </div>
-        {bisaIsi ? (
+        <InfoJeda aktif={aktif} />
+        {aktif.length ? null : bisaIsi ? (
           <Link to={`/gts/isi?jenis=${kurang ?? 'JBT'}`} className={buttonVariants({ size: 'lg' })}>
             <Camera aria-hidden="true" />
             Sampling Penyaluran Subsidi
@@ -150,7 +172,7 @@ export function GtsMenu() {
         ) : (
           <div className="grid grid-cols-3 gap-space-xs sm:grid-cols-4 lg:grid-cols-6">
             {SLOTS.map((s) => (
-              <KotakSlot key={s} slot={s} status={statusSlot(tanggal, s, data, now)} jbt={ada(data, tanggal, s, 'JBT')} jbkp={ada(data, tanggal, s, 'JBKP')} kini={tanggal === now.tanggal && s === now.slot} />
+              <KotakSlot key={s} slot={s} status={statusSlot(tanggal, s, data, now, jeda)} jbt={ada(data, tanggal, s, 'JBT')} jbkp={ada(data, tanggal, s, 'JBKP')} kini={tanggal === now.tanggal && s === now.slot} />
             ))}
           </div>
         )}
@@ -193,8 +215,10 @@ export function GtsForm() {
   const [selesai, setSelesai] = useState<Selesai | null>(null)
   const [dibagikan, setDibagikan] = useState(false)
   // Sebelum simpan: isian & foto hilang. Sesudah simpan: data aman, tetapi foto belum terkirim ke WhatsApp.
+  // Selama pembongkaran berjalan sampling tidak dapat diisi (security mengawasi bongkar).
+  const aktifBongkar = selesai ? [] : bongkarAktif(jendelaBongkar(app.reports))
   const guard = useLeaveGuard({
-    active: !selesai || !dibagikan,
+    active: (!selesai || !dibagikan) && !aktifBongkar.length,
     title: selesai ? 'Foto belum dikirim ke WhatsApp' : 'Keluar dari sampling?',
     detail: selesai ? 'Data sampling sudah tersimpan, tetapi foto tidak disimpan di aplikasi dan akan hilang bila keluar sekarang.' : 'Foto dan isian sampling yang belum dikirim akan hilang.',
   })
@@ -202,6 +226,15 @@ export function GtsForm() {
   const [recsSlot, setRecsSlot] = useState<GtsRecord[]>([])
   if (!app.loaded) return <Loading />
   if (app.role !== 'security' && app.role !== 'abh') return <GlassCard className="p-space-md">Sampling penyaluran subsidi diisi oleh security SPBU.</GlassCard>
+  if (aktifBongkar.length)
+    return (
+      <GlassCard className="flex flex-col gap-space-sm p-space-md">
+        <InfoJeda aktif={aktifBongkar} />
+        <Link to="/gts" className={buttonVariants({ variant: 'glass' })}>
+          Kembali
+        </Link>
+      </GlassCard>
+    )
   const j = jenisGts(jenis)
   const shift = currentShift().shift
 
@@ -409,8 +442,8 @@ export function LaporanGts() {
   const srcOf = usePhotoSrc(fotos)
   if (!app.loaded) return <Loading />
   const data = recs ?? []
-  const status = SLOTS.map((s) => statusSlot(tanggal, s, data, now))
-  const lewat = status.filter((s) => s !== 'nanti').length
+  const status = SLOTS.map((s) => statusSlot(tanggal, s, data, now, jendelaBongkar(app.reports)))
+  const lewat = status.filter((s) => s !== 'nanti' && s !== 'dijeda').length
   const lengkap = status.filter((s) => s === 'sudah').length
   const bolehHapus = app.role === 'abh' || app.role === 'pengawas'
   const adaFoto = data.some((r) => FOTO_GTS.some((f) => r.data.foto?.[f.key]?.length))

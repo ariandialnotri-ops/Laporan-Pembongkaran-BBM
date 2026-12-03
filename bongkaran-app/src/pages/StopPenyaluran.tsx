@@ -1,3 +1,4 @@
+import { semuaHenti } from '@/lib/bongkar-jendela'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { History, LoaderCircle, Plus, Send } from 'lucide-react'
@@ -19,7 +20,7 @@ import { DEFAULT_AREAS, lokasiOptions } from '@/lib/apar'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
 import { formatBulanTahun, formatTanggalIso, todayIso } from '@/lib/date'
 import { compressImage, genId } from '@/lib/image'
-import { hentiDari, KATEGORI_INSIDEN, LOKASI_DEPOT, labelMenit, labelWaktu, produkSpbu, ringkasHenti, waktuLokal, type InsidenData } from '@/lib/insiden'
+import { KATEGORI_INSIDEN, LOKASI_DEPOT, labelMenit, labelWaktu, produkSpbu, ringkasHenti, waktuLokal, type InsidenData } from '@/lib/insiden'
 import { ambilMedia } from '@/lib/lapor-media'
 import { shiftKey } from '@/lib/shift'
 import type { Photo } from '@/lib/sop'
@@ -38,7 +39,7 @@ export function StopPenyaluranMenu() {
   useSyncOnOpen()
   const [bulan, setBulan] = useState(todayIso().slice(0, 7))
   if (!app.loaded) return <Loading />
-  const r = ringkasHenti(hentiDari(app.daily), bulan)
+  const r = ringkasHenti(semuaHenti(app.daily, app.reports, app.settings), bulan)
   const maks = Math.max(1, ...r.produk.map((p) => p.menit))
 
   return (
@@ -47,7 +48,7 @@ export function StopPenyaluranMenu() {
         <span className="text-tag uppercase text-primary">Status penyaluran sekarang</span>
         {r.aktif.length ? (
           r.aktif.map((x) => (
-            <Link key={x.id} to={`/laporan/insiden/${encodeURIComponent(x.id)}`}>
+            <Link key={x.id} to={x.ke ?? `/laporan/insiden/${encodeURIComponent(x.id)}`}>
               <HentiInfo h={x.h} />
             </Link>
           ))

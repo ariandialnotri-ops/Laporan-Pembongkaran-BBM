@@ -45,12 +45,12 @@ import { Presentation,
 import { useStokShift } from '@/components/bongkaran/stok-gate'
 import type { NamaIlustrasi } from '@/components/ui/ikon-ilustrasi'
 import { kondisiSemua, hasilCek } from '@/lib/apar'
+import { semuaHenti } from '@/lib/bongkar-jendela'
 import { useApp } from '@/lib/app-state'
 import { qqRecordId, type AparRecord } from '@/lib/daily'
 import { todayIso } from '@/lib/date'
 import { labelSlot, slotKini } from '@/lib/gts'
 import { lewatBatas } from '@/lib/harian'
-import { hentiDari } from '@/lib/insiden'
 import { formKategori, formTampil } from '@/lib/ops'
 import { namaModulPetty } from '@/lib/petty'
 import { loStatus, planBesokKurang } from '@/lib/plan'
@@ -119,7 +119,7 @@ export function useMenu(): GrupMenu[] {
   const takarHariIni = app.daily.filter((d) => d.kind === 'takar' && d.tanggal === hariIni)
   const takarLewatHariIni = takarHariIni.filter((d) => d.kind === 'takar' && takarStatus(d.data.hasilMl) === 'lewat').length
   const insidenTerbuka = app.daily.filter((d) => d.kind === 'insiden' && d.data.jenis !== 'henti' && d.data.status !== 'selesai').length
-  const hentiAktif = hentiDari(app.daily).filter((x) => !x.h.selesai)
+  const hentiAktif = semuaHenti(app.daily, app.reports, app.settings).filter((x) => !x.h.selesai)
   const baBulan = app.reports.filter((r) => r.status !== 'draft' && r.tanggal >= bulan)
   const ttdKurang = baBulan.filter((r) => r.ttdKurang?.length).length
   const aparTerakhir = app.daily.filter((d): d is AparRecord => d.kind === 'apar' && !!d.data.selesaiAt).sort((a, b) => b.tanggal.localeCompare(a.tanggal))[0]
@@ -454,7 +454,7 @@ export function useRiwayatTerbuka(): Record<string, string> {
   if (kual.length) out['/laporan/kualitas'] = kual.join(' · ')
   const insiden = app.daily.filter((d) => d.kind === 'insiden' && d.data.jenis !== 'henti' && d.data.status !== 'selesai').length
   if (insiden) out['/laporan/insiden'] = `${insiden} laporan belum ditutup`
-  const henti = hentiDari(app.daily).filter((x) => !x.h.selesai).length
+  const henti = semuaHenti(app.daily, app.reports, app.settings).filter((x) => !x.h.selesai).length
   if (henti) out['/laporan/henti'] = `${henti} penyaluran masih berhenti`
   const lo = app.plans.flatMap((p) => p.los).filter((x) => !['closed', 'deleted'].includes(loStatus(x, app.usedLoIds))).length
   if (lo) out['/plan'] = `${lo} LO belum closed`
