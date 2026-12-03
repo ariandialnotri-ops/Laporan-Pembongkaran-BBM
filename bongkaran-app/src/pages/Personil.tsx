@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarRange, ChevronRight, Copy, FileSpreadsheet, Pencil, Plus, Save, ScanLine, Upload, UserRound, Users } from 'lucide-react'
+import { CalendarRange, ChevronRight, Copy, FileSpreadsheet, Pencil, Plus, Save, ScanLine, Upload, Users } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
@@ -36,40 +36,59 @@ export function KartuBertugas({ className }: { className?: string }) {
   const { jadwal } = useJadwal(k.bulan)
   const orang = bertugas(app.settings, jadwal?.data, k.tanggal, k.shift)
   const s = SHIFTS.find((x) => x.no === k.shift)!
+  const urut = [...orang].sort((a, b) => urutJabatan(a.jabatan) - urutJabatan(b.jabatan) || a.nama.localeCompare(b.nama, 'id'))
   return (
     <GlassCard level={2} className={cn('flex flex-col gap-space-sm p-space-md', className)}>
       <div className="flex items-center justify-between gap-space-sm">
-        <span className="flex items-center gap-space-xs">
-          <span aria-hidden="true" className="relative flex size-2.5">
+        <span className="flex min-w-0 items-center gap-space-xs">
+          <span aria-hidden="true" className="relative flex size-2.5 shrink-0">
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
           </span>
-          <span className="text-body-md font-bold text-on-surface">
-            Sedang bertugas · {s.label} ({s.jam})
+          <span className="flex min-w-0 flex-col">
+            <span className="text-body-md font-bold text-on-surface">Sedang bertugas</span>
+            <span className="tabular text-body-sm text-on-surface-variant">
+              {s.label} · {s.jam}
+              {urut.length ? ` · ${urut.length} orang` : ''}
+            </span>
           </span>
         </span>
-        <Link to="/personil" className="text-body-sm font-semibold text-primary">
+        <Link to="/personil" className="shrink-0 text-body-sm font-semibold text-primary">
           Jadwal
         </Link>
       </div>
       {jadwal === undefined ? (
         <span className="text-body-sm text-on-surface-variant">Memuat jadwal…</span>
-      ) : !orang.length ? (
+      ) : !urut.length ? (
         <span className="text-body-sm text-on-surface-variant">{jadwal ? 'Tidak ada personil terjadwal pada shift ini.' : 'Jadwal shift bulan ini belum dibuat.'}</span>
       ) : (
-        <div className="flex flex-wrap gap-1.5">
-          {orang.map((p) => (
-            <span key={p.id} className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-body-sm text-emerald-900">
-              <UserRound aria-hidden="true" className="size-3.5" />
-              <b>{p.nama}</b>
-              <span className="text-emerald-700">· {p.jabatan}</span>
-            </span>
+        <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          {urut.map((p) => (
+            <li key={p.id} className="flex min-w-0 items-center gap-2 rounded-md bg-emerald-50 px-2 py-1.5">
+              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[11px] font-bold text-white">
+                {inisialNama(p.nama)}
+              </span>
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span className="truncate text-body-sm font-semibold text-emerald-950">{p.nama}</span>
+                <span className="truncate text-[12px] text-emerald-800">{p.jabatan}</span>
+              </span>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </GlassCard>
   )
 }
+
+const urutJabatan = (j: string) => (JABATAN.indexOf(j) < 0 ? JABATAN.length : JABATAN.indexOf(j))
+const inisialNama = (n: string) =>
+  n
+    .replace(/[^A-Za-z\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('') || '?'
 
 /** Operation > Personil & Jadwal Shift: siapa bertugas hari ini per shift, daftar personil. */
 export function PersonilMenu() {

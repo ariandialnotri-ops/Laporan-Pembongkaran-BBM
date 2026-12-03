@@ -235,7 +235,6 @@ export function AbsensiMenu() {
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-tag uppercase text-primary">Operation · Personil</span>
             <span className="text-headline-md font-bold text-on-surface">Absensi Personil</span>
-            <span className="text-body-sm text-on-surface-variant">Pilih nama, ketuk absen, lalu pindai QR absensi di SPBU. Lokasi GPS harus di dalam area {app.spbu?.nama ?? 'SPBU'}.</span>
           </span>
         </div>
         {!siap && (

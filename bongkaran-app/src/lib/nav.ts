@@ -80,6 +80,7 @@ const PAGES: { href: string; title: string; parent: string }[] = [
   { href: '/grounding', title: 'Pengukuran Grounding', parent: '/hsse' },
   { href: '/grounding/', title: 'Form Pengukuran Grounding', parent: '/grounding' },
   { href: '/personil', title: 'Personil & Jadwal Shift', parent: '/operation' },
+  { href: '/performa', title: 'Performance Personil', parent: '/operation' },
   { href: '/personil/jadwal', title: 'Jadwal Shift Bulanan', parent: '/personil' },
   { href: '/ops/', title: 'Form Operasional', parent: '/ops' },
   { href: '/laporan/ops', title: 'Laporan Operasional SPBU', parent: '/laporan/export' },
