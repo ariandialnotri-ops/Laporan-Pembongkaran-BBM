@@ -67,24 +67,65 @@ function bacaSimpan(k: string) {
   }
 }
 
-/** Posisi GPS akurasi tinggi (maks. 20 detik). */
-function ambilPosisi(): Promise<{ lat: number; lng: number; akurasi: number }> {
+type Posisi = { lat: number; lng: number; akurasi: number }
+const pesanGps = (e: GeolocationPositionError) =>
+  e.code === e.PERMISSION_DENIED
+    ? 'Akses lokasi ditolak. Izinkan Lokasi untuk HERMES/browser (Android: Setelan > Aplikasi > Chrome > Izin > Lokasi; iPhone: Pengaturan > Privasi > Layanan Lokasi > Safari), lalu coba lagi. Jika dibuka dari WhatsApp, buka di Chrome/Safari atau dari ikon HERMES.'
+    : e.code === e.TIMEOUT
+      ? 'GPS belum mendapat lokasi. Pastikan GPS/Lokasi HP aktif, pindah ke area terbuka, lalu coba lagi.'
+      : 'Lokasi tidak dapat dibaca. Aktifkan GPS/Lokasi HP lalu coba lagi.'
+
+/**
+ * Posisi GPS terbaik dalam beberapa detik. Bacaan pertama di banyak HP masih kasar (lokasi jaringan,
+ * akurasi puluhan-ratusan meter), jadi bacaan dipantau sampai akurasi ≤ 20 m atau 8 detik, lalu dipakai
+ * bacaan paling akurat. Bila GPS akurasi tinggi gagal (sebagian HP / dalam ruangan), dicoba mode biasa.
+ */
+function ambilPosisi(): Promise<Posisi> {
   return new Promise((res, rej) => {
     if (!navigator.geolocation) return rej(new Error('Perangkat tidak mendukung GPS.'))
-    navigator.geolocation.getCurrentPosition(
-      (p) => res({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy }),
-      (e) =>
-        rej(
-          new Error(
-            e.code === e.PERMISSION_DENIED
-              ? 'Akses lokasi ditolak. Izinkan Lokasi untuk HERMES (iPhone: Pengaturan > Privasi > Layanan Lokasi > Safari), lalu coba lagi.'
-              : e.code === e.TIMEOUT
-                ? 'GPS belum mendapat lokasi. Pindah ke area terbuka lalu coba lagi.'
-                : 'Lokasi tidak dapat dibaca. Aktifkan GPS lalu coba lagi.',
-          ),
-        ),
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
-    )
+    let terbaik: Posisi | null = null
+    let selesai = false
+    let id: number | null = null
+    const akhiri = (hasil: Posisi | null, err?: Error) => {
+      if (selesai) return
+      selesai = true
+      if (id !== null) navigator.geolocation.clearWatch(id)
+      clearTimeout(batas)
+      if (hasil) res(hasil)
+      else rej(err ?? new Error('GPS belum mendapat lokasi. Pindah ke area terbuka lalu coba lagi.'))
+    }
+    const cadangan = (err: GeolocationPositionError) => {
+      if (err.code === err.PERMISSION_DENIED) return akhiri(null, new Error(pesanGps(err)))
+      navigator.geolocation.getCurrentPosition(
+        (p) => akhiri({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy }),
+        (e2) => akhiri(terbaik, new Error(pesanGps(e2))),
+        { enableHighAccuracy: false, timeout: 15000, maximumAge: 30000 },
+      )
+    }
+    const batas = setTimeout(() => (terbaik ? akhiri(terbaik) : cadangan({ code: 3, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: '' } as GeolocationPositionError)), 8000)
+    try {
+      id = navigator.geolocation.watchPosition(
+        (p) => {
+          const pos = { lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy || 9999 }
+          if (!terbaik || pos.akurasi < terbaik.akurasi) terbaik = pos
+          if (pos.akurasi <= 20) akhiri(terbaik)
+        },
+        (e) => {
+          if (e.code === e.PERMISSION_DENIED) return akhiri(null, new Error(pesanGps(e)))
+          // Akurasi tinggi gagal: tunggu batas waktu bila sudah ada bacaan, selain itu coba mode biasa.
+          if (!terbaik) {
+            if (id !== null) navigator.geolocation.clearWatch(id)
+            id = null
+            clearTimeout(batas)
+            cadangan(e)
+          }
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
+      )
+    } catch {
+      clearTimeout(batas)
+      cadangan({ code: 2, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: '' } as GeolocationPositionError)
+    }
   })
 }
 
