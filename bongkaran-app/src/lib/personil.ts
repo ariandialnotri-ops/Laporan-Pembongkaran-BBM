@@ -124,6 +124,28 @@ export function masukShift(k: string | undefined, s: Shift, defs?: KodeDefs) {
   return JENDELA[s].some(([a, b]) => Math.min(b, r.b) - Math.max(a, r.a) >= 240)
 }
 
+/**
+ * Ikut briefing pergantian shift `s`: kode jadwal beririsan ≥ 4 jam dengan shift itu dan mulai kerja
+ * sebelum 4 jam pertama shift berakhir (mis. security 18:00 tidak ikut briefing shift 2 pukul 13:45,
+ * tetapi ikut shift 3; security 06:00 ikut shift 1 dan masih bertugas saat briefing shift 2).
+ */
+export function ikutBriefing(k: string | undefined, s: Shift, defs?: KodeDefs) {
+  const r = rentangKode(k, defs)
+  if (!r) return false
+  const [a, b] = JENDELA[s][0]
+  return Math.min(b, r.b) - Math.max(a, r.a) >= 240 && r.a < a + 240
+}
+
+/** Jabatan yang otomatis masuk daftar peserta briefing dari jadwal shift. */
+export const JABATAN_BRIEFING = ['Kepala Shift', 'Operator', 'Cleaning Service', 'Security']
+
+/** Peserta briefing otomatis: kepala shift, operator, CS, security yang terjadwal di shift itu. */
+export function pesertaBriefing(s: Pick<Settings, 'personil'>, jadwal: JadwalData | null | undefined, tanggal: string, shift: Shift): Personil[] {
+  if (!jadwal) return []
+  const hari = String(Number(tanggal.slice(8)))
+  return (s.personil ?? []).filter((p) => p.aktif && JABATAN_BRIEFING.includes(p.jabatan) && ikutBriefing(jadwal.roster[p.id]?.[hari], shift, jadwal.kode))
+}
+
 export const personilAktif = (s: Pick<Settings, 'personil'>) => (s.personil ?? []).filter((p) => p.aktif)
 export const personilId = () => `ps_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`
 

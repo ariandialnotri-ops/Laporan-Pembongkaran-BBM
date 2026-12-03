@@ -7,7 +7,7 @@ import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { SectionHeader } from '@/components/bongkaran/section-header'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
@@ -41,7 +41,7 @@ import type { Catatan } from '@/lib/catatan'
 import { formatTanggalPanjang, todayIso } from '@/lib/date'
 import { ekspor } from '@/lib/ekspor'
 import { compressImage, genId } from '@/lib/image'
-import { bertugas, JABATAN, shiftSekarang } from '@/lib/personil'
+import { JABATAN, pesertaBriefing, shiftSekarang } from '@/lib/personil'
 import { SHIFTS, type Shift } from '@/lib/shift'
 import type { Photo } from '@/lib/sop'
 import { useCatatan } from '@/lib/use-catatan'
@@ -71,6 +71,7 @@ export function BriefingMenu() {
   const app = useApp()
   const kini = shiftSekarang()
   const [bulan, setBulan] = useState(kini.bulan)
+  const [tglPilih, setTglPilih] = useState(kini.tanggal)
   const { recs, error } = useCatatan<BriefingData>('briefing', `${bulan}-01`, akhirBulan(bulan))
   if (!app.loaded) return <Loading />
   const peta = new Map((recs ?? []).map((r) => [r.id, r]))
@@ -79,7 +80,6 @@ export function BriefingMenu() {
   const hariIni = todayIso()
   const jumlah = { terkirim: 0, tersimpan: 0 }
   for (const r of recs ?? []) jumlah[statusBriefing(r.data) === 'terkirim' ? 'terkirim' : 'tersimpan']++
-  const kiniRec = peta.get(idBriefing(kini.tanggal, kini.shift))
 
   return (
     <div className="flex flex-col gap-space-md">
@@ -95,10 +95,43 @@ export function BriefingMenu() {
           </span>
         </div>
         {bolehIsi(app.role) && (
-          <Link to={`/briefing/${idBriefing(kini.tanggal, kini.shift)}`} className={cn(buttonVariants({ size: 'lg' }), 'w-full')}>
-            {kiniRec ? <FileDown aria-hidden="true" /> : <Plus aria-hidden="true" />}
-            {kiniRec ? `Buka briefing Shift ${kini.shift} hari ini` : `Isi briefing Shift ${kini.shift} · ${jamBriefing(kini.shift)}`}
-          </Link>
+          <div className="flex flex-col gap-space-sm">
+            <Field label="Tanggal briefing" htmlFor="br-tgl">
+              <Input
+                id="br-tgl"
+                type="date"
+                max={hariIni}
+                value={tglPilih}
+                onChange={(e) => {
+                  if (!e.target.value) return
+                  setTglPilih(e.target.value)
+                  setBulan(e.target.value.slice(0, 7))
+                }}
+              />
+            </Field>
+            <span className="text-body-sm font-semibold text-on-surface-variant">Pilih shift briefing</span>
+            <div className="grid grid-cols-3 gap-space-xs">
+              {SHIFTS.map((x) => {
+                const r = peta.get(idBriefing(tglPilih, x.no))
+                const st = statusBriefing(r?.data)
+                const sekarang = tglPilih === kini.tanggal && x.no === kini.shift
+                return (
+                  <Link
+                    key={x.no}
+                    to={`/briefing/${idBriefing(tglPilih, x.no)}`}
+                    className={cn(
+                      'flex min-h-20 flex-col items-center justify-center gap-0.5 rounded-md border-2 p-space-xs text-center',
+                      sekarang ? 'border-primary bg-primary/5' : 'border-outline-variant/60',
+                    )}
+                  >
+                    <b className="text-body-md text-on-surface">Shift {x.no}</b>
+                    <span className="tabular text-body-sm text-on-surface-variant">Briefing {jamBriefing(x.no)}</span>
+                    <span className={cn('rounded-full px-2 text-[11px] font-semibold', GAYA[st])}>{st === 'terkirim' ? 'Terkirim' : st === 'tersimpan' ? 'Tersimpan' : sekarang ? 'Sekarang' : 'Belum'}</span>
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
         )}
         <ErrorBox text={error} />
       </GlassCard>
@@ -211,7 +244,7 @@ export function BriefingForm() {
   const awal = useMemo<BriefingData | null>(() => {
     if (recs === null || absen === null || jadwal === undefined) return null
     if (lama) return sinkron({ ...lama.data, operator: lama.data.operator ?? [] })
-    const orang = [...bertugas(app.settings, jadwal?.data, tanggal, shift)].sort((a, b) => urutJabatan(a.jabatan) - urutJabatan(b.jabatan) || a.nama.localeCompare(b.nama, 'id'))
+    const orang = [...pesertaBriefing(app.settings, jadwal?.data, tanggal, shift)].sort((a, b) => urutJabatan(a.jabatan) - urutJabatan(b.jabatan) || a.nama.localeCompare(b.nama, 'id'))
     const absenOf = (pid: string) => absen.find((r) => r.data.personilId === pid)
     const peserta: PesertaBriefing[] = orang.map((p) => ({ id: p.id, personilId: p.id, nama: p.nama, jabatan: p.jabatan, paraf: !!absenOf(p.id) }))
     const d = sinkron({
@@ -447,7 +480,7 @@ export function BriefingForm() {
               </Button>
             </div>
           </div>
-          <span className="text-body-sm text-on-surface-variant">Ketuk nama untuk paraf. Terisi otomatis dari jadwal shift; centang awal dari absensi QR.</span>
+          <span className="text-body-sm text-on-surface-variant">Kepala shift, operator, CS, dan security terisi otomatis dari jadwal shift masing-masing; centang awal dari absensi QR. Ketuk nama untuk paraf.</span>
         </section>
 
         <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
