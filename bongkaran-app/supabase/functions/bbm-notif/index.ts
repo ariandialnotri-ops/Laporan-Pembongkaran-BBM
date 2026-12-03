@@ -71,12 +71,14 @@ async function kirimAntrean(admin: SupabaseClient) {
     for (const r of rows) {
       const isi = r.isi as { html?: string; baris?: string[]; ke?: string; nama?: string }
       const badan = isi.html ?? html(isi.nama ?? '', r.subjek, [{ judul: r.subjek, detail: (isi.baris ?? []).filter(Boolean).join(' · '), ke: isi.ke ?? '/' }])
+      // Klaim baris dulu agar pemanggilan yang berbarengan tidak mengirim email yang sama dua kali.
+      const { data: klaim } = await admin.from('bbm_notif_antrian').update({ dikirim: new Date().toISOString(), gagal: null }).eq('id', r.id).is('dikirim', null).select('id')
+      if (!klaim?.length) continue
       try {
         await smtp.send({ from: `HERMES <${user}>`, to: r.email, subject: `[HERMES] ${r.subjek}`, html: badan, content: 'auto' })
-        await admin.from('bbm_notif_antrian').update({ dikirim: new Date().toISOString(), gagal: null }).eq('id', r.id)
         terkirim++
       } catch (e) {
-        await admin.from('bbm_notif_antrian').update({ percobaan: r.percobaan + 1, gagal: String(e).slice(0, 300) }).eq('id', r.id)
+        await admin.from('bbm_notif_antrian').update({ dikirim: null, percobaan: r.percobaan + 1, gagal: String(e).slice(0, 300) }).eq('id', r.id)
       }
     }
   } finally {
