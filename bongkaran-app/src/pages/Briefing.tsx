@@ -15,11 +15,13 @@ import { Pill } from '@/components/ui/pill'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
-import { menitTerlambat, type AbsenData } from '@/lib/absen'
+import { ketepatanMasuk, type AbsenData } from '@/lib/absen'
 import { useApp } from '@/lib/app-state'
 import {
   cekKosong,
   idBriefing,
+  JAM_SHIFT,
+  jamBriefing,
   kurangBriefing,
   LABEL_PANJANG,
   nomorBriefing,
@@ -89,12 +91,13 @@ export function BriefingMenu() {
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-tag uppercase text-primary">Operation · Kepala Shift</span>
             <span className="text-headline-md font-bold text-on-surface">Briefing Pergantian Shift</span>
+            <span className="text-body-sm text-on-surface-variant">Mulai 15 menit sebelum pergantian shift: 05:45 · 13:45 · 21:45</span>
           </span>
         </div>
         {bolehIsi(app.role) && (
           <Link to={`/briefing/${idBriefing(kini.tanggal, kini.shift)}`} className={cn(buttonVariants({ size: 'lg' }), 'w-full')}>
             {kiniRec ? <FileDown aria-hidden="true" /> : <Plus aria-hidden="true" />}
-            {kiniRec ? `Buka briefing Shift ${kini.shift} hari ini` : `Isi briefing Shift ${kini.shift} hari ini`}
+            {kiniRec ? `Buka briefing Shift ${kini.shift} hari ini` : `Isi briefing Shift ${kini.shift} · ${jamBriefing(kini.shift)}`}
           </Link>
         )}
         <ErrorBox text={error} />
@@ -227,8 +230,9 @@ export function BriefingForm() {
       operator: d.operator.map((o) => {
         const r = o.personilId ? absenOf(o.personilId) : undefined
         if (!r) return o
-        const t = menitTerlambat(r.data, jadwal?.data.roster[o.personilId!]?.[String(Number(tanggal.slice(8)))], tanggal, jadwal?.data.kode)
-        return { ...o, hadir: true, tepat: t === null ? null : t === 0 }
+        // Tepat waktu briefing = absen masuk ≥ 15 menit sebelum pergantian shift (Excellent).
+        const k = ketepatanMasuk(r.data, jadwal?.data.roster[o.personilId!]?.[String(Number(tanggal.slice(8)))], tanggal, jadwal?.data.kode)
+        return { ...o, hadir: true, tepat: k ? k.kategori === 'excellent' : null }
       }),
     }
   }, [recs, absen, jadwal, lama, app.settings, app.displayName, tanggal, shift])
@@ -303,7 +307,7 @@ export function BriefingForm() {
   const kirimWa = async () => {
     if (!pdf || !lama) return
     setBusy('wa')
-    const teks = teksWaBriefing(lama.data, { spbu: app.settings.namaSpbu || app.spbu?.nama || 'SPBU', tanggal: tglPanjang(tanggal), shift: `Shift ${shift}` })
+    const teks = teksWaBriefing(lama.data, { spbu: app.settings.namaSpbu || app.spbu?.nama || 'SPBU', tanggal: tglPanjang(tanggal), shift: `Shift ${shift} · briefing ${jamBriefing(shift)}` })
     try {
       const nav = navigator as Navigator & { canShare?: (x: ShareData) => boolean }
       if (nav.canShare?.({ files: [pdf], text: teks })) await navigator.share({ files: [pdf], text: teks })
@@ -370,7 +374,9 @@ export function BriefingForm() {
         <span className="text-headline-md font-bold text-on-surface">
           {tglPanjang(tanggal)} · Shift {shift}
         </span>
-        <span className="tabular text-body-sm text-on-surface-variant">No. {d.no}</span>
+        <span className="tabular text-body-sm text-on-surface-variant">
+          Briefing {jamBriefing(shift)} (15 menit sebelum pergantian shift {JAM_SHIFT[shift]}) · No. {d.no}
+        </span>
         {terkunci ? (
           <Pill tone="success" className="self-start">
             Terkirim ke WA {new Date(lama!.data.terkirimAt!).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}

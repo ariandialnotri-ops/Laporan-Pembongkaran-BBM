@@ -125,12 +125,64 @@ export const menitKerja = (d: AbsenData, now = new Date()) => Math.max(0, menit(
 export const labelMenit = (m: number) => (m < 60 ? `${m} mnt` : `${Math.floor(m / 60)} j ${String(m % 60).padStart(2, '0')} mnt`)
 export const jamDari = (iso: string | undefined) => (iso ? new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':') : '-')
 
-/** Keterlambatan (menit) terhadap jam mulai kode jadwal; null bila hari itu tidak terjadwal kerja. */
-export function menitTerlambat(d: AbsenData, kode: KodeJadwal | undefined, tanggal: string, defs?: KodeDefs) {
+/** Briefing pergantian shift dimulai 15 menit sebelum jam pergantian shift. */
+export const BRIEFING_MENIT = 15
+
+/**
+ * Ketepatan waktu absen masuk terhadap jam pergantian shift:
+ * Excellent = masuk ≥ 15 menit sebelumnya (ikut briefing), Good = 5–14 menit sebelumnya,
+ * Cukup = 0–4 menit sebelumnya, Late = lewat jam pergantian shift.
+ */
+export type KategoriMasuk = 'excellent' | 'good' | 'cukup' | 'late'
+export const KATEGORI_MASUK: Record<KategoriMasuk, { label: string; ket: string; kelas: string }> = {
+  excellent: { label: 'Excellent', ket: '≥ 15 menit sebelum shift', kelas: 'bg-emerald-100 text-emerald-900' },
+  good: { label: 'Good', ket: '5–14 menit sebelum shift', kelas: 'bg-sky-100 text-sky-900' },
+  cukup: { label: 'Cukup', ket: '0–4 menit sebelum shift', kelas: 'bg-amber-100 text-amber-900' },
+  late: { label: 'Late', ket: 'lewat jam shift', kelas: 'bg-red-100 text-red-900' },
+}
+export const URUT_KATEGORI: KategoriMasuk[] = ['excellent', 'good', 'cukup', 'late']
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const hm = (t: Date) => `${pad2(t.getHours())}:${pad2(t.getMinutes())}`
+/** Security berganti shift pukul 06:00 dan 18:00. */
+const JAM_SECURITY = ['06:00', '18:00']
+export const isSecurity = (jabatan: string | undefined) => /security|satpam/i.test(jabatan ?? '')
+
+/**
+ * Jam pergantian shift acuan absen masuk: jam mulai kode jadwal; untuk security selalu 06:00 atau 18:00
+ * (kode di luar itu atau tanpa jadwal: yang terdekat dengan jam masuk). null = tidak terjadwal.
+ */
+export function jamAcuan(d: AbsenData, kode: KodeJadwal | undefined, tanggal: string, defs?: KodeDefs): Date | null {
   const mulai = defKode(kode, defs)?.mulai
-  if (!mulai) return null
-  const jadwal = new Date(`${tanggal}T${mulai}:00`)
-  return Math.max(0, Math.round((Date.parse(d.masuk.at) - jadwal.getTime()) / 60000))
+  if (isSecurity(d.jabatan) && !(mulai && JAM_SECURITY.includes(mulai))) {
+    const masuk = Date.parse(d.masuk.at)
+    const besok = todayIso(new Date(new Date(`${tanggal}T00:00:00`).getTime() + 86400000))
+    const calon = [`${tanggal}T06:00:00`, `${tanggal}T18:00:00`, `${besok}T06:00:00`].map((x) => new Date(x))
+    return calon.sort((a, b) => Math.abs(a.getTime() - masuk) - Math.abs(b.getTime() - masuk))[0]
+  }
+  return mulai ? new Date(`${tanggal}T${mulai}:00`) : null
+}
+
+export function ketepatanMasuk(d: AbsenData, kode: KodeJadwal | undefined, tanggal: string, defs?: KodeDefs) {
+  const acuan = jamAcuan(d, kode, tanggal, defs)
+  if (!acuan) return null
+  // Selisih menit menurut jam dinding (05:45:40 = 15 menit sebelum 06:00).
+  const selisih = Math.floor((Date.parse(d.masuk.at) - acuan.getTime()) / 60000)
+  const awal = -selisih
+  const kategori: KategoriMasuk = selisih >= 1 ? 'late' : awal >= BRIEFING_MENIT ? 'excellent' : awal >= 5 ? 'good' : 'cukup'
+  return { kategori, selisih, acuan: hm(acuan), briefing: hm(new Date(acuan.getTime() - BRIEFING_MENIT * 60000)) }
+}
+
+/** Keterlambatan (menit) lewat jam pergantian shift; 0 bila tidak terlambat, null bila tidak terjadwal. */
+export function menitTerlambat(d: AbsenData, kode: KodeJadwal | undefined, tanggal: string, defs?: KodeDefs) {
+  const k = ketepatanMasuk(d, kode, tanggal, defs)
+  return k ? Math.max(0, k.selisih) : null
+}
+
+/** Label singkat ketepatan, mis. "Excellent · 17 mnt sebelum 06:00" / "Late · 8 mnt setelah 06:00". */
+export function labelKetepatan(k: NonNullable<ReturnType<typeof ketepatanMasuk>>) {
+  const m = Math.abs(k.selisih)
+  return `${KATEGORI_MASUK[k.kategori].label} · ${m === 0 ? 'tepat' : `${m} mnt ${k.selisih > 0 ? 'setelah' : 'sebelum'}`} ${k.acuan}`
 }
 
 /** Tanggal absen masuk = tanggal perangkat saat ini. */

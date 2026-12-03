@@ -7,7 +7,7 @@ import { SectionHeader } from '@/components/bongkaran/section-header'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
 import { Sheet } from '@/components/ui/sheet'
-import { labelMenit, type AbsenData } from '@/lib/absen'
+import { KATEGORI_MASUK, labelMenit, URUT_KATEGORI, type AbsenData } from '@/lib/absen'
 import { useApp } from '@/lib/app-state'
 import { todayIso } from '@/lib/date'
 import { hitungPerforma, type Performa, type SumberPerforma } from '@/lib/performa'
@@ -167,12 +167,13 @@ function RingkasTim({ data }: { data: Performa[] }) {
   const hadir = data.reduce((n, x) => n + x.hadirTerjadwal, 0)
   const absen = data.reduce((n, x) => n + x.hadir, 0)
   const telat = data.reduce((n, x) => n + x.terlambat, 0)
+  const excellent = data.reduce((n, x) => n + x.kategori.excellent, 0)
   const input = data.reduce((n, x) => n + x.totalInput, 0)
   const ditautkan = data.filter((x) => x.aktivitas).length
   return (
     <div className="grid grid-cols-2 gap-space-sm sm:grid-cols-4">
       <Ubin label="Kehadiran tim" nilai={teksPersen(terjadwal ? Math.round((hadir / terjadwal) * 100) : null)} sub={`${hadir} dari ${terjadwal} hari terjadwal`} />
-      <Ubin label="Tepat waktu" nilai={teksPersen(absen ? Math.round(((absen - telat) / absen) * 100) : null)} sub={`${telat} kali terlambat`} />
+      <Ubin label="Tepat waktu" nilai={teksPersen(absen ? Math.round(((absen - telat) / absen) * 100) : null)} sub={`${excellent} Excellent · ${telat} Late`} />
       <Ubin label="Total input" nilai={String(input)} sub="data dibuat personil" />
       <Ubin label="Akun ditautkan" nilai={`${ditautkan}/${data.length}`} sub="personil punya akun" />
     </div>
@@ -200,7 +201,7 @@ function BarisPersonil({ x, onClick }: { x: Performa; onClick: () => void }) {
         </span>
         <Batang v={x.kehadiran} />
         <span className="tabular truncate text-body-sm text-on-surface-variant">
-          {x.p.jabatan} · hadir {x.hadirTerjadwal}/{x.terjadwal} · telat {x.terlambat} · input {x.aktivitas ? x.totalInput : '-'}
+          {x.p.jabatan} · hadir {x.hadirTerjadwal}/{x.terjadwal} · excellent {x.kategori.excellent} · late {x.terlambat} · input {x.aktivitas ? x.totalInput : '-'}
         </span>
       </span>
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-on-surface-variant" />
@@ -226,10 +227,22 @@ function Detail({ x, bulan, ringkas }: { x: Performa; bulan: string; ringkas?: b
       )}
       <div className="grid grid-cols-2 gap-space-sm">
         <Ubin label="Kehadiran" nilai={teksPersen(x.kehadiran)} sub={`${x.hadirTerjadwal} dari ${x.terjadwal} hari terjadwal`} />
-        <Ubin label="Tepat waktu" nilai={teksPersen(x.tepatWaktu)} sub={x.terlambat ? `${x.terlambat} kali, total ${labelMenit(x.menitTelat)}` : 'tidak pernah terlambat'} />
+        <Ubin label="Tepat waktu" nilai={teksPersen(x.tepatWaktu)} sub={x.terlambat ? `${x.terlambat} kali late, total ${labelMenit(x.menitTelat)}` : 'tidak pernah late'} />
         <Ubin label="Rata-rata jam kerja" nilai={x.rataKerja === null ? '-' : labelMenit(x.rataKerja)} sub="per hari, di luar istirahat" />
         <Ubin label="Input data" nilai={x.aktivitas ? String(x.totalInput) : '-'} sub={x.aktivitas ? 'dibuat dari akun ini' : 'akun belum ditautkan'} />
       </div>
+      <GlassCard level={2} className="flex flex-col gap-space-xs p-space-md">
+        <span className="text-body-sm font-semibold text-on-surface-variant uppercase">Ketepatan absen masuk</span>
+        <div className="grid grid-cols-4 gap-1.5">
+          {URUT_KATEGORI.map((k) => (
+            <span key={k} className={cn('flex flex-col items-center rounded-md px-1 py-1.5', KATEGORI_MASUK[k].kelas)}>
+              <b className="tabular text-headline-md">{x.kategori[k]}</b>
+              <span className="text-[11px] font-semibold">{KATEGORI_MASUK[k].label}</span>
+            </span>
+          ))}
+        </div>
+        <span className="text-[12px] text-on-surface-variant">Excellent ≥ 15 mnt sebelum shift (ikut briefing) · Good 5–14 · Cukup 0–4 · Late lewat jam shift. Security: 06:00 / 18:00.</span>
+      </GlassCard>
       {(x.tanpaKeluar > 0 || x.qqTerlambat > 0 || x.hadir > x.hadirTerjadwal) && (
         <GlassCard level={2} className="flex flex-col gap-1 p-space-md text-body-sm text-on-surface">
           {x.tanpaKeluar > 0 && <span>Lupa absen keluar: {x.tanpaKeluar} hari</span>}

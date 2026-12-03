@@ -24,7 +24,11 @@ import {
   labelMenit,
   menitIstirahat,
   menitKerja,
-  menitTerlambat,
+  ketepatanMasuk,
+  KATEGORI_MASUK,
+  labelKetepatan,
+  URUT_KATEGORI,
+  type KategoriMasuk,
   RADIUS_BAWAAN,
   statusAbsen,
   tanggalAbsen,
@@ -37,7 +41,7 @@ import {
 import { ekspor } from '@/lib/ekspor'
 import { useApp } from '@/lib/app-state'
 import { addDays, formatTanggalIso, todayIso } from '@/lib/date'
-import { kodeInfo, personilAktif } from '@/lib/personil'
+import { kodeInfo, personilAktif, type JadwalData } from '@/lib/personil'
 import { downloadBlob } from '@/lib/report/export'
 import type { Personil } from '@/lib/sop'
 import { useCatatan } from '@/lib/use-catatan'
@@ -276,7 +280,7 @@ export function AbsensiMenu() {
               <Pill tone={STATUS[st].tone}>{STATUS[st].label}</Pill>
             </span>
             <Baris k="Jadwal hari ini" v={kodeInfo(kodeHariIni(p.id))?.label ?? 'Belum dijadwalkan'} />
-            {(buka ?? selesaiHariIni) && <RingkasAbsen d={(buka ?? selesaiHariIni)!.data} tanggal={(buka ?? selesaiHariIni)!.tanggal} kode={kodeHariIni(p.id)} />}
+            {(buka ?? selesaiHariIni) && <RingkasAbsen d={(buka ?? selesaiHariIni)!.data} tanggal={(buka ?? selesaiHariIni)!.tanggal} kode={kodeHariIni(p.id)} defs={jadwal?.data.kode} />}
           </div>
         )}
         {p && siap && (
@@ -349,12 +353,17 @@ export function AbsensiMenu() {
   )
 }
 
-function RingkasAbsen({ d, tanggal, kode }: { d: AbsenData; tanggal: string; kode?: string }) {
-  const telat = menitTerlambat(d, kode, tanggal)
+function RingkasAbsen({ d, tanggal, kode, defs }: { d: AbsenData; tanggal: string; kode?: string; defs?: JadwalData['kode'] }) {
+  const k = ketepatanMasuk(d, kode, tanggal, defs)
   return (
     <>
       <Baris k="Masuk" v={`${jamDari(d.masuk.at)}${tanggal !== todayIso() ? ` (${formatTanggalIso(tanggal)})` : ''}`} />
-      {telat ? <Baris k="Terlambat" v={labelMenit(telat)} /> : null}
+      {k && (
+        <span className="flex items-center justify-between gap-2 text-body-sm">
+          <span className="text-on-surface-variant">Ketepatan</span>
+          <span className={cn('rounded-full px-2.5 py-0.5 font-semibold', KATEGORI_MASUK[k.kategori].kelas)}>{labelKetepatan(k)}</span>
+        </span>
+      )}
       {d.istirahat.map((x, i) => (
         <Baris key={i} k={`Istirahat ${d.istirahat.length > 1 ? i + 1 : ''}`.trim()} v={`${jamDari(x.mulai.at)} – ${x.selesai ? jamDari(x.selesai.at) : 'berjalan'}`} />
       ))}
@@ -377,22 +386,23 @@ interface RekapPersonil {
   menitTelat: number
   tanpaKeluar: number
   terjadwal: number
+  kategori: Record<KategoriMasuk, number>
 }
 
-function rekapBulan(recs: AbsenRecord[], personil: Personil[], roster: Record<string, Record<string, string>> | undefined) {
+function rekapBulan(recs: AbsenRecord[], personil: Personil[], roster: Record<string, Record<string, string>> | undefined, defs?: JadwalData['kode']) {
   const per = new Map<string, RekapPersonil>()
   const ambil = (id: string, nama: string, jabatan: string) => {
     let x = per.get(id)
     if (!x) {
       const p = personil.find((z) => z.id === id)
-      x = { p: { id, nama: p?.nama ?? nama, jabatan: p?.jabatan ?? jabatan }, hadir: 0, kerja: 0, istirahat: 0, terlambat: 0, menitTelat: 0, tanpaKeluar: 0, terjadwal: 0 }
+      x = { p: { id, nama: p?.nama ?? nama, jabatan: p?.jabatan ?? jabatan }, hadir: 0, kerja: 0, istirahat: 0, terlambat: 0, menitTelat: 0, tanpaKeluar: 0, terjadwal: 0, kategori: { excellent: 0, good: 0, cukup: 0, late: 0 } }
       per.set(id, x)
     }
     return x
   }
   for (const p of personil) {
     const x = ambil(p.id, p.nama, p.jabatan)
-    x.terjadwal = Object.values(roster?.[p.id] ?? {}).filter((k) => kodeInfo(k)?.kerja).length
+    x.terjadwal = Object.values(roster?.[p.id] ?? {}).filter((k) => kodeInfo(k, defs)?.kerja).length
   }
   for (const r of recs) {
     const x = ambil(r.data.personilId, r.data.nama, r.data.jabatan)
@@ -401,10 +411,11 @@ function rekapBulan(recs: AbsenRecord[], personil: Personil[], roster: Record<st
       x.kerja += menitKerja(r.data)
       x.istirahat += menitIstirahat(r.data)
     } else x.tanpaKeluar++
-    const t = menitTerlambat(r.data, roster?.[r.data.personilId]?.[String(Number(r.tanggal.slice(8)))], r.tanggal)
-    if (t) {
+    const k = ketepatanMasuk(r.data, roster?.[r.data.personilId]?.[String(Number(r.tanggal.slice(8)))], r.tanggal, defs)
+    if (k) x.kategori[k.kategori]++
+    if (k?.kategori === 'late') {
       x.terlambat++
-      x.menitTelat += t
+      x.menitTelat += k.selisih
     }
   }
   return [...per.values()].sort((a, b) => a.p.nama.localeCompare(b.p.nama, 'id'))
@@ -421,7 +432,7 @@ export function AbsensiRekap() {
   const [filter, setFilter] = useState('')
   const [busy, setBusy] = useState(false)
   if (!app.loaded || !recs) return <Loading />
-  const rekap = rekapBulan(recs, app.settings.personil ?? [], jadwal?.data.roster)
+  const rekap = rekapBulan(recs, app.settings.personil ?? [], jadwal?.data.roster, jadwal?.data.kode)
   const detail = [...recs].filter((r) => !filter || r.data.personilId === filter).sort((a, b) => b.tanggal.localeCompare(a.tanggal) || a.data.nama.localeCompare(b.data.nama))
   const bolehHapus = bolehAtur(app.role)
 
@@ -442,7 +453,7 @@ export function AbsensiRekap() {
         lapor(15, 'Memuat modul laporan')
         const { absenXlsx } = await import('@/lib/report/absen-xlsx')
         lapor(35, `Menyusun rekap ${recs.length} catatan absen`)
-        const blob = await absenXlsx({ bulan, label: labelBulan(bulan), spbu: app.settings.namaSpbu || app.spbu?.nama || 'SPBU', rekap, detail: [...recs].sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.data.nama.localeCompare(b.data.nama)), roster: jadwal?.data.roster })
+        const blob = await absenXlsx({ bulan, label: labelBulan(bulan), spbu: app.settings.namaSpbu || app.spbu?.nama || 'SPBU', rekap, detail: [...recs].sort((a, b) => a.tanggal.localeCompare(b.tanggal) || a.data.nama.localeCompare(b.data.nama)), roster: jadwal?.data.roster, defs: jadwal?.data.kode })
         lapor(95, 'Menyimpan file')
         downloadBlob(blob, `Absensi ${app.settings.namaSpbu || 'SPBU'} ${labelBulan(bulan)}.xlsx`)
       })
@@ -468,7 +479,7 @@ export function AbsensiRekap() {
           </div>
         </div>
         <span className="text-body-sm text-on-surface-variant">
-          {recs.length} catatan · terlambat dihitung dari jam mulai shift jadwal (06:00 / 14:00 / 22:00){jadwal ? '' : '; jadwal bulan ini belum dibuat'}.
+          {recs.length} catatan · ketepatan terhadap jam pergantian shift (security 06:00 / 18:00): Excellent ≥ 15 mnt sebelum (ikut briefing), Good 5–14 mnt, Cukup 0–4 mnt, Late lewat jam shift{jadwal ? '' : '; jadwal bulan ini belum dibuat'}.
         </span>
         <ErrorBox text={error} />
       </GlassCard>
@@ -476,12 +487,16 @@ export function AbsensiRekap() {
       <section aria-labelledby="rekap-per" className="flex flex-col gap-space-sm">
         <SectionHeader id="rekap-per" title={`Rekap ${labelBulan(bulan)}`} />
         <GlassCard level={2} className="overflow-x-auto p-space-sm">
-          <table className="tabular w-full min-w-[620px] text-body-sm">
+          <table className="tabular w-full min-w-[760px] text-body-sm">
             <thead>
               <tr className="text-left text-on-surface-variant">
                 <th className="p-1.5 font-semibold">Personil</th>
                 <th className="p-1.5 text-right font-semibold">Hadir / jadwal</th>
-                <th className="p-1.5 text-right font-semibold">Terlambat</th>
+                {URUT_KATEGORI.map((k) => (
+                  <th key={k} className="p-1.5 text-right font-semibold">
+                    {KATEGORI_MASUK[k].label}
+                  </th>
+                ))}
                 <th className="p-1.5 text-right font-semibold">Jam kerja</th>
                 <th className="p-1.5 text-right font-semibold">Istirahat</th>
                 <th className="p-1.5 text-right font-semibold">Tanpa keluar</th>
@@ -497,7 +512,11 @@ export function AbsensiRekap() {
                   <td className="p-1.5 text-right">
                     {x.hadir} / {x.terjadwal || '-'}
                   </td>
-                  <td className={cn('p-1.5 text-right', x.terlambat > 0 && 'font-semibold text-error')}>{x.terlambat ? `${x.terlambat}× (${labelMenit(x.menitTelat)})` : '-'}</td>
+                  {URUT_KATEGORI.map((k) => (
+                    <td key={k} className={cn('p-1.5 text-right', k === 'late' && x.terlambat > 0 && 'font-semibold text-error')}>
+                      {x.kategori[k] ? (k === 'late' ? `${x.kategori[k]} (${labelMenit(x.menitTelat)})` : x.kategori[k]) : '-'}
+                    </td>
+                  ))}
                   <td className="p-1.5 text-right">{labelMenit(x.kerja)}</td>
                   <td className="p-1.5 text-right">{labelMenit(x.istirahat)}</td>
                   <td className={cn('p-1.5 text-right', x.tanpaKeluar > 0 && 'font-semibold text-amber-700')}>{x.tanpaKeluar || '-'}</td>
@@ -514,7 +533,7 @@ export function AbsensiRekap() {
         <GlassCard level={2} className="flex flex-col divide-y divide-outline-variant/40 overflow-hidden">
           {detail.map((r) => {
             const kode = jadwal?.data.roster[r.data.personilId]?.[String(Number(r.tanggal.slice(8)))]
-            const telat = menitTerlambat(r.data, kode, r.tanggal)
+            const kt = ketepatanMasuk(r.data, kode, r.tanggal, jadwal?.data.kode)
             return (
               <div key={r.id} className="flex items-start gap-space-sm px-space-md py-space-sm">
                 <span className="flex min-w-0 flex-1 flex-col">
@@ -523,7 +542,7 @@ export function AbsensiRekap() {
                   </span>
                   <span className="tabular text-body-sm text-on-surface-variant">
                     {kodeInfo(kode)?.label ?? 'Tidak terjadwal'} · masuk {jamDari(r.data.masuk.at)}
-                    {telat ? ` (telat ${labelMenit(telat)})` : ''} · keluar {jamDari(r.data.keluar?.at)} · kerja {r.data.keluar ? labelMenit(menitKerja(r.data)) : '-'}
+                    {kt ? ` (${labelKetepatan(kt)})` : ''} · keluar {jamDari(r.data.keluar?.at)} · kerja {r.data.keluar ? labelMenit(menitKerja(r.data)) : '-'}
                     {r.data.istirahat.length ? ` · istirahat ${labelMenit(menitIstirahat(r.data))}` : ''}
                   </span>
                   <span className="flex items-center gap-1 text-xs text-on-surface-variant">

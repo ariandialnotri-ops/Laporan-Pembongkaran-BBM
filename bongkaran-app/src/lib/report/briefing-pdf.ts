@@ -7,7 +7,7 @@
 import { jsPDF } from 'jspdf'
 import logoRetail from '@/assets/briefing/pertamina-retail.png'
 import logoPertamina from '@/assets/briefing/pertamina.png'
-import { PENAMPILAN, POMPA, PULAU, SERAGAM, type BriefingData, type Cek } from '@/lib/briefing'
+import { jamBriefing, PENAMPILAN, POMPA, PULAU, SERAGAM, type BriefingData, type Cek } from '@/lib/briefing'
 
 export interface InputBriefingPdf {
   d: BriefingData
@@ -103,7 +103,7 @@ export async function briefingPdf(inp: InputBriefingPdf): Promise<Blob> {
   kotak(doc, cA, y, cB - cA, 30)
   kotak(doc, cB, y, cR - cB, 30)
   teks(doc, 'Tanggal :', cA + 3, y + 7, { size: 7.5, bold: true })
-  teks(doc, `${inp.tanggalPanjang} · Shift ${inp.shift} (${NAMA_SHIFT[inp.shift] ?? ''})`, cA + 3, y + 20, { size: 8, maxW: cB - cA - 6 })
+  teks(doc, `${inp.tanggalPanjang} · Shift ${inp.shift} (${NAMA_SHIFT[inp.shift] ?? ''}) · ${jamBriefing(inp.shift)}`, cA + 3, y + 20, { size: 8, maxW: cB - cA - 6 })
   teks(doc, 'Dipimpin oleh :', cB + 3, y + 7, { size: 7.5, bold: true })
   teks(doc, d.dipimpin, cB + 3, y + 20, { size: 8, maxW: cR - cB - 6 })
   kotak(doc, cA, y + 30, cB - cA, 12)

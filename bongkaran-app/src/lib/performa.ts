@@ -2,7 +2,7 @@
  * Performance personil per bulan: kehadiran (absensi QR + GPS dibanding jadwal shift) dan aktivitas input
  * di HERMES (data yang dibuat dari akun personil). Hanya data tercatat; tanpa skor perkiraan.
  */
-import { menitKerja, menitTerlambat, type AbsenData } from '@/lib/absen'
+import { ketepatanMasuk, menitKerja, type AbsenData, type KategoriMasuk } from '@/lib/absen'
 import type { Catatan } from '@/lib/catatan'
 import type { DailyRecord } from '@/lib/daily'
 import type { GtsRecord } from '@/lib/gts'
@@ -45,6 +45,8 @@ export interface Performa {
   hadir: number
   terlambat: number
   menitTelat: number
+  /** Jumlah absen masuk per kategori ketepatan (Excellent/Good/Cukup/Late). */
+  kategori: Record<KategoriMasuk, number>
   tanpaKeluar: number
   /** Rata-rata jam kerja bersih per hari (menit), dari absen yang lengkap. */
   rataKerja: number | null
@@ -73,13 +75,15 @@ export function hitungPerforma(p: Personil, s: SumberPerforma): Performa {
   const absen = s.absen.filter((r) => r.data.personilId === p.id && dalam(r.tanggal))
   let terlambat = 0
   let menitTelat = 0
+  const kategori: Record<KategoriMasuk, number> = { excellent: 0, good: 0, cukup: 0, late: 0 }
   let kerja = 0
   let lengkap = 0
   for (const r of absen) {
-    const t = menitTerlambat(r.data, roster[String(Number(r.tanggal.slice(8)))], r.tanggal, defs)
-    if (t) {
+    const k = ketepatanMasuk(r.data, roster[String(Number(r.tanggal.slice(8)))], r.tanggal, defs)
+    if (k) kategori[k.kategori]++
+    if (k?.kategori === 'late') {
       terlambat++
-      menitTelat += t
+      menitTelat += k.selisih
     }
     if (r.data.keluar) {
       kerja += menitKerja(r.data)
@@ -119,6 +123,7 @@ export function hitungPerforma(p: Personil, s: SumberPerforma): Performa {
     hadir: absen.length,
     terlambat,
     menitTelat,
+    kategori,
     tanpaKeluar: absen.length - lengkap,
     rataKerja: lengkap ? Math.round(kerja / lengkap) : null,
     aktivitas,

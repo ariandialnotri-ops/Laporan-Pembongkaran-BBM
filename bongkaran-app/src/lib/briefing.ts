@@ -84,6 +84,13 @@ export interface BriefingData {
 }
 
 export const idBriefing = (tanggal: string, shift: number) => `${tanggal}_${shift}`
+/** Jam pergantian shift 1/2/3; briefing dimulai 15 menit sebelumnya. */
+export const JAM_SHIFT: Record<number, string> = { 1: '06:00', 2: '14:00', 3: '22:00' }
+export const jamBriefing = (shift: number) => {
+  const [h, m] = (JAM_SHIFT[shift] ?? '06:00').split(':').map(Number)
+  const t = (h * 60 + m - 15 + 1440) % 1440
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+}
 export const ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
 export const nomorBriefing = (tanggal: string, shift: number, kodeSpbu: string) =>
   `${tanggal.slice(8, 10)}${shift}/BPS-${kodeSpbu || 'SPBU'}/${ROMAWI[Number(tanggal.slice(5, 7)) - 1]}/${tanggal.slice(0, 4)}`
