@@ -89,14 +89,25 @@ const pesanGps = (e: GeolocationPositionError) =>
 /** Bacaan lebih kasar dari ini (m) berasal dari lokasi jaringan/BTS, bukan GPS: tidak dipakai untuk absen. */
 export const AKURASI_TOLAK = 100
 
+/** Android 12+ dengan izin lokasi "Perkiraan" memberi akurasi kira-kira 1–3 km. */
+const izinPerkiraan = (akurasi: number) => akurasi >= 1000 && akurasi <= 3500
+
 const pesanKasar = (akurasi: number) =>
-  [
-    `Lokasi HP belum akurat (±${Math.round(akurasi)} m), jadi belum bisa dipakai absen. HP baru memberi lokasi perkiraan dari jaringan, bukan GPS.`,
-    '• Android: tarik panel atas, nyalakan Lokasi. Lalu Setelan > Lokasi > aktifkan "Akurasi lokasi Google"/"Tingkatkan akurasi".',
-    '• Chrome: Setelan HP > Aplikasi > Chrome > Izin > Lokasi > Izinkan, dan nyalakan "Gunakan lokasi akurat".',
-    '• Buka HERMES dari ikon di layar HP atau dari Chrome, jangan dari WhatsApp.',
-    '• Berdiri di area terbuka (bukan di dalam ruangan), tunggu 10–20 detik sampai titik biru di peta stabil, lalu ketuk absen lagi.',
-  ].join('\n')
+  (izinPerkiraan(akurasi)
+    ? [
+        `Lokasi ±${Math.round(akurasi)} m: Chrome hanya diberi izin lokasi PERKIRAAN, bukan lokasi akurat (Google Maps memakai izin akurat, karena itu di Maps tepat).`,
+        '• Tekan lama ikon Chrome > Info aplikasi > Izin > Lokasi > pilih "Izinkan hanya saat aplikasi digunakan" dan NYALAKAN "Gunakan lokasi akurat".',
+        '• Atau: Setelan HP > Aplikasi > Chrome > Izin > Lokasi > "Gunakan lokasi akurat".',
+        '• Lalu tutup HERMES, buka lagi dari ikon HERMES, tunggu titik biru stabil, ketuk absen.',
+      ]
+    : [
+        `Lokasi HP belum akurat (±${Math.round(akurasi)} m), jadi belum bisa dipakai absen. HP baru memberi lokasi perkiraan dari jaringan, bukan GPS.`,
+        '• Nyalakan Lokasi, lalu Setelan > Lokasi > aktifkan "Akurasi lokasi Google"/"Tingkatkan akurasi".',
+        '• Chrome: Setelan HP > Aplikasi > Chrome > Izin > Lokasi > Izinkan, dan nyalakan "Gunakan lokasi akurat".',
+        '• Buka HERMES dari ikon di layar HP atau dari Chrome, jangan dari WhatsApp.',
+        '• Berdiri di area terbuka, tunggu 10–20 detik sampai titik biru di peta stabil, lalu ketuk absen lagi.',
+      ]
+  ).join('\n')
 
 /**
  * Posisi GPS terbaik: bacaan dipantau sampai akurasi ≤ 20 m atau 20 detik, lalu dipakai bacaan paling akurat.
@@ -246,7 +257,12 @@ export function AbsensiMenu() {
     setHasil(null)
     setBusy(jenis)
     try {
-      const pos = posisiSegar(posisi) ?? (await ambilPosisi())
+      const pos =
+        posisiSegar(posisi) ??
+        (await ambilPosisi().catch((e: unknown) => {
+          // GPS gagal tetapi peta punya lokasi kasar: jelaskan penyebabnya (izin perkiraan / GPS mati), bukan "belum mendapat lokasi".
+          throw posisi && posisi.akurasi > AKURASI_TOLAK ? new Error(pesanKasar(posisi.akurasi)) : e
+        }))
       if (pos.akurasi > AKURASI_TOLAK) throw new Error(pesanKasar(pos.akurasi))
       const cek = cekArea(a, pos)
       if (!cek.ok) throw new Error(`Anda di luar area SPBU: ${Math.round(cek.jarak)} m dari titik absensi (batas ${a.radius} m, akurasi GPS ±${Math.round(pos.akurasi)} m). Absen di lokasi SPBU.`)
@@ -307,7 +323,7 @@ export function AbsensiMenu() {
                   ? 'Lokasi belum terbaca. Lihat petunjuk di bawah.'
                   : 'Mencari lokasi GPS Anda…'
                 : posisi.akurasi > AKURASI_TOLAK
-                  ? `Lokasi belum akurat (GPS ±${Math.round(posisi.akurasi)} m). Nyalakan GPS/lokasi akurat, tunggu titik biru stabil.`
+                  ? izinPerkiraan(posisi.akurasi) ? `Lokasi belum akurat (±${Math.round(posisi.akurasi)} m): izin lokasi Chrome masih "Perkiraan". Nyalakan "Gunakan lokasi akurat" untuk Chrome.` : `Lokasi belum akurat (GPS ±${Math.round(posisi.akurasi)} m). Nyalakan GPS/lokasi akurat, tunggu titik biru stabil.`
                   : area?.ok
                   ? `Di dalam area absensi · ${Math.round(area.jarak)} m dari titik SPBU (GPS ±${Math.round(posisi.akurasi)} m)`
                   : `Di luar area absensi · ${Math.round(area?.jarak ?? 0)} m dari titik SPBU (batas ${a.radius} m, GPS ±${Math.round(posisi.akurasi)} m)`}
