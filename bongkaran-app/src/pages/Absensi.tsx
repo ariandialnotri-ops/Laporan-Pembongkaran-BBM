@@ -86,10 +86,22 @@ const pesanGps = (e: GeolocationPositionError) =>
       ? 'GPS belum mendapat lokasi. Pastikan GPS/Lokasi HP aktif, pindah ke area terbuka, lalu coba lagi.'
       : 'Lokasi tidak dapat dibaca. Aktifkan GPS/Lokasi HP lalu coba lagi.'
 
+/** Bacaan lebih kasar dari ini (m) berasal dari lokasi jaringan/BTS, bukan GPS: tidak dipakai untuk absen. */
+export const AKURASI_TOLAK = 100
+
+const pesanKasar = (akurasi: number) =>
+  [
+    `Lokasi HP belum akurat (±${Math.round(akurasi)} m), jadi belum bisa dipakai absen. HP baru memberi lokasi perkiraan dari jaringan, bukan GPS.`,
+    '• Android: tarik panel atas, nyalakan Lokasi. Lalu Setelan > Lokasi > aktifkan "Akurasi lokasi Google"/"Tingkatkan akurasi".',
+    '• Chrome: Setelan HP > Aplikasi > Chrome > Izin > Lokasi > Izinkan, dan nyalakan "Gunakan lokasi akurat".',
+    '• Buka HERMES dari ikon di layar HP atau dari Chrome, jangan dari WhatsApp.',
+    '• Berdiri di area terbuka (bukan di dalam ruangan), tunggu 10–20 detik sampai titik biru di peta stabil, lalu ketuk absen lagi.',
+  ].join('\n')
+
 /**
- * Posisi GPS terbaik dalam beberapa detik. Bacaan pertama di banyak HP masih kasar (lokasi jaringan,
- * akurasi puluhan-ratusan meter), jadi bacaan dipantau sampai akurasi ≤ 20 m atau 8 detik, lalu dipakai
- * bacaan paling akurat. Bila GPS akurasi tinggi gagal (sebagian HP / dalam ruangan), dicoba mode biasa.
+ * Posisi GPS terbaik: bacaan dipantau sampai akurasi ≤ 20 m atau 20 detik, lalu dipakai bacaan paling akurat.
+ * Bacaan pertama banyak HP masih kasar (lokasi jaringan, ratusan–ribuan meter); bacaan lebih kasar dari
+ * AKURASI_TOLAK ditolak dengan petunjuk, bukan dianggap "di luar area".
  */
 function ambilPosisi(): Promise<Posisi> {
   return new Promise((res, rej) => {
@@ -102,18 +114,22 @@ function ambilPosisi(): Promise<Posisi> {
       selesai = true
       if (id !== null) navigator.geolocation.clearWatch(id)
       clearTimeout(batas)
-      if (hasil) res(hasil)
+      if (hasil && hasil.akurasi <= AKURASI_TOLAK) res(hasil)
+      else if (hasil) rej(new Error(pesanKasar(hasil.akurasi)))
       else rej(err ?? new Error('GPS belum mendapat lokasi. Pindah ke area terbuka lalu coba lagi.'))
     }
     const cadangan = (err: GeolocationPositionError) => {
       if (err.code === err.PERMISSION_DENIED) return akhiri(null, new Error(pesanGps(err)))
       navigator.geolocation.getCurrentPosition(
-        (p) => akhiri({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy }),
+        (p) => {
+          const pos = { lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy || 9999 }
+          akhiri(terbaik && terbaik.akurasi < pos.akurasi ? terbaik : pos)
+        },
         (e2) => akhiri(terbaik, new Error(pesanGps(e2))),
         { enableHighAccuracy: false, timeout: 15000, maximumAge: 30000 },
       )
     }
-    const batas = setTimeout(() => (terbaik ? akhiri(terbaik) : cadangan({ code: 3, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: '' } as GeolocationPositionError)), 8000)
+    const batas = setTimeout(() => (terbaik ? akhiri(terbaik) : cadangan({ code: 3, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: '' } as GeolocationPositionError)), 20000)
     try {
       id = navigator.geolocation.watchPosition(
         (p) => {
@@ -131,7 +147,7 @@ function ambilPosisi(): Promise<Posisi> {
             cadangan(e)
           }
         },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
       )
     } catch {
       clearTimeout(batas)
@@ -231,6 +247,7 @@ export function AbsensiMenu() {
     setBusy(jenis)
     try {
       const pos = posisiSegar(posisi) ?? (await ambilPosisi())
+      if (pos.akurasi > AKURASI_TOLAK) throw new Error(pesanKasar(pos.akurasi))
       const cek = cekArea(a, pos)
       if (!cek.ok) throw new Error(`Anda di luar area SPBU: ${Math.round(cek.jarak)} m dari titik absensi (batas ${a.radius} m, akurasi GPS ±${Math.round(pos.akurasi)} m). Absen di lokasi SPBU.`)
       await app.backend.absen({ personilId: p.id, jenis, tanggal: tanggalAbsen(), lat: pos.lat, lng: pos.lng, akurasi: pos.akurasi })
@@ -281,7 +298,7 @@ export function AbsensiMenu() {
             <div
               className={cn(
                 'flex items-center gap-2 rounded-md px-space-sm py-space-xs text-body-sm font-semibold',
-                !posisi ? 'bg-surface-container-low text-on-surface-variant' : area?.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900',
+                !posisi ? 'bg-surface-container-low text-on-surface-variant' : posisi.akurasi > AKURASI_TOLAK ? 'bg-amber-50 text-amber-900' : area?.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900',
               )}
             >
               <MapPin aria-hidden="true" className="size-4 shrink-0" />
@@ -289,7 +306,9 @@ export function AbsensiMenu() {
                 ? galatGps
                   ? 'Lokasi belum terbaca. Lihat petunjuk di bawah.'
                   : 'Mencari lokasi GPS Anda…'
-                : area?.ok
+                : posisi.akurasi > AKURASI_TOLAK
+                  ? `Lokasi belum akurat (GPS ±${Math.round(posisi.akurasi)} m). Nyalakan GPS/lokasi akurat, tunggu titik biru stabil.`
+                  : area?.ok
                   ? `Di dalam area absensi · ${Math.round(area.jarak)} m dari titik SPBU (GPS ±${Math.round(posisi.akurasi)} m)`
                   : `Di luar area absensi · ${Math.round(area?.jarak ?? 0)} m dari titik SPBU (batas ${a.radius} m, GPS ±${Math.round(posisi.akurasi)} m)`}
             </div>
