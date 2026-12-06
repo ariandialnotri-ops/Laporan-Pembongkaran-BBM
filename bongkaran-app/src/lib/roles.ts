@@ -74,7 +74,7 @@ const AKSES: Record<Exclude<Role, 'abh'>, string[]> = {
     '/grounding/',
     '/lapor', '/insiden/baru',
     '/insiden/baru/',
-    '/profil', '/profil/sandi',
+    '/profil', '/profil/sandi', '/anggota',
     '/kalkulator',
   ],
   kashift: [

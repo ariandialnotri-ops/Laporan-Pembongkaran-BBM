@@ -88,12 +88,19 @@ export function Anggota() {
     }
   }
 
-  if (!app.isAdmin || app.backend.mode !== 'supabase') return <KhususAbh />
+  const pengawas = app.role === 'pengawas'
+  if (!(app.isAdmin || pengawas) || app.backend.mode !== 'supabase') return <KhususAbh />
   if (loadError) return <LoadError error={loadError} onRetry={retry} />
   if (!members) return <Loading />
 
   return (
     <div className="flex flex-col gap-space-md">
+      {pengawas && (
+        <GlassCard level={1} className="animate-entrance-1 p-space-md text-body-sm text-on-surface-variant">
+          Pengawas dapat menghapus anggota SPBU ini (kepala shift, operator, security, CS, admin). Akun baru, ubah peran, dan atur ulang kata sandi oleh ABH.
+        </GlassCard>
+      )}
+      {!pengawas && (
       <div className="animate-entrance-1 grid grid-cols-1 gap-space-xs sm:grid-cols-2">
         <Link to="/anggota/baru" className={buttonVariants({ size: 'lg' })}>
           <UserPlus aria-hidden="true" />
@@ -104,6 +111,7 @@ export function Anggota() {
           Daftarkan akun yang sudah ada
         </Link>
       </div>
+      )}
 
       <section aria-labelledby="daftar-anggota" className="animate-entrance-2 flex flex-col gap-space-sm">
         <SectionHeader id="daftar-anggota" title={`Anggota ${app.spbu?.nama || 'SPBU'} (${members.length})`} />
@@ -118,6 +126,23 @@ export function Anggota() {
                 </div>
                 {me ? (
                   <Pill tone="primary">{app.superadmin ? 'Super Admin' : roleLabel(m.role)} · Anda</Pill>
+                ) : pengawas ? (
+                  m.role === 'abh' || m.role === 'pengawas' ? (
+                    <Pill tone="primary">{roleLabel(m.role)}</Pill>
+                  ) : (
+                    <div className="flex items-center gap-1">
+                      <Pill tone="neutral">{roleLabel(m.role)}</Pill>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Hapus ${m.email}`}
+                        disabled={busy}
+                        onClick={async () => (await konfirmasi({ judul: 'Hapus anggota?', pesan: <><b>{m.nama || m.email}</b> dihapus dari anggota dan tidak dapat membuka data SPBU lagi.</> })) && void run(() => app.backend.removeMember(m.user_id), 'Anggota dihapus')}
+                      >
+                        <Trash2 aria-hidden="true" />
+                      </Button>
+                    </div>
+                  )
                 ) : m.role === 'abh' && !app.superadmin ? (
                   // ABH lain dapat mengendalikan SPBU lain: peran, sandi, dan keanggotaannya hanya diatur oleh ABH itu sendiri atau Super Admin.
                   <Pill tone="primary">{roleLabel(m.role)}</Pill>

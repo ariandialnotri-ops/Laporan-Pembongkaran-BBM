@@ -87,7 +87,7 @@ export function Profil() {
           {!app.can('/pengaturan') && app.can('/pengaturan/identitas') && <MenuRow to="/pengaturan/identitas" icon={Settings2} label="Identitas SPBU" />}
           {app.can('/pengaturan/tangki') && <MenuRow to="/pengaturan/tangki" icon={Cylinder} label="Database tangki & tabel kalibrasi" />}
           {app.can('/pengaturan/sold-ship-to') && <MenuRow to="/pengaturan/sold-ship-to" icon={Receipt} label="Sold To & Ship To" />}
-          {remote && app.isAdmin && <MenuRow to="/anggota" icon={Users} label="Anggota & akun per peran" />}
+          {remote && (app.isAdmin || app.role === 'pengawas') && <MenuRow to="/anggota" icon={Users} label={app.isAdmin ? 'Anggota & akun per peran' : 'Anggota SPBU'} />}
           {app.can('/apar/data') && <MenuRow to="/apar/data" icon={FireExtinguisher} label="Data utama APAR & APAB (area, unit)" />}
           {app.isAdmin && <MenuRow to="/pengaturan/acuan" icon={Database} label="Data Acuan Tabel" />}
           {remote && <MenuRow icon={KeyRound} label="Ganti kata sandi" to="/profil/sandi" />}
