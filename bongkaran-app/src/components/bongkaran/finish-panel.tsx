@@ -158,10 +158,10 @@ export function FinishPanel({
         )}
         <Ladder
           rows={[
-            ['Stok awal (ATG)', x.stokAwal !== null ? formatLiter(x.stokAwal) : '-'],
+            [x.sumberStokAwal === 'pinsyst' ? 'Stok awal (P-Insyst)' : 'Stok awal (ATG)', x.stokAwal !== null ? formatLiter(x.stokAwal) : '-'],
             ['Volume DO diterima', formatLiter(x.volumeDO ?? 0)],
             ['Stok akhir teoritis', x.stokTeoritis !== null ? formatLiter(x.stokTeoritis) : '-'],
-            ['Real stok (ATG)', x.realStok !== null ? formatLiter(x.realStok) : '-'],
+            [x.sumberStokAwal === 'pinsyst' ? 'Stok akhir (P-Insyst)' : 'Real stok (ATG)', x.realStok !== null ? formatLiter(x.realStok) : '-'],
           ]}
           total={['Discharge gain/loss', x.gainLoss !== null ? `${formatSigned(x.gainLoss, 0, ' L')} (${formatSigned(x.gainLossPct ?? 0, 2, '%')} dari volume DO)` : '-']}
         />

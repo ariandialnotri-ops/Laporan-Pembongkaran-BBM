@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Beaker, CircleCheck, CloudUpload, Flag, Layers, LoaderCircle, Lock, Plus, Ruler, Save, Trash2, Truck, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Beaker, CircleCheck, CloudUpload, Flag, Layers, LoaderCircle, Lock, Plus, Ruler, Save, Timer, Trash2, Truck, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { ekspor, muatFoto, type Lapor } from '@/lib/ekspor'
 import type { ExportKind } from '@/lib/report/export'
@@ -19,7 +19,7 @@ import { useApp } from '@/lib/app-state'
 import { clearBackup, readBackup, readStep, writeBackup, writeStep } from '@/lib/draft-backup'
 import { compressImage } from '@/lib/image'
 import { grupMtBaru, KETERANGAN_BERSAMA, kunciBersama, SLOT_BERSAMA, terapkanBersama } from '@/lib/grup-mt'
-import { anomaliAkhir, anomaliInput, blankReport, evaluateAll, normalizeReport, summarize, suggestNoBA, type StepState, type Photo, type Report, type ReportData, type ReportStatus, type StepId } from '@/lib/sop'
+import { anomaliAkhir, anomaliInput, blankReport, durasiTahap, evaluateAll, labelDurasi, normalizeReport, summarize, suggestNoBA, type StepState, type Photo, type Report, type ReportData, type ReportStatus, type StepId } from '@/lib/sop'
 import { buildWaText } from '@/lib/wa'
 import { formatTanggalIso, nowHm } from '@/lib/date'
 import { diam } from '@/lib/proses'
@@ -309,11 +309,18 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
       }))
     )
       return
-    // Jam selesai bongkar & jam baca ATG tidak diinput pengguna: tercatat saat tahap 13 di-submit.
-    if (stepState.id === 'atg_after' && !report.data.jamSelesaiBongkar) {
-      const jam = nowHm()
-      setData({ jamSelesaiBongkar: jam, jamBacaAtg: report.data.jamBacaAtg || jam })
-    } else void flush()
+    // Waktu tiap tahap dicatat otomatis saat pertama kali di-submit (lama pengerjaan per tahap);
+    // jam selesai bongkar tercatat saat tahap P-Insyst akhir di-submit.
+    const sid = stepState.id
+    const kini = new Date().toISOString()
+    setReport((prev) => {
+      const w = prev.data.waktuTahap ?? {}
+      const patch: Partial<ReportData> = {}
+      if (!w[sid]) patch.waktuTahap = { ...w, [sid]: kini }
+      if (sid === 'atg_after' && !prev.data.jamSelesaiBongkar) patch.jamSelesaiBongkar = nowHm()
+      return Object.keys(patch).length ? { ...prev, updatedAt: Date.now(), data: { ...prev.data, ...patch } } : prev
+    })
+    void flush()
     const next = ORDER[index + 1]
     const pindahTab = next && phaseOf(next).id !== phase!.id
     toast(pindahTab ? `Data ${phase!.label.toLowerCase()} tersimpan` : 'Tersimpan')
@@ -539,6 +546,7 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
               {stepState!.anomaly ? <Pill tone="error">Anomali</Pill> : stepState!.complete ? <Pill tone="primary">Lengkap</Pill> : null}
             </div>
             <h1 className="text-headline-md font-bold leading-tight text-on-surface">{stepState!.title}</h1>
+            <WaktuTahap report={report} id={stepState!.id} />
             <span className="text-body-sm text-on-surface-variant">{stepState!.desc}</span>
             <StepRail steps={evaluation.steps} view={view} onGo={go} />
           </GlassCard>
@@ -777,3 +785,28 @@ function GrupMtPanel({ report, readOnly, busy, onTambah }: { report: Report; rea
     </GlassCard>
   )
 }
+
+/** Waktu pengerjaan tahap: lama (menit) bila sudah di-submit, atau sejak kapan sedang dikerjakan. */
+function WaktuTahap({ report, id }: { report: Report; id: StepId }) {
+  const { baris } = durasiTahap(report)
+  const i = baris.findIndex((b) => b.id === id)
+  const b = baris[i]
+  if (!b) return null
+  const jam = (iso: string) => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':')
+  if (b.selesai)
+    return (
+      <span className="flex items-center gap-1.5 text-body-sm font-semibold text-emerald-800">
+        <Timer aria-hidden="true" className="size-4" />
+        Selesai {jam(b.selesai)} · waktu pengerjaan {labelDurasi(b.menit)}
+      </span>
+    )
+  const sebelum = baris.slice(0, i).reverse().find((x) => x.selesai)?.selesai
+  const mulai = sebelum ?? (report.createdAt ? new Date(report.createdAt).toISOString() : null)
+  return mulai ? (
+    <span className="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
+      <Timer aria-hidden="true" className="size-4" />
+      Dikerjakan sejak {jam(mulai)} · waktu tercatat otomatis saat tahap disimpan
+    </span>
+  ) : null
+}
+

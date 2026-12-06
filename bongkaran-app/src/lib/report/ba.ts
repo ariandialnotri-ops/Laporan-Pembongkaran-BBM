@@ -115,9 +115,10 @@ export function buildBa(report: Report, x: Derived, settings: Settings): BaBuild
   set('N30', round(totalLoss, 6))
   const red = totalLoss < limit ? ['N30'] : []
 
-  // Discharge loss (ATG, level dalam cm)
+  // Discharge loss (stok P-Insyst, level dalam cm)
   set('F37', x.tank ? tankName(x.tank.tankNo).toUpperCase() : 'TANGKI')
-  const lvlAwal = n(d.atgBefore.tinggi)
+  // Stok awal & akhir mengacu P-Insyst (Tank Delivery Report); laporan lama tanpa stok awal P-Insyst memakai ATG sebelum bongkar.
+  const lvlAwal = x.sumberStokAwal === 'pinsyst' ? n(d.pinsystAwal?.tinggi ?? '') : n(d.atgBefore.tinggi)
   const lvlAkhir = n(d.atgAfter.tinggi)
   const awal = x.stokAwal
   const terima = x.volumeDO

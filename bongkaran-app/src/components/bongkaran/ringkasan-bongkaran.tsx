@@ -11,7 +11,7 @@ import { formatTanggalIso } from '@/lib/date'
 import { formatDensity, formatLiter, formatNumber, formatSigned, parseAngka } from '@/lib/format'
 import { shiftLabel } from '@/lib/shift'
 import { formatDurasi } from '@/lib/sla'
-import { effectiveRules, lamaProses, SIGNERS, STEPS, TTD_CLOSING, type Evaluation, type Photo, type Report, type ReportData, type Settings } from '@/lib/sop'
+import { durasiTahap, effectiveRules, labelDurasi, lamaProses, SIGNERS, STEPS, TTD_CLOSING, type Evaluation, type Photo, type Report, type ReportData, type Settings } from '@/lib/sop'
 import { cn } from '@/lib/utils'
 
 /**
@@ -189,8 +189,8 @@ export function RingkasanBongkaran({
             ['ATG sebelum', `${mm(d.atgBefore.tinggi)} · ${liter(parseAngka(d.atgBefore.volume))}`],
             ['Deepstick sebelum', mm(d.dipBeforeMm)],
             ['Selesai bongkar', d.jamSelesaiBongkar],
-            ['Baca ATG', d.jamBacaAtg],
-            ['ATG sesudah', `${mm(d.atgAfter.tinggi)} · ${liter(parseAngka(d.atgAfter.volume))}`],
+            ...(d.pinsystAwal?.volume ? [['Stok awal P-Insyst', `${mm(d.pinsystAwal.tinggi)} · ${liter(parseAngka(d.pinsystAwal.volume))}`] as [string, string]] : []),
+            [x.sumberStokAwal === 'pinsyst' ? 'Stok akhir P-Insyst' : 'ATG sesudah', `${mm(d.atgAfter.tinggi)} · ${liter(parseAngka(d.atgAfter.volume))}`],
             ['Deepstick sesudah', mm(d.dipAfterMm)],
           ]}
         />
@@ -199,12 +199,12 @@ export function RingkasanBongkaran({
       <Kartu judul="Perhitungan penerimaan">
         <Daftar
           baris={[
-            ['Stok awal (ATG)', liter(x.stokAwal)],
+            [x.sumberStokAwal === 'pinsyst' ? 'Stok awal (P-Insyst)' : 'Stok awal (ATG)', liter(x.stokAwal)],
             ['Volume DO', liter(x.volumeDO)],
             ['Penjualan selama bongkar', liter(x.penjualan)],
             ['Stok akhir teoritis', liter(x.stokTeoritis)],
-            ['Stok real (ATG)', liter(x.realStok)],
-            ['Penerimaan ATG', liter(x.terimaAktual)],
+            [x.sumberStokAwal === 'pinsyst' ? 'Stok akhir (P-Insyst)' : 'Stok real (ATG)', liter(x.realStok)],
+            ['Penerimaan hitung', liter(x.terimaAktual)],
             ['Penerimaan P-Insyst', liter(parseAngka(d.penerimaanPinsyst ?? ''))],
             ['Penerimaan deepstick', liter(x.diterimaDip, 1)],
             ['Gain/loss deepstick', x.gainLossDip !== null ? formatSigned(x.gainLossDip, 1, ' L') : '-'],
@@ -219,6 +219,8 @@ export function RingkasanBongkaran({
           />
         )}
       </Kartu>
+
+      <WaktuPengerjaan report={report} />
 
       <Kartu judul="Keselamatan & segel">
         <Daftar
@@ -339,3 +341,16 @@ function Daftar({ baris }: { baris: [string, ReactNode, boolean?][] }) {
 }
 
 const Kosong = () => <p className="text-body-sm text-on-surface-variant">Tidak ada data.</p>
+
+/** Waktu pengerjaan tiap tahap (dicatat otomatis saat tahap di-submit). */
+function WaktuPengerjaan({ report }: { report: Report }) {
+  const w = durasiTahap(report)
+  if (!w.tercatat) return null
+  const jam = (iso: string) => new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':')
+  return (
+    <Kartu judul={`Waktu pengerjaan per tahap · total ${labelDurasi(w.total)}`}>
+      <Daftar baris={w.baris.map((b, i) => [`${i + 1}. ${b.title}`, b.selesai ? `${labelDurasi(b.menit)} · ${jam(b.selesai)}` : '-'] as [string, string])} />
+    </Kartu>
+  )
+}
+

@@ -5,7 +5,7 @@
 import type { RevisiDev } from '@/lib/revisi'
 import type { AbsensiSetting } from '@/lib/absen'
 import { density15, normalizeDensity, type Density15 } from '@/lib/density'
-import { minutesBetween, nowHm, todayIso } from '@/lib/date'
+import { nowHm, todayIso } from '@/lib/date'
 import { parseAngka } from '@/lib/format'
 import { genId } from '@/lib/image'
 import { shiftKey, type Shift } from '@/lib/shift'
@@ -129,8 +129,14 @@ export interface ReportData {
   densityTests: DensityTest[]
   fillportSesuai: boolean
   jamSelesaiBongkar: string
+  /** Laporan lama: jam baca ATG. Tidak diinput lagi (waktu tiap tahap tercatat otomatis di waktuTahap). */
   jamBacaAtg: string
+  /** Stok akhir menurut P-Insyst / Tank Delivery Report (acuan discharge loss & Berita Acara). */
   atgAfter: AtgReading
+  /** Stok awal menurut P-Insyst / Tank Delivery Report, diisi di tahap akhir (acuan discharge loss). Laporan lama: kosong, memakai ATG sebelum bongkar. */
+  pinsystAwal?: AtgReading
+  /** Waktu tiap tahap diselesaikan (ISO), dicatat otomatis oleh aplikasi saat tahap di-submit. */
+  waktuTahap?: Partial<Record<StepId, string>>
   penjualanSelamaBongkar: string
   /** Penerimaan real menurut P-Insyst (L), pembanding penerimaan ATG. */
   penerimaanPinsyst?: string
@@ -470,7 +476,7 @@ export const STEPS: StepDef[] = [
   {
     id: 'atg_before',
     title: 'ATG Sebelum Pembongkaran',
-    desc: 'Foto layar ATG sebelum bongkar, isi ketinggian, volume, dan suhu (dipakai sebagai stok awal).',
+    desc: 'Foto layar ATG sebelum bongkar, isi ketinggian, volume, dan suhu (pembanding; stok awal Berita Acara diambil dari P-Insyst di tahap akhir).',
     photos: [{ key: 'atg_before', label: 'Layar ATG sebelum pembongkaran' }],
   },
   {
@@ -528,7 +534,7 @@ export const STEPS: StepDef[] = [
   {
     id: 'atg_after',
     title: 'ATG Setelah Pengisian',
-    desc: 'Diamkan minimal 10 menit agar minyak stabil, lalu foto layar ATG dan layar Tank Delivery P-Insyst, dan isi ketinggian, volume, dan suhu. Jam selesai bongkar tercatat otomatis saat tahap ini di-submit.',
+    desc: 'Diamkan minimal 10 menit agar minyak stabil, lalu foto layar ATG dan Tank Delivery Report P-Insyst. Isi stok awal dan stok akhir P-Insyst (acuan discharge loss & Berita Acara). Jam selesai bongkar tercatat otomatis.',
     photos: [
       { key: 'atg_after', label: 'Layar ATG setelah pengisian' },
       { key: 'pinsyst_tank', label: 'Layar Tank form Tank Delivery P-Insyst' },
@@ -661,6 +667,8 @@ export function blankReport(settings: Settings, createdBy: string | null): Repor
       jamSelesaiBongkar: '',
       jamBacaAtg: '',
       atgAfter: { tinggi: '', volume: '', suhu: '' },
+      pinsystAwal: { tinggi: '', volume: '', suhu: '' },
+      waktuTahap: {},
       penjualanSelamaBongkar: '',
       totalisator: [],
       dipAfterMm: '',
@@ -734,6 +742,10 @@ export interface Derived {
   shift: Shift | null
   tanggalShift: string
   stokAwal: number | null
+  /** Volume ATG sebelum bongkar (tahap awal, pembanding). */
+  stokAwalAtg: number | null
+  /** Sumber stok awal discharge loss: P-Insyst (laporan baru) atau ATG (laporan lama). */
+  sumberStokAwal: 'pinsyst' | 'atg'
   penjualan: number
   stokTeoritis: number | null
   realStok: number | null
@@ -747,7 +759,6 @@ export interface Derived {
   gainLossDip: number | null
   /** Pemeriksaan silang untuk mencegah salah baca/salah ketik (batas di Rules). */
   cek: CekSilang
-  settleMinutes: number | null
   sample2Jam: Sample2JamResult | null
 }
 
@@ -804,7 +815,11 @@ export function deriveReport(report: Report, rules: Rules): Derived {
 
   const jumlahDO = num(d.jumlahDO)
   const volumeDO = num(d.volumeDO ?? '') ?? (jumlahDO !== null ? jumlahDO * rules.literPerDO : null)
-  const stokAwal = num(d.atgBefore.volume)
+  // Acuan discharge loss: stok awal & akhir P-Insyst (Tank Delivery Report). Laporan lama tanpa stok awal
+  // P-Insyst memakai ATG sebelum bongkar.
+  const stokAwalAtg = num(d.atgBefore.volume)
+  const stokAwalPinsyst = num(d.pinsystAwal?.volume ?? '')
+  const stokAwal = stokAwalPinsyst ?? stokAwalAtg
   const totalisator = (d.totalisator ?? []).map((t) => {
     const awal = num(t.awal)
     const akhir = num(t.akhir)
@@ -828,11 +843,11 @@ export function deriveReport(report: Report, rules: Rules): Derived {
   const kurang = (a: number | null | undefined, b: number | null | undefined) => (a !== null && a !== undefined && b !== null && b !== undefined ? a - b : null)
   const vol = (r: VolumeResult | null) => (r && r.error === undefined ? r.volume : null)
   const cek: CekSilang = {
-    atgTabelBefore: kurang(stokAwal, vol(atgBeforeTable)),
+    atgTabelBefore: kurang(stokAwalAtg, vol(atgBeforeTable)),
     atgTabelAfter: kurang(realStok, vol(atgAfterTable)),
     dipAtgMmBefore: kurang(num(d.dipBeforeMm), num(d.atgBefore.tinggi)),
     dipAtgMmAfter: kurang(num(d.dipAfterMm), num(d.atgAfter.tinggi)),
-    dipAtgLBefore: kurang(vol(dipBefore), stokAwal),
+    dipAtgLBefore: kurang(vol(dipBefore), stokAwalAtg),
     dipAtgLAfter: kurang(vol(dipAfter), realStok),
     pinsyst: kurang(num(d.penerimaanPinsyst ?? ''), terimaAktual),
   }
@@ -857,6 +872,8 @@ export function deriveReport(report: Report, rules: Rules): Derived {
     densityAnomaly: densityResults.some((r) => r.ok === false),
     volumeDO,
     stokAwal,
+    stokAwalAtg,
+    sumberStokAwal: stokAwalPinsyst !== null ? ('pinsyst' as const) : ('atg' as const),
     penjualan,
     stokTeoritis,
     realStok,
@@ -869,7 +886,6 @@ export function deriveReport(report: Report, rules: Rules): Derived {
     cek,
     diterimaDip,
     gainLossDip: diterimaDip !== null && volumeDO !== null ? diterimaDip - volumeDO : null,
-    settleMinutes: minutesBetween(d.jamSelesaiBongkar, d.jamBacaAtg),
     sample2Jam: deriveSample(d, d15Depot, rules),
   }
 }
@@ -979,9 +995,12 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       if (!d.fillportSesuai) issues.push('Konfirmasi hose terpasang pada fillport yang sesuai produk')
       break
     case 'atg_after':
-      // Jam selesai bongkar & jam baca ATG tidak diisi pengguna: dicatat otomatis saat tahap ini di-submit.
+      // Jam selesai bongkar & waktu tiap tahap tidak diisi pengguna: dicatat otomatis saat tahap di-submit.
+      if ([d.pinsystAwal?.tinggi, d.pinsystAwal?.volume].some((v) => num(v) === null)) {
+        issues.push('Isi stok awal P-Insyst (tinggi & volume dari Tank Delivery Report)')
+      }
       if ([d.atgAfter.tinggi, d.atgAfter.volume, d.atgAfter.suhu].some((v) => num(v) === null)) {
-        issues.push('Isi ketinggian, volume, dan suhu pembacaan ATG')
+        issues.push('Isi stok akhir P-Insyst: tinggi, volume, dan suhu')
       }
       if (nozzles.some((t) => num(t.akhir) === null)) issues.push('Isi totalisator akhir semua nozzle produk ini')
       else if (x.totalisator.some((t) => (t.jual ?? 0) < 0)) issues.push('Totalisator akhir tidak boleh lebih kecil dari totalisator awal')
@@ -1035,7 +1054,7 @@ export function anomaliInput(stepId: StepId, report: Report, x: Derived, rules: 
       break
     case 'atg_after':
       if (lebihBatas(c.atgTabelAfter, rules.batasAtgTabelL)) out.push(`Volume P-Insyst tidak sesuai tinggi (selisih ${tanda(c.atgTabelAfter, ' L')} dari tabel kalibrasi)`)
-      if (lebihBatas(c.pinsyst, rules.batasPinsystL)) out.push(`Penerimaan P-Insyst berbeda ${tanda(c.pinsyst, ' L')} dengan penerimaan ATG`)
+      if (lebihBatas(c.pinsyst, rules.batasPinsystL)) out.push(`Penerimaan P-Insyst berbeda ${tanda(c.pinsyst, ' L')} dengan stok akhir − stok awal P-Insyst`)
       break
     case 'dip_after':
       if (lebihBatas(c.dipAtgLAfter, rules.batasDipAtgL)) {
@@ -1162,3 +1181,30 @@ export function effectiveRules(r: Partial<Record<keyof Rules, unknown>> | undefi
   }
   return out
 }
+
+export interface DurasiTahap {
+  id: StepId
+  title: string
+  /** Waktu tahap di-submit (ISO); null bila belum. */
+  selesai: string | null
+  /** Lama pengerjaan (menit) sejak tahap sebelumnya selesai (tahap 1: sejak form dibuka). */
+  menit: number | null
+}
+
+/** Lama pengerjaan tiap tahap dari waktu submit yang dicatat otomatis aplikasi. */
+export function durasiTahap(report: Pick<Report, 'createdAt' | 'data'>) {
+  const w = report.data.waktuTahap ?? {}
+  let sebelum: number | null = report.createdAt || null
+  const baris: DurasiTahap[] = STEPS.map((s) => {
+    const t = w[s.id] ? Date.parse(w[s.id]!) : null
+    const menit = t !== null && sebelum !== null ? Math.max(0, Math.round((t - sebelum) / 60000)) : null
+    if (t !== null) sebelum = t
+    return { id: s.id, title: s.title, selesai: w[s.id] ?? null, menit }
+  })
+  const akhir = baris.reduce<number | null>((m, b) => (b.selesai ? Math.max(m ?? 0, Date.parse(b.selesai)) : m), null)
+  const total = akhir !== null && report.createdAt ? Math.max(0, Math.round((akhir - report.createdAt) / 60000)) : null
+  return { baris, total, tercatat: baris.some((b) => b.selesai) }
+}
+
+/** "1 j 05 mnt" / "12 mnt". */
+export const labelDurasi = (m: number | null) => (m === null ? '-' : m < 60 ? `${m} mnt` : `${Math.floor(m / 60)} j ${String(m % 60).padStart(2, '0')} mnt`)

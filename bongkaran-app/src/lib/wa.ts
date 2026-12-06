@@ -4,7 +4,7 @@ import { formatTanggalIso } from '@/lib/date'
 import { formatDensity, formatDensitySigned, formatMaybe, formatSigned, parseAngka } from '@/lib/format'
 import { shiftLabel } from '@/lib/shift'
 import { formatDurasi } from '@/lib/sla'
-import { effectiveRules, lamaProses, type Derived, type Report, type Settings } from '@/lib/sop'
+import { durasiTahap, effectiveRules, labelDurasi, lamaProses, type Derived, type Report, type Settings } from '@/lib/sop'
 import type { Tank } from '@/lib/tank'
 
 const ok = (b: boolean) => (b ? '✅' : '❌')
@@ -50,11 +50,11 @@ export function buildWaText(report: Report, x: Derived, settings: Settings) {
     const lewat = x.transportLossLimit !== null && x.transportLoss < x.transportLossLimit
     L.push(`Transport loss: ${formatSigned(x.transportLoss, 2, ' L')} (batas ${formatMaybe(x.transportLossLimit, 2)} L) ${ok(!lewat)}`)
   }
-  L.push(`Stok awal (ATG): ${formatMaybe(x.stokAwal)} L`)
+  L.push(`Stok awal (${x.sumberStokAwal === 'pinsyst' ? 'P-Insyst' : 'ATG'}): ${formatMaybe(x.stokAwal)} L`)
   L.push(`Volume DO diterima: ${formatMaybe(x.volumeDO)} L`)
   if (x.penjualan) L.push(`Penjualan selama bongkar: ${formatMaybe(x.penjualan)} L`)
   L.push(`Stok akhir teoritis: ${formatMaybe(x.stokTeoritis)} L`)
-  L.push(`Real stok (ATG): ${formatMaybe(x.realStok)} L`)
+  L.push(`Stok akhir (${x.sumberStokAwal === 'pinsyst' ? 'P-Insyst' : 'ATG'}): ${formatMaybe(x.realStok)} L`)
   L.push(`*Gain/Loss: ${x.gainLoss === null ? '-' : formatSigned(x.gainLoss, 0, ' L')} (${x.gainLossPct === null ? '-' : formatSigned(x.gainLossPct, 2, '%')})*`)
   L.push(
     `Deepstick sebelum/sesudah: ${d.dipBeforeMm || '-'} mm (${formatMaybe(x.dipBefore?.volume)} L) / ${d.dipAfterMm || '-'} mm (${formatMaybe(x.dipAfter?.volume)} L)`,
@@ -74,6 +74,12 @@ export function buildWaText(report: Report, x: Derived, settings: Settings) {
   L.push(`Segel sesuai dokumen LO ${ok(d.segelSesuai)}${x.compartments.some((c) => c.noSegel) ? ` (${x.compartments.map((c) => c.noSegel || '-').join(', ')})` : ''}`)
   L.push(`Hose & fillport sesuai ${ok(d.fillportSesuai)}`)
   L.push('')
+  const wt = durasiTahap(report)
+  if (wt.tercatat) {
+    L.push(`*WAKTU PENGERJAAN* (total ${labelDurasi(wt.total)})`)
+    wt.baris.forEach((b, i) => b.selesai && L.push(`${i + 1}. ${b.title}: ${labelDurasi(b.menit)}`))
+    L.push('')
+  }
   L.push(`Status: *${status}*`)
   const t = d.ttd ?? {}
   L.push(`Penerima: ${t.penerima?.nama || d.namaPetugas || '-'} | Security: ${t.security?.nama || '-'} | Supir: ${t.supir?.nama || d.namaDriver || '-'}`)

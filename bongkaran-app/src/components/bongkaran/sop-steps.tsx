@@ -229,6 +229,8 @@ export function StepContent(props: StepProps) {
       const key = step.id === 'atg_before' ? 'atgBefore' : 'atgAfter'
       const reading = d[key]
       const setReading = (patch: Partial<AtgReading>) => setData({ [key]: { ...reading, ...patch } })
+      const pinAwal: AtgReading = d.pinsystAwal ?? { tinggi: '', volume: '', suhu: '' }
+      const sumber = step.id === 'atg_before' ? 'ATG' : 'P-Insyst'
       const tableResult = step.id === 'atg_before' ? x.atgBeforeTable : x.atgAfterTable
       const selisihTabel = step.id === 'atg_before' ? x.cek.atgTabelBefore : x.cek.atgTabelAfter
       const atgLebih = lewat(selisihTabel, rules.batasAtgTabelL)
@@ -261,10 +263,34 @@ export function StepContent(props: StepProps) {
               </Field>
             </Section>
           )}
+          {step.id === 'atg_after' && (
+            <Section>
+              <div className="flex flex-col">
+                <h3 className="text-body-lg font-bold text-on-surface">Stok awal P-Insyst</h3>
+                <span className="text-body-sm text-on-surface-variant">Salin stok awal (start) dari Tank Delivery Report P-Insyst. Acuan discharge loss & Berita Acara.</span>
+              </div>
+              <div className="flex flex-col gap-space-md">
+                <Field label="Tinggi awal" htmlFor="pinsyst-awal-t">
+                  <Num id="pinsyst-awal-t" suffix="mm" value={d.pinsystAwal?.tinggi ?? ''} onChange={(v) => setData({ pinsystAwal: { ...pinAwal, tinggi: v } })} />
+                </Field>
+                <Field label="Volume awal" htmlFor="pinsyst-awal-v">
+                  <Num id="pinsyst-awal-v" suffix="L" value={d.pinsystAwal?.volume ?? ''} onChange={(v) => setData({ pinsystAwal: { ...pinAwal, volume: v } })} />
+                </Field>
+                <Field label="Suhu awal (opsional)" htmlFor="pinsyst-awal-s">
+                  <Num id="pinsyst-awal-s" suffix="°C" value={d.pinsystAwal?.suhu ?? ''} onChange={(v) => setData({ pinsystAwal: { ...pinAwal, suhu: v } })} />
+                </Field>
+              </div>
+              {x.stokAwalAtg !== null && parseAngka(d.pinsystAwal?.volume ?? '') !== null && (
+                <span className="text-body-sm text-on-surface-variant">
+                  ATG sebelum bongkar (tahap 4): {formatLiter(x.stokAwalAtg)}, selisih {formatSigned((parseAngka(d.pinsystAwal?.volume ?? '') ?? 0) - x.stokAwalAtg, 0, ' L')}
+                </span>
+              )}
+            </Section>
+          )}
           <Section>
             <div className="flex flex-col">
-              <h3 className="text-body-lg font-bold text-on-surface">{step.id === 'atg_before' ? 'Pembacaan berdasarkan ATG' : 'Pembacaan berdasarkan P-Insyst'}</h3>
-              <span className="text-body-sm text-on-surface-variant">{step.id === 'atg_before' ? 'Sebelum bongkar, salin dari layar ATG.' : 'Setelah bongkar, salin dari layar Tank Delivery P-Insyst.'}</span>
+              <h3 className="text-body-lg font-bold text-on-surface">{step.id === 'atg_before' ? 'Pembacaan berdasarkan ATG' : 'Stok akhir P-Insyst'}</h3>
+              <span className="text-body-sm text-on-surface-variant">{step.id === 'atg_before' ? 'Sebelum bongkar, salin dari layar ATG.' : 'Setelah bongkar, salin stok akhir (end) dari Tank Delivery Report P-Insyst.'}</span>
             </div>
             <div className="flex flex-col gap-space-md">
               <Field label="Tinggi" htmlFor={`${key}-t`}>
@@ -292,10 +318,10 @@ export function StepContent(props: StepProps) {
                   batas={rules.batasAtgTabelL}
                   satuan=" L"
                   digit={1}
-                  judulOk="Volume ATG sesuai tabel kalibrasi"
-                  judulLebih="Volume ATG tidak sesuai tinggi ATG"
-                  saran="Periksa kembali tinggi & volume yang disalin dari layar ATG"
-                  detail={`ATG ${formatLiter(parseAngka(reading.volume) ?? 0, 1)} vs tabel, selisih ${formatSigned(selisihTabel ?? 0, 1, ' L')}`}
+                  judulOk={`Volume ${sumber} sesuai tabel kalibrasi`}
+                  judulLebih={`Volume ${sumber} tidak sesuai tinggi ${sumber}`}
+                  saran={`Periksa kembali tinggi & volume yang disalin dari ${step.id === 'atg_before' ? 'layar ATG' : 'Tank Delivery Report P-Insyst'}`}
+                  detail={`${sumber} ${formatLiter(parseAngka(reading.volume) ?? 0, 1)} vs tabel, selisih ${formatSigned(selisihTabel ?? 0, 1, ' L')}`}
                 />
               </>
             )}
@@ -305,11 +331,11 @@ export function StepContent(props: StepProps) {
             <Section>
               <Ladder
                 rows={[
-                  ['Stok awal (ATG)', formatLiter(x.stokAwal ?? 0)],
+                  [x.sumberStokAwal === 'pinsyst' ? 'Stok awal (P-Insyst)' : 'Stok awal (ATG)', formatLiter(x.stokAwal ?? 0)],
                   ['Volume DO diterima', formatLiter(x.volumeDO ?? 0)],
                   ['Penjualan selama bongkar', formatLiter(x.penjualan)],
                   ['Stok akhir teoritis', formatLiter(x.stokTeoritis ?? 0)],
-                  ['Real stok (ATG)', x.realStok !== null ? formatLiter(x.realStok) : '-'],
+                  ['Stok akhir (P-Insyst)', x.realStok !== null ? formatLiter(x.realStok) : '-'],
                 ]}
                 total={['Gain / loss', x.gainLoss !== null ? `${formatSigned(x.gainLoss, 0, ' L')} (${formatSigned(x.gainLossPct ?? 0, 2, '%')})` : '-']}
               />
@@ -319,23 +345,23 @@ export function StepContent(props: StepProps) {
             <Section>
               <div className="flex flex-col">
                 <h3 className="text-body-lg font-bold text-on-surface">Penerimaan real P-Insyst</h3>
-                <span className="text-body-sm text-on-surface-variant">Salin angka penerimaan dari P-Insyst, langsung dibandingkan dengan penerimaan ATG.</span>
+                <span className="text-body-sm text-on-surface-variant">Salin angka penerimaan dari P-Insyst, dibandingkan dengan stok akhir − stok awal + penjualan.</span>
               </div>
               <div className="flex flex-col gap-space-md">
                 <Field label="Penerimaan P-Insyst" htmlFor="pinsyst">
                   <Num id="pinsyst" suffix="L" bahaya={lewat(x.cek.pinsyst, rules.batasPinsystL)} value={d.penerimaanPinsyst ?? ''} onChange={(v) => setData({ penerimaanPinsyst: v })} />
                 </Field>
-                <Field label="Penerimaan ATG" htmlFor="terima-atg">
-                  <Fixed id="terima-atg" value={x.terimaAktual !== null ? formatLiter(x.terimaAktual, 0) : ''} placeholder="isi ATG dulu" />
+                <Field label="Penerimaan hitung" htmlFor="terima-atg">
+                  <Fixed id="terima-atg" value={x.terimaAktual !== null ? formatLiter(x.terimaAktual, 0) : ''} placeholder="isi stok awal & akhir dulu" />
                 </Field>
               </div>
               <CekSilang
                 nilai={x.cek.pinsyst}
                 batas={rules.batasPinsystL}
                 satuan=" L"
-                judulOk="Penerimaan P-Insyst sama dengan ATG"
-                judulLebih="Penerimaan P-Insyst berbeda dengan ATG"
-                saran="Cocokkan kembali input P-Insyst dengan pembacaan ATG"
+                judulOk="Penerimaan P-Insyst sesuai stok awal & akhir"
+                judulLebih="Penerimaan P-Insyst berbeda dengan stok akhir − awal"
+                saran="Cocokkan kembali angka penerimaan, stok awal, dan stok akhir dari Tank Delivery Report"
               />
             </Section>
           )}
