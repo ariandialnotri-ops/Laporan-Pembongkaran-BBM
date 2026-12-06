@@ -58,7 +58,8 @@ export interface AbsenInput {
   lat: number
   lng: number
   akurasi: number
-  kode: string
+  /** Tidak dipakai lagi (absensi tanpa QR). */
+  kode?: string
 }
 
 export type SettingsTerbatas = Pick<Settings, 'namaSpbu' | 'kodeSpbu' | 'alamatSpbu' | 'jumlahPulau' | 'jumlahDispenser' | 'apar' | 'apab' | 'aparArea' | 'soldTo' | 'shipTo' | 'fasilitas' | 'dispensers' | 'nozzles' | 'hargaProduk' | 'personil' | 'absensi'>

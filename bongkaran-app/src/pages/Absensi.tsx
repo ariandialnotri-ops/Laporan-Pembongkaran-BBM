@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarRange, Coffee, Crosshair, Download, FileSpreadsheet, LoaderCircle, LogIn, LogOut, MapPin, QrCode, RefreshCw, Save, ScanLine, Settings2, Trash2, Undo2, UserRound } from 'lucide-react'
-import { QrImg, QrScanner } from '@/components/apar/qr'
+import { CalendarRange, Coffee, Crosshair, FileSpreadsheet, LoaderCircle, LogIn, LogOut, MapPin, Save, ScanLine, Settings2, Trash2, Undo2, UserRound } from 'lucide-react'
+import { PetaAbsen, type PosisiGps } from '@/components/absen/peta-absen'
 import { Field } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
@@ -50,7 +50,7 @@ import { cn } from '@/lib/utils'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const KUNCI_PERSONIL = 'floq-absen-personil'
-/** Lokasi & QR absensi diatur ABH / pengawas (sama dengan RPC bbm_save_settings_terbatas). */
+/** Lokasi absensi diatur ABH / pengawas (sama dengan RPC bbm_save_settings_terbatas). */
 const bolehAtur = (role: string) => role === 'abh' || role === 'pengawas'
 /** Rekap absensi: ABH, pengawas, kepala shift, admin. */
 const bolehRekap = (role: string) => ['abh', 'pengawas', 'kashift', 'admin'].includes(role)
@@ -140,6 +140,35 @@ function ambilPosisi(): Promise<Posisi> {
   })
 }
 
+/** Posisi peta dipakai langsung bila masih baru (< 15 detik) dan cukup akurat (≤ 30 m). */
+const posisiSegar = (p: PosisiGps | null) => (p && Date.now() - p.at < 15000 && p.akurasi <= 30 ? p : null)
+
+/** Pantau lokasi GPS selama halaman absensi terbuka (untuk peta "posisi saya"). */
+function useLokasiLangsung(aktif: boolean) {
+  const [posisi, setPosisi] = useState<PosisiGps | null>(null)
+  const [galat, setGalat] = useState<string | null>(null)
+  useEffect(() => {
+    if (!aktif || !navigator.geolocation) return
+    let id: number | null = null
+    try {
+      id = navigator.geolocation.watchPosition(
+        (p) => {
+          setGalat(null)
+          setPosisi({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy || 9999, at: Date.now() })
+        },
+        (e) => setGalat(pesanGps(e)),
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
+      )
+    } catch {
+      /* GPS tidak tersedia */
+    }
+    return () => {
+      if (id !== null) navigator.geolocation.clearWatch(id)
+    }
+  }, [aktif])
+  return { posisi, galat }
+}
+
 /** Catatan absensi kemarin & hari ini (shift 3 keluar keesokan pagi). */
 function useAbsenHariIni() {
   const hariIni = todayIso()
@@ -156,18 +185,18 @@ function Baris({ k, v, tebal }: { k: string; v: string; tebal?: boolean }) {
   )
 }
 
-/** Operation > Absensi: absen masuk, istirahat, keluar dengan pindai QR SPBU & GPS. */
+/** Operation > Absensi: absen masuk, istirahat, keluar dengan GPS di dalam radius SPBU (tanpa QR). */
 export function AbsensiMenu() {
   const app = useApp()
   const toast = useToast()
   const { recs, error: errMuat, muat, hariIni } = useAbsenHariIni()
   const { jadwal } = useJadwal(hariIni.slice(0, 7))
   const [pilih, setPilih] = useState(() => bacaSimpan(KUNCI_PERSONIL))
-  const [aksi, setAksi] = useState<{ jenis: JenisAbsen; pos: { lat: number; lng: number; akurasi: number }; jarak: number } | null>(null)
   const [busy, setBusy] = useState<JenisAbsen | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [errScan, setErrScan] = useState<string | null>(null)
   const [hasil, setHasil] = useState<{ jenis: JenisAbsen; nama: string; jam: string } | null>(null)
+  const siapLokasi = absensiSiap(app.settings.absensi)
+  const { posisi, galat: galatGps } = useLokasiLangsung(app.loaded && siapLokasi)
   if (!app.loaded || !recs) return <Loading />
 
   const semuaAktif = personilAktif(app.settings)
@@ -193,32 +222,18 @@ export function AbsensiMenu() {
     }
   }
 
-  // Langkah 1: GPS & cek area; langkah 2: pindai QR; langkah 3: kirim.
+  // Absen langsung dengan GPS: posisi terbaru dari peta (bila segar & akurat) atau dibaca ulang, lalu cek radius.
+  const area = siap && posisi ? cekArea(a, posisi) : null
   const mulai = async (jenis: JenisAbsen) => {
     if (!p || !siap) return
     setError(null)
     setHasil(null)
     setBusy(jenis)
     try {
-      const pos = await ambilPosisi()
-      const area = cekArea(a, pos)
-      if (!area.ok) throw new Error(`Anda di luar area SPBU: ${Math.round(area.jarak)} m dari titik absensi (batas ${a.radius} m, akurasi GPS ±${Math.round(pos.akurasi)} m). Absen di lokasi SPBU.`)
-      setErrScan(null)
-      setAksi({ jenis, pos, jarak: area.jarak })
-    } catch (e) {
-      setError(pesan(e))
-    } finally {
-      setBusy(null)
-    }
-  }
-  const kirim = async (kode: string) => {
-    if (!aksi || !p) return
-    if (!kode.startsWith('FLOQ-ABSEN|')) return setErrScan('Ini bukan QR absensi HERMES. Pindai QR absensi yang terpasang di SPBU.')
-    const { jenis, pos } = aksi
-    setAksi(null)
-    setBusy(jenis)
-    try {
-      await app.backend.absen({ personilId: p.id, jenis, tanggal: tanggalAbsen(), lat: pos.lat, lng: pos.lng, akurasi: pos.akurasi, kode })
+      const pos = posisiSegar(posisi) ?? (await ambilPosisi())
+      const cek = cekArea(a, pos)
+      if (!cek.ok) throw new Error(`Anda di luar area SPBU: ${Math.round(cek.jarak)} m dari titik absensi (batas ${a.radius} m, akurasi GPS ±${Math.round(pos.akurasi)} m). Absen di lokasi SPBU.`)
+      await app.backend.absen({ personilId: p.id, jenis, tanggal: tanggalAbsen(), lat: pos.lat, lng: pos.lng, akurasi: pos.akurasi })
       await muat()
       const jam = jamDari(new Date().toISOString())
       setHasil({ jenis, nama: p.nama, jam })
@@ -250,7 +265,7 @@ export function AbsensiMenu() {
         </div>
         {!siap && (
           <div className="flex flex-col gap-1 rounded-md bg-amber-50 p-space-sm text-body-sm text-amber-900">
-            <b>Titik lokasi & QR absensi belum diatur.</b>
+            <b>Titik lokasi absensi belum diatur.</b>
             {bolehAtur(app.role) ? (
               <Link to="/absen/pengaturan" className="font-semibold text-primary">
                 Atur sekarang
@@ -258,6 +273,27 @@ export function AbsensiMenu() {
             ) : (
               <span>Hubungi pengawas SPBU.</span>
             )}
+          </div>
+        )}
+        {siap && (
+          <div className="flex flex-col gap-space-xs">
+            <PetaAbsen titik={{ lat: a.lat, lng: a.lng }} radius={a.radius} posisi={posisi} dalam={area ? area.ok : null} />
+            <div
+              className={cn(
+                'flex items-center gap-2 rounded-md px-space-sm py-space-xs text-body-sm font-semibold',
+                !posisi ? 'bg-surface-container-low text-on-surface-variant' : area?.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900',
+              )}
+            >
+              <MapPin aria-hidden="true" className="size-4 shrink-0" />
+              {!posisi
+                ? galatGps
+                  ? 'Lokasi belum terbaca. Lihat petunjuk di bawah.'
+                  : 'Mencari lokasi GPS Anda…'
+                : area?.ok
+                  ? `Di dalam area absensi · ${Math.round(area.jarak)} m dari titik SPBU (GPS ±${Math.round(posisi.akurasi)} m)`
+                  : `Di luar area absensi · ${Math.round(area?.jarak ?? 0)} m dari titik SPBU (batas ${a.radius} m, GPS ±${Math.round(posisi.akurasi)} m)`}
+            </div>
+            {!posisi && galatGps && <ErrorBox text={galatGps} />}
           </div>
         )}
         {!aktif.length ? (
@@ -304,7 +340,7 @@ export function AbsensiMenu() {
             {!AKSI[st].length && <span className="text-body-sm text-on-surface-variant">Absensi {p.nama} hari ini sudah lengkap.</span>}
           </div>
         )}
-        {busy && !aksi && <span className="text-body-sm text-on-surface-variant">Membaca lokasi GPS…</span>}
+        {busy && <span className="text-body-sm text-on-surface-variant">Membaca lokasi GPS…</span>}
         {hasil && (
           <div className="rounded-md bg-emerald-50 p-space-sm text-body-md font-semibold text-emerald-900">
             {LABEL_ABSEN[hasil.jenis]} {hasil.nama} tercatat pukul {hasil.jam}.
@@ -343,19 +379,11 @@ export function AbsensiMenu() {
         {bolehAtur(app.role) && (
           <Link to="/absen/pengaturan" className={cn(buttonVariants({ variant: 'glass', size: 'lg' }), 'justify-start')}>
             <Settings2 aria-hidden="true" />
-            Lokasi & QR absensi
+            Lokasi absensi
           </Link>
         )}
       </div>
 
-      <QrScanner
-        open={!!aksi}
-        onClose={() => setAksi(null)}
-        onResult={(t) => void kirim(t)}
-        title={aksi ? `${LABEL_ABSEN[aksi.jenis]} · ${p?.nama ?? ''}` : 'Pindai QR absensi'}
-        description={aksi ? `Lokasi OK (${Math.round(aksi.jarak)} m dari titik absensi). Arahkan kamera ke QR absensi SPBU.` : ''}
-        error={errScan}
-      />
     </div>
   )
 }
@@ -572,33 +600,17 @@ export function AbsensiRekap() {
   )
 }
 
-/** Pengaturan absensi (ABH/pengawas): titik lokasi SPBU, radius, QR absensi & poster PDF. */
+/** Pengaturan absensi (ABH/pengawas): titik lokasi SPBU & radius (absen tanpa QR, cukup GPS di dalam radius). */
 export function AbsensiPengaturan() {
   const app = useApp()
   const toast = useToast()
-  const konfirmasi = useKonfirmasi()
   const tersimpan = app.settings.absensi
   const [draf, setDraf] = useState<{ lat: string; lng: string; radius: string } | null>(null)
-  const [busy, setBusy] = useState<'gps' | 'pdf' | 'qr' | null>(null)
+  const [busy, setBusy] = useState<'gps' | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // Teks QR diambil dari server (token tidak tersimpan di pengaturan yang terbaca semua anggota).
-  const [qr, setQr] = useState<{ spbu: string | null; teks: string } | null>(null)
-  const siapQr = absensiSiap(tersimpan) && bolehAtur(app.role)
-  useEffect(() => {
-    if (!siapQr) return
-    let hidup = true
-    app.backend.absenQr().then(
-      (teks) => hidup && setQr({ spbu: app.spbuId, teks }),
-      (e) => hidup && setError(pesan(e)),
-    )
-    return () => {
-      hidup = false
-    }
-  }, [siapQr, app.backend, app.spbuId])
   if (!app.loaded) return <Loading />
-  if (!bolehAtur(app.role)) return <ErrorBox text="Hanya ABH atau pengawas yang dapat mengatur lokasi & QR absensi." />
+  if (!bolehAtur(app.role)) return <ErrorBox text="Hanya ABH atau pengawas yang dapat mengatur lokasi absensi." />
   const isi = draf ?? { lat: tersimpan?.lat?.toString() ?? '', lng: tersimpan?.lng?.toString() ?? '', radius: String(tersimpan?.radius ?? RADIUS_BAWAAN) }
-  const teksQr = qr?.spbu === app.spbuId ? qr.teks : null
   const angka = (s: string) => {
     const v = Number(s.replace(',', '.'))
     return s.trim() && Number.isFinite(v) ? v : null
@@ -614,7 +626,7 @@ export function AbsensiPengaturan() {
     app.updateSettings({ absensi: a })
     setDraf(null)
     setError(null)
-    toast('Lokasi & QR absensi tersimpan')
+    toast('Lokasi absensi tersimpan')
   }
   const pakaiLokasi = async () => {
     setBusy('gps')
@@ -629,37 +641,6 @@ export function AbsensiPengaturan() {
       setBusy(null)
     }
   }
-  const gantiQr = async () => {
-    if (!(await konfirmasi({ jenis: 'ubah', judul: 'Buat QR absensi baru?', pesan: 'QR lama tidak berlaku lagi. Cetak dan pasang QR baru di SPBU.', ya: 'Ya, buat baru' }))) return
-    setBusy('qr')
-    try {
-      setQr({ spbu: app.spbuId, teks: await app.backend.absenQr(true) })
-      toast('QR absensi baru dibuat. Cetak & pasang poster yang baru.')
-    } catch (e) {
-      setError(pesan(e))
-    } finally {
-      setBusy(null)
-    }
-  }
-  const unduhPoster = async () => {
-    if (!teksQr) return
-    setBusy('pdf')
-    try {
-      await ekspor('Membuat PDF poster QR absensi', async (lapor) => {
-        lapor(20, 'Memuat modul laporan')
-        const { posterAbsenPdf } = await import('@/lib/report/absen-xlsx')
-        lapor(45, 'Menggambar poster & kode QR')
-        const blob = await posterAbsenPdf(teksQr, app.settings.namaSpbu || app.spbu?.nama || 'SPBU', app.settings.kodeSpbu || '')
-        lapor(95, 'Menyimpan file')
-        downloadBlob(blob, `QR Absensi ${app.settings.namaSpbu || 'SPBU'}.pdf`)
-      })
-    } catch (e) {
-      setError(pesan(e))
-    } finally {
-      setBusy(null)
-    }
-  }
-
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
@@ -694,30 +675,13 @@ export function AbsensiPengaturan() {
         </Button>
       </GlassCard>
 
-      <GlassCard level={2} className="flex flex-col items-center gap-space-sm p-space-md">
-        <span className="self-start text-tag uppercase text-primary">QR absensi SPBU</span>
-        {absensiSiap(tersimpan) && teksQr ? (
-          <>
-            <QrImg text={teksQr} size={200} alt="QR absensi SPBU" className="rounded-md" />
-            <span className="text-center text-body-sm text-on-surface-variant">Cetak dan tempel di lokasi SPBU (mis. dekat kantor). Hanya berlaku untuk {app.settings.namaSpbu || 'SPBU ini'}.</span>
-            <div className="grid w-full grid-cols-2 gap-space-sm">
-              <Button variant="glass" disabled={busy !== null} onClick={() => void unduhPoster()}>
-                {busy === 'pdf' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}
-                Poster PDF
-              </Button>
-              <Button variant="glass" disabled={busy !== null} onClick={() => void gantiQr()}>
-                {busy === 'qr' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <RefreshCw aria-hidden="true" />}
-                Buat QR baru
-              </Button>
-            </div>
-          </>
-        ) : (
-          <span className="flex items-center gap-2 text-body-sm text-on-surface-variant">
-            <QrCode aria-hidden="true" className="size-5" />
-            {absensiSiap(tersimpan) ? 'Memuat QR absensi…' : 'QR dibuat otomatis setelah lokasi absensi disimpan.'}
-          </span>
-        )}
-      </GlassCard>
+      {angka(isi.lat) !== null && angka(isi.lng) !== null && (
+        <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
+          <span className="text-tag uppercase text-primary">Pratinjau area absensi</span>
+          <PetaAbsen titik={{ lat: angka(isi.lat)!, lng: angka(isi.lng)! }} radius={angka(isi.radius) ?? RADIUS_BAWAAN} posisi={null} dalam={null} />
+          <span className="text-body-sm text-on-surface-variant">Lingkaran hijau = area absensi. Personil hanya dapat absen bila GPS HP berada di dalam lingkaran ini; tidak perlu QR.</span>
+        </GlassCard>
+      )}
     </div>
   )
 }

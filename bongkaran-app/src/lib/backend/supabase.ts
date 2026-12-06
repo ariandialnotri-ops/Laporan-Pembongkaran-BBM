@@ -448,7 +448,7 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
       if (!rows?.length) throw new Error('Anda tidak berhak menghapus catatan ini.')
     },
     async absen(x) {
-      check(await sb.rpc('bbm_absen', { p_spbu: aktif(), p_personil: x.personilId, p_jenis: x.jenis, p_tanggal: x.tanggal, p_lat: x.lat, p_lng: x.lng, p_akurasi: x.akurasi, p_kode: x.kode }))
+      check(await sb.rpc('bbm_absen', { p_spbu: aktif(), p_personil: x.personilId, p_jenis: x.jenis, p_tanggal: x.tanggal, p_lat: x.lat, p_lng: x.lng, p_akurasi: x.akurasi, p_kode: x.kode ?? null }))
     },
     async absenQr(baru) {
       return check(await sb.rpc('bbm_absen_qr', { p_spbu: aktif(), p_baru: !!baru })) as string

@@ -10,7 +10,7 @@ export const ROLES: { key: Role; label: string; desc: string }[] = [
   { key: 'kashift', label: 'Kepala Shift', desc: 'Dashboard (sama dengan pengawas), briefing pergantian shift (PDF ke grup WA), closing shift (hitung buta + WhatsApp), totalizer awal/akhir shift, pengajuan petty cash, pengukuran grounding, stok awal, bongkaran, kontrol kualitas harian (density & water content), uji kualitas pasca penerimaan, uji takaran, tracking SO & LO, inspeksi APAR/APAB, kartu perawatan & pantauan lingkungan (Operasional SPBU)' },
   { key: 'security', label: 'Security', desc: 'Dashboard security (pembongkaran, tracking LO, kepatuhan sampling subsidi, laporan kejadian, petty cash security), totalizer awal/akhir shift, sampling penyaluran subsidi JBT/JBKP tiap 2 jam, inspeksi APAR/APAB, sumur pantau & oil catcher, pelaporan insiden / near miss, pengajuan petty cash' },
   { key: 'cs', label: 'Cleaning Service', desc: 'Satu-satunya pengisi checklist housekeeping harian; dashboard CS (progres & kepatuhan housekeeping, petty cash CS, laporan kejadian), pelaporan insiden / near miss, pengajuan petty cash' },
-  { key: 'operator', label: 'Operator', desc: 'Absensi (QR & GPS), jadwal shift, pelaporan insiden / near miss, stop penyaluran, WBS' },
+  { key: 'operator', label: 'Operator', desc: 'Absensi (GPS dalam radius SPBU), jadwal shift, pelaporan insiden / near miss, stop penyaluran, WBS' },
   { key: 'admin', label: 'Admin / Cashier', desc: 'Finance: persetujuan 1 petty cash, realisasi petty cash (pilih akun COA, nota, bayar reimburse, voucher realisasi), pengajuan petty cash, laporan stock opname (BA bulanan)' },
 ]
 
@@ -152,7 +152,7 @@ export function bolehBuka(role: Role, path: string) {
   if (path === '/wbs' || path.startsWith('/wbs/')) return true
   // Personil & jadwal shift: semua anggota melihat; daftar & jadwal diubah pengawas/ABH.
   if (path === '/personil' || path.startsWith('/personil/')) return true
-  // Absensi: semua anggota absen; rekap untuk pengawas, kepala shift, admin; lokasi & QR oleh pengawas.
+  // Absensi: semua anggota absen; rekap untuk pengawas, kepala shift, admin; lokasi oleh pengawas.
   if (path === '/absen') return true
   // Performance: setiap anggota melihat miliknya sendiri; hanya ABH melihat semua personil.
   if (path === '/performa') return true

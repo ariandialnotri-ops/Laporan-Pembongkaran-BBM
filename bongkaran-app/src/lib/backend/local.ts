@@ -230,9 +230,7 @@ export const localBackend: Backend = {
   async absen(x) {
     const st = (await get<Settings>('settings')) ?? ({} as Settings)
     const a = st.absensi
-    if (!absensiSiap(a)) throw new Error('Titik lokasi & QR absensi SPBU belum diatur. Hubungi pengawas.')
-    const token = await get<string>('absen-token')
-    if (!token || x.kode !== teksQr(SPBU_LOKAL.id, token)) throw new Error('QR bukan QR absensi SPBU ini atau sudah diganti. Pindai QR absensi yang terpasang di SPBU.')
+    if (!absensiSiap(a)) throw new Error('Titik lokasi absensi SPBU belum diatur. Hubungi pengawas.')
     const p = (st.personil ?? []).find((z) => z.id === x.personilId && z.aktif)
     if (!p) throw new Error('Personil tidak ditemukan atau tidak aktif')
     const area = cekArea(a, x)
