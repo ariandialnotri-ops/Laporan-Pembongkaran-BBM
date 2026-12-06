@@ -34,6 +34,8 @@ export function PetaAbsen({ titik, radius, posisi, dalam, className }: { titik: 
     if (!el.current) return
     const m = L.map(el.current, { zoomControl: false, attributionControl: true }).setView([titik.lat, titik.lng], 18)
     L.control.zoom({ position: 'bottomleft' }).addTo(m)
+    // Tanpa awalan "Leaflet"; atribusi sumber peta (OpenStreetMap/Esri) tetap tampil sesuai lisensi.
+    m.attributionControl.setPrefix(false)
     L.circleMarker([titik.lat, titik.lng], { radius: 6, color: '#ffffff', weight: 2, fillColor: '#dc2626', fillOpacity: 1 }).addTo(m).bindTooltip('Titik absensi SPBU')
     peta.current = m
     // Ukuran kontainer bisa berubah setelah render pertama (kartu dibuka/animasi).
