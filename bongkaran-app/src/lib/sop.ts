@@ -131,9 +131,9 @@ export interface ReportData {
   jamSelesaiBongkar: string
   /** Laporan lama: jam baca ATG. Tidak diinput lagi (waktu tiap tahap tercatat otomatis di waktuTahap). */
   jamBacaAtg: string
-  /** Stok akhir menurut P-Insyst / Tank Delivery Report (acuan discharge loss & Berita Acara). */
+  /** Stok akhir: volume dari Tank Delivery Report (acuan discharge loss & Berita Acara). Laporan lama: ATG/P-Insyst lengkap dengan tinggi & suhu. */
   atgAfter: AtgReading
-  /** Stok awal menurut P-Insyst / Tank Delivery Report, diisi di tahap akhir (acuan discharge loss). Laporan lama: kosong, memakai ATG sebelum bongkar. */
+  /** Stok awal: volume dari Tank Delivery Report, diisi di tahap akhir (acuan discharge loss). Laporan lama: kosong, memakai ATG sebelum bongkar. */
   pinsystAwal?: AtgReading
   /** Waktu tiap tahap diselesaikan (ISO), dicatat otomatis oleh aplikasi saat tahap di-submit. */
   waktuTahap?: Partial<Record<StepId, string>>
@@ -476,7 +476,7 @@ export const STEPS: StepDef[] = [
   {
     id: 'atg_before',
     title: 'ATG Sebelum Pembongkaran',
-    desc: 'Foto layar ATG sebelum bongkar, isi ketinggian, volume, dan suhu (pembanding; stok awal Berita Acara diambil dari P-Insyst di tahap akhir).',
+    desc: 'Foto layar ATG sebelum bongkar, isi ketinggian, volume, dan suhu (pembanding; stok awal Berita Acara diambil dari Tank Delivery Report di tahap akhir).',
     photos: [{ key: 'atg_before', label: 'Layar ATG sebelum pembongkaran' }],
   },
   {
@@ -533,11 +533,11 @@ export const STEPS: StepDef[] = [
   },
   {
     id: 'atg_after',
-    title: 'ATG Setelah Pengisian',
-    desc: 'Diamkan minimal 10 menit agar minyak stabil, lalu foto layar ATG dan Tank Delivery Report P-Insyst. Isi stok awal dan stok akhir P-Insyst (acuan discharge loss & Berita Acara). Jam selesai bongkar tercatat otomatis.',
+    title: 'Tank Delivery Report',
+    desc: 'Diamkan minimal 10 menit agar minyak stabil, lalu foto layar ATG dan Tank Delivery Report. Isi volume stok awal dan stok akhir dari Tank Delivery Report (acuan discharge loss & Berita Acara). Jam selesai bongkar tercatat otomatis.',
     photos: [
       { key: 'atg_after', label: 'Layar ATG setelah pengisian' },
-      { key: 'pinsyst_tank', label: 'Layar Tank form Tank Delivery P-Insyst' },
+      { key: 'pinsyst_tank', label: 'Tank Delivery Report' },
     ],
   },
   {
@@ -996,12 +996,8 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       break
     case 'atg_after':
       // Jam selesai bongkar & waktu tiap tahap tidak diisi pengguna: dicatat otomatis saat tahap di-submit.
-      if ([d.pinsystAwal?.tinggi, d.pinsystAwal?.volume].some((v) => num(v) === null)) {
-        issues.push('Isi stok awal P-Insyst (tinggi & volume dari Tank Delivery Report)')
-      }
-      if ([d.atgAfter.tinggi, d.atgAfter.volume, d.atgAfter.suhu].some((v) => num(v) === null)) {
-        issues.push('Isi stok akhir P-Insyst: tinggi, volume, dan suhu')
-      }
+      if (num(d.pinsystAwal?.volume) === null) issues.push('Isi stok awal dari Tank Delivery Report')
+      if (num(d.atgAfter.volume) === null) issues.push('Isi stok akhir dari Tank Delivery Report')
       if (nozzles.some((t) => num(t.akhir) === null)) issues.push('Isi totalisator akhir semua nozzle produk ini')
       else if (x.totalisator.some((t) => (t.jual ?? 0) < 0)) issues.push('Totalisator akhir tidak boleh lebih kecil dari totalisator awal')
       break
@@ -1053,8 +1049,7 @@ export function anomaliInput(stepId: StepId, report: Report, x: Derived, rules: 
       if (lebihBatas(x.transportLoss, rules.batasLossL)) out.push(`Total transport gain/loss ${tanda(x.transportLoss, ' L')} (batas ${rules.batasLossL} L)`)
       break
     case 'atg_after':
-      if (lebihBatas(c.atgTabelAfter, rules.batasAtgTabelL)) out.push(`Volume P-Insyst tidak sesuai tinggi (selisih ${tanda(c.atgTabelAfter, ' L')} dari tabel kalibrasi)`)
-      if (lebihBatas(c.pinsyst, rules.batasPinsystL)) out.push(`Penerimaan P-Insyst berbeda ${tanda(c.pinsyst, ' L')} dengan stok akhir − stok awal P-Insyst`)
+      if (lebihBatas(c.pinsyst, rules.batasPinsystL)) out.push(`Penerimaan Tank Delivery Report berbeda ${tanda(c.pinsyst, ' L')} dengan stok akhir − stok awal`)
       break
     case 'dip_after':
       if (lebihBatas(c.dipAtgLAfter, rules.batasDipAtgL)) {

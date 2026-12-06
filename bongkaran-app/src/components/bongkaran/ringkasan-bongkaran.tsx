@@ -189,8 +189,8 @@ export function RingkasanBongkaran({
             ['ATG sebelum', `${mm(d.atgBefore.tinggi)} · ${liter(parseAngka(d.atgBefore.volume))}`],
             ['Deepstick sebelum', mm(d.dipBeforeMm)],
             ['Selesai bongkar', d.jamSelesaiBongkar],
-            ...(d.pinsystAwal?.volume ? [['Stok awal P-Insyst', `${mm(d.pinsystAwal.tinggi)} · ${liter(parseAngka(d.pinsystAwal.volume))}`] as [string, string]] : []),
-            [x.sumberStokAwal === 'pinsyst' ? 'Stok akhir P-Insyst' : 'ATG sesudah', `${mm(d.atgAfter.tinggi)} · ${liter(parseAngka(d.atgAfter.volume))}`],
+            ...(d.pinsystAwal?.volume ? [['Stok awal Tank Delivery Report', liter(parseAngka(d.pinsystAwal.volume))] as [string, string]] : []),
+            x.sumberStokAwal === 'pinsyst' ? ['Stok akhir Tank Delivery Report', liter(parseAngka(d.atgAfter.volume))] : ['ATG sesudah', `${mm(d.atgAfter.tinggi)} · ${liter(parseAngka(d.atgAfter.volume))}`],
             ['Deepstick sesudah', mm(d.dipAfterMm)],
           ]}
         />
@@ -199,13 +199,13 @@ export function RingkasanBongkaran({
       <Kartu judul="Perhitungan penerimaan">
         <Daftar
           baris={[
-            [x.sumberStokAwal === 'pinsyst' ? 'Stok awal (P-Insyst)' : 'Stok awal (ATG)', liter(x.stokAwal)],
+            [x.sumberStokAwal === 'pinsyst' ? 'Stok awal (Tank Delivery Report)' : 'Stok awal (ATG)', liter(x.stokAwal)],
             ['Volume DO', liter(x.volumeDO)],
             ['Penjualan selama bongkar', liter(x.penjualan)],
             ['Stok akhir teoritis', liter(x.stokTeoritis)],
-            [x.sumberStokAwal === 'pinsyst' ? 'Stok akhir (P-Insyst)' : 'Stok real (ATG)', liter(x.realStok)],
+            [x.sumberStokAwal === 'pinsyst' ? 'Stok akhir (Tank Delivery Report)' : 'Stok real (ATG)', liter(x.realStok)],
             ['Penerimaan hitung', liter(x.terimaAktual)],
-            ['Penerimaan P-Insyst', liter(parseAngka(d.penerimaanPinsyst ?? ''))],
+            ['Penerimaan Tank Delivery Report', liter(parseAngka(d.penerimaanPinsyst ?? ''))],
             ['Penerimaan deepstick', liter(x.diterimaDip, 1)],
             ['Gain/loss deepstick', x.gainLossDip !== null ? formatSigned(x.gainLossDip, 1, ' L') : '-'],
           ]}

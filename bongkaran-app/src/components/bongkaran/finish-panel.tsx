@@ -158,10 +158,10 @@ export function FinishPanel({
         )}
         <Ladder
           rows={[
-            [x.sumberStokAwal === 'pinsyst' ? 'Stok awal (P-Insyst)' : 'Stok awal (ATG)', x.stokAwal !== null ? formatLiter(x.stokAwal) : '-'],
+            [x.sumberStokAwal === 'pinsyst' ? 'Stok awal (Tank Delivery Report)' : 'Stok awal (ATG)', x.stokAwal !== null ? formatLiter(x.stokAwal) : '-'],
             ['Volume DO diterima', formatLiter(x.volumeDO ?? 0)],
             ['Stok akhir teoritis', x.stokTeoritis !== null ? formatLiter(x.stokTeoritis) : '-'],
-            [x.sumberStokAwal === 'pinsyst' ? 'Stok akhir (P-Insyst)' : 'Real stok (ATG)', x.realStok !== null ? formatLiter(x.realStok) : '-'],
+            [x.sumberStokAwal === 'pinsyst' ? 'Stok akhir (Tank Delivery Report)' : 'Real stok (ATG)', x.realStok !== null ? formatLiter(x.realStok) : '-'],
           ]}
           total={['Discharge gain/loss', x.gainLoss !== null ? `${formatSigned(x.gainLoss, 0, ' L')} (${formatSigned(x.gainLossPct ?? 0, 2, '%')} dari volume DO)` : '-']}
         />
@@ -177,9 +177,9 @@ export function FinishPanel({
         <Ladder
           rows={[
             ['Penerimaan ATG', x.terimaAktual !== null ? formatLiter(x.terimaAktual, 0) : '-'],
-            ['Penerimaan P-Insyst', parseAngka(d.penerimaanPinsyst ?? '') !== null ? formatLiter(parseAngka(d.penerimaanPinsyst ?? '') ?? 0, 0) : '-'],
+            ['Penerimaan Tank Delivery Report', parseAngka(d.penerimaanPinsyst ?? '') !== null ? formatLiter(parseAngka(d.penerimaanPinsyst ?? '') ?? 0, 0) : '-'],
           ]}
-          total={['Selisih P-Insyst − ATG', c.pinsyst !== null ? <span className={cn(lewat(c.pinsyst, rules.batasPinsystL) && 'text-error')}>{formatSigned(c.pinsyst, 0, ' L')}</span> : '-']}
+          total={['Selisih penerimaan Tank Delivery Report', c.pinsyst !== null ? <span className={cn(lewat(c.pinsyst, rules.batasPinsystL) && 'text-error')}>{formatSigned(c.pinsyst, 0, ' L')}</span> : '-']}
         />
         <Ladder rows={[['Penerimaan menurut deepstick', x.diterimaDip !== null ? formatLiter(x.diterimaDip, 1) : '-']]} total={['Gain / loss deepstick', x.gainLossDip !== null ? formatSigned(x.gainLossDip, 1, ' L') : '-']} />
       </GlassCard>

@@ -50,11 +50,11 @@ export function buildWaText(report: Report, x: Derived, settings: Settings) {
     const lewat = x.transportLossLimit !== null && x.transportLoss < x.transportLossLimit
     L.push(`Transport loss: ${formatSigned(x.transportLoss, 2, ' L')} (batas ${formatMaybe(x.transportLossLimit, 2)} L) ${ok(!lewat)}`)
   }
-  L.push(`Stok awal (${x.sumberStokAwal === 'pinsyst' ? 'P-Insyst' : 'ATG'}): ${formatMaybe(x.stokAwal)} L`)
+  L.push(`Stok awal (${x.sumberStokAwal === 'pinsyst' ? 'Tank Delivery Report' : 'ATG'}): ${formatMaybe(x.stokAwal)} L`)
   L.push(`Volume DO diterima: ${formatMaybe(x.volumeDO)} L`)
   if (x.penjualan) L.push(`Penjualan selama bongkar: ${formatMaybe(x.penjualan)} L`)
   L.push(`Stok akhir teoritis: ${formatMaybe(x.stokTeoritis)} L`)
-  L.push(`Stok akhir (${x.sumberStokAwal === 'pinsyst' ? 'P-Insyst' : 'ATG'}): ${formatMaybe(x.realStok)} L`)
+  L.push(`Stok akhir (${x.sumberStokAwal === 'pinsyst' ? 'Tank Delivery Report' : 'ATG'}): ${formatMaybe(x.realStok)} L`)
   L.push(`*Gain/Loss: ${x.gainLoss === null ? '-' : formatSigned(x.gainLoss, 0, ' L')} (${x.gainLossPct === null ? '-' : formatSigned(x.gainLossPct, 2, '%')})*`)
   L.push(
     `Deepstick sebelum/sesudah: ${d.dipBeforeMm || '-'} mm (${formatMaybe(x.dipBefore?.volume)} L) / ${d.dipAfterMm || '-'} mm (${formatMaybe(x.dipAfter?.volume)} L)`,
@@ -67,7 +67,7 @@ export function buildWaText(report: Report, x: Derived, settings: Settings) {
     L.push(`Selisih ATG vs deepstick sebelum: ${sel(c.dipAtgMmBefore, c.dipAtgLBefore)} ${ok(!(Math.abs(c.dipAtgMmBefore ?? 0) > rules.batasDipAtgMm))}`)
     L.push(`Selisih ATG vs deepstick sesudah: ${sel(c.dipAtgMmAfter, c.dipAtgLAfter)} ${ok(!(Math.abs(c.dipAtgLAfter ?? 0) > rules.batasDipAtgL))}`)
   }
-  if (c.pinsyst !== null) L.push(`Penerimaan P-Insyst: ${formatMaybe(parseAngka(d.penerimaanPinsyst ?? ''))} L (selisih vs ATG ${formatSigned(c.pinsyst, 0, ' L')}) ${ok(!(Math.abs(c.pinsyst) > rules.batasPinsystL))}`)
+  if (c.pinsyst !== null) L.push(`Penerimaan Tank Delivery Report: ${formatMaybe(parseAngka(d.penerimaanPinsyst ?? ''))} L (selisih vs stok akhir − awal ${formatSigned(c.pinsyst, 0, ' L')}) ${ok(!(Math.abs(c.pinsyst) > rules.batasPinsystL))}`)
   L.push('')
   L.push('*SAFETY & KELENGKAPAN*')
   L.push(`APAR ${ok(d.safetyApar)} | Arde ${ok(d.safetyArde)} | Atribut safety ${ok(d.safetyAtribut)}`)

@@ -221,7 +221,7 @@ export function AturanPemeriksaan() {
             <Field label="Transport gain/loss" htmlFor="set-loss">
               <RuleInput id="set-loss" suffix="L" value={r.batasLossL} onChange={(n) => setRule('batasLossL', n)} />
             </Field>
-            <Field label="P-Insyst vs ATG" htmlFor="set-pinsyst" hint="0,5 = beda ≥ 1 L">
+            <Field label="Penerimaan Tank Delivery Report" htmlFor="set-pinsyst" hint="0,5 = beda ≥ 1 L">
               <RuleInput id="set-pinsyst" suffix="L" value={r.batasPinsystL} onChange={(n) => setRule('batasPinsystL', n)} />
             </Field>
             <Field label="Totalisator digital vs manual" htmlFor="set-totalisator" hint="Selisih penjualan per nozzle per shift">
