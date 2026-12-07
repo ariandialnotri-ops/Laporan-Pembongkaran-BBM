@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarRange, Coffee, Crosshair, FileSpreadsheet, LoaderCircle, LogIn, LogOut, MapPin, Save, ScanLine, Settings2, Trash2, Undo2, UserRound } from 'lucide-react'
+import { CalendarRange, Coffee, Crosshair, FileSpreadsheet, LoaderCircle, LogIn, LogOut, MapPin, RefreshCw, Save, ScanLine, Settings2, Trash2, Undo2, UserRound } from 'lucide-react'
 import { PetaAbsen, type PosisiGps } from '@/components/absen/peta-absen'
 import { Field } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
@@ -109,91 +109,109 @@ const pesanKasar = (akurasi: number) =>
       ]
   ).join('\n')
 
+/** Petunjuk saat HP tidak memberi lokasi sama sekali (umum di Android: GPS mati, hemat daya, dalam ruangan). */
+const PESAN_TANPA_LOKASI = [
+  'HP belum memberi lokasi. Coba langkah berikut:',
+  '• Tarik panel atas HP, pastikan Lokasi/GPS MENYALA.',
+  '• Matikan Mode Hemat Baterai/Hemat Daya (di HP Xiaomi, Oppo, Vivo, Samsung mode ini sering mematikan GPS untuk Chrome).',
+  '• Setelan > Lokasi > Layanan lokasi > "Akurasi Lokasi Google" AKTIF.',
+  '• Buka Google Maps sebentar sampai titik biru muncul, lalu kembali ke HERMES dan ketuk "Cari ulang lokasi".',
+  '• Masih gagal? Matikan lalu nyalakan lagi Lokasi HP, atau keluar ke area terbuka (jauh dari atap beton).',
+].join('\n')
+
+const dariCoords = (p: GeolocationPosition): PosisiGps => ({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy || 9999, at: Date.now() })
+
 /**
- * Posisi GPS terbaik: bacaan dipantau sampai akurasi ≤ 20 m atau 20 detik, lalu dipakai bacaan paling akurat.
- * Bacaan pertama banyak HP masih kasar (lokasi jaringan, ratusan–ribuan meter); bacaan lebih kasar dari
- * AKURASI_TOLAK ditolak dengan petunjuk, bukan dianggap "di luar area".
+ * Pantau dua sumber sekaligus: GPS akurat (enableHighAccuracy) dan lokasi cepat (jaringan/cache, termasuk
+ * lokasi terakhir dari Google Maps ≤ 2 menit). Tanpa batas waktu: pencarian berjalan terus sampai berhenti,
+ * karena di Android GPS sering butuh lebih dari 20 detik. Bacaan baru dipakai bila lebih akurat atau bacaan
+ * lama sudah basi (> 20 detik). Galat hanya untuk izin ditolak / lokasi HP mati.
+ */
+function pantauLokasi(onPosisi: (p: PosisiGps) => void, onGalat: (e: GeolocationPositionError) => void) {
+  const ids: number[] = []
+  let akhir: PosisiGps | null = null
+  const terima = (p: GeolocationPosition) => {
+    const pos = dariCoords(p)
+    if (!akhir || pos.akurasi <= akhir.akurasi * 1.5 || pos.at - akhir.at > 20000) {
+      akhir = pos
+      onPosisi(pos)
+    }
+  }
+  const galat = (e: GeolocationPositionError) => {
+    if (e.code !== e.TIMEOUT) onGalat(e)
+  }
+  try {
+    ids.push(navigator.geolocation.watchPosition(terima, galat, { enableHighAccuracy: true, maximumAge: 10000 }))
+    ids.push(navigator.geolocation.watchPosition(terima, galat, { enableHighAccuracy: false, maximumAge: 120000 }))
+  } catch {
+    /* GPS tidak tersedia */
+  }
+  return () => ids.forEach((id) => navigator.geolocation.clearWatch(id))
+}
+
+/**
+ * Posisi untuk absen: dipantau sampai akurasi ≤ 20 m (langsung dipakai) atau 30 detik (dipakai bacaan
+ * terbaik). Bacaan lebih kasar dari AKURASI_TOLAK ditolak dengan petunjuk, bukan dianggap "di luar area".
  */
 function ambilPosisi(): Promise<Posisi> {
   return new Promise((res, rej) => {
     if (!navigator.geolocation) return rej(new Error('Perangkat tidak mendukung GPS.'))
     let terbaik: Posisi | null = null
     let selesai = false
-    let id: number | null = null
-    const akhiri = (hasil: Posisi | null, err?: Error) => {
+    const akhiri = (err?: Error) => {
       if (selesai) return
       selesai = true
-      if (id !== null) navigator.geolocation.clearWatch(id)
+      stop()
       clearTimeout(batas)
-      if (hasil && hasil.akurasi <= AKURASI_TOLAK) res(hasil)
-      else if (hasil) rej(new Error(pesanKasar(hasil.akurasi)))
-      else rej(err ?? new Error('GPS belum mendapat lokasi. Pindah ke area terbuka lalu coba lagi.'))
+      if (err) rej(err)
+      else if (terbaik && terbaik.akurasi <= AKURASI_TOLAK) res(terbaik)
+      else if (terbaik) rej(new Error(pesanKasar(terbaik.akurasi)))
+      else rej(new Error(PESAN_TANPA_LOKASI))
     }
-    const cadangan = (err: GeolocationPositionError) => {
-      if (err.code === err.PERMISSION_DENIED) return akhiri(null, new Error(pesanGps(err)))
-      navigator.geolocation.getCurrentPosition(
-        (p) => {
-          const pos = { lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy || 9999 }
-          akhiri(terbaik && terbaik.akurasi < pos.akurasi ? terbaik : pos)
-        },
-        (e2) => akhiri(terbaik, new Error(pesanGps(e2))),
-        { enableHighAccuracy: false, timeout: 15000, maximumAge: 30000 },
-      )
-    }
-    const batas = setTimeout(() => (terbaik ? akhiri(terbaik) : cadangan({ code: 3, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: '' } as GeolocationPositionError)), 20000)
-    try {
-      id = navigator.geolocation.watchPosition(
-        (p) => {
-          const pos = { lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy || 9999 }
-          if (!terbaik || pos.akurasi < terbaik.akurasi) terbaik = pos
-          if (pos.akurasi <= 20) akhiri(terbaik)
-        },
-        (e) => {
-          if (e.code === e.PERMISSION_DENIED) return akhiri(null, new Error(pesanGps(e)))
-          // Akurasi tinggi gagal: tunggu batas waktu bila sudah ada bacaan, selain itu coba mode biasa.
-          if (!terbaik) {
-            if (id !== null) navigator.geolocation.clearWatch(id)
-            id = null
-            clearTimeout(batas)
-            cadangan(e)
-          }
-        },
-        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
-      )
-    } catch {
-      clearTimeout(batas)
-      cadangan({ code: 2, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: '' } as GeolocationPositionError)
-    }
+    const batas = setTimeout(() => akhiri(), 30000)
+    const stop = pantauLokasi(
+      (pos) => {
+        if (!terbaik || pos.akurasi < terbaik.akurasi) terbaik = pos
+        if (pos.akurasi <= 20) akhiri()
+      },
+      // Hanya izin ditolak yang menghentikan; lokasi belum tersedia ditunggu sampai batas waktu.
+      (e) => e.code === e.PERMISSION_DENIED && akhiri(new Error(pesanGps(e))),
+    )
   })
 }
 
 /** Posisi peta dipakai langsung bila masih baru (< 15 detik) dan cukup akurat (≤ 30 m). */
 const posisiSegar = (p: PosisiGps | null) => (p && Date.now() - p.at < 15000 && p.akurasi <= 30 ? p : null)
 
-/** Pantau lokasi GPS selama halaman absensi terbuka (untuk peta "posisi saya"). */
+/** Pantau lokasi selama halaman absensi terbuka (untuk peta "posisi saya"). `lama` = 25 detik belum ada lokasi. */
 function useLokasiLangsung(aktif: boolean) {
   const [posisi, setPosisi] = useState<PosisiGps | null>(null)
   const [galat, setGalat] = useState<string | null>(null)
+  const [lama, setLama] = useState(false)
+  const [ulang, setUlang] = useState(0)
   useEffect(() => {
     if (!aktif || !navigator.geolocation) return
-    let id: number | null = null
-    try {
-      id = navigator.geolocation.watchPosition(
-        (p) => {
-          setGalat(null)
-          setPosisi({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: p.coords.accuracy || 9999, at: Date.now() })
-        },
-        (e) => setGalat(pesanGps(e)),
-        { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
-      )
-    } catch {
-      /* GPS tidak tersedia */
-    }
+    const t = setTimeout(() => setLama(true), 25000)
+    const stop = pantauLokasi(
+      (p) => {
+        setGalat(null)
+        setLama(false)
+        clearTimeout(t)
+        setPosisi(p)
+      },
+      (e) => setGalat(pesanGps(e)),
+    )
     return () => {
-      if (id !== null) navigator.geolocation.clearWatch(id)
+      clearTimeout(t)
+      stop()
     }
-  }, [aktif])
-  return { posisi, galat }
+  }, [aktif, ulang])
+  const cariUlang = () => {
+    setGalat(null)
+    setLama(false)
+    setUlang((n) => n + 1)
+  }
+  return { posisi, galat: galat ?? (lama && !posisi ? PESAN_TANPA_LOKASI : null), cariUlang, mencari: !posisi && !galat && !lama }
 }
 
 /** Catatan absensi kemarin & hari ini (shift 3 keluar keesokan pagi). */
@@ -223,7 +241,7 @@ export function AbsensiMenu() {
   const [error, setError] = useState<string | null>(null)
   const [hasil, setHasil] = useState<{ jenis: JenisAbsen; nama: string; jam: string } | null>(null)
   const siapLokasi = absensiSiap(app.settings.absensi)
-  const { posisi, galat: galatGps } = useLokasiLangsung(app.loaded && siapLokasi)
+  const { posisi, galat: galatGps, cariUlang } = useLokasiLangsung(app.loaded && siapLokasi)
   if (!app.loaded || !recs) return <Loading />
 
   const semuaAktif = personilAktif(app.settings)
@@ -328,7 +346,15 @@ export function AbsensiMenu() {
                   ? `Di dalam area absensi · ${Math.round(area.jarak)} m dari titik SPBU (GPS ±${Math.round(posisi.akurasi)} m)`
                   : `Di luar area absensi · ${Math.round(area?.jarak ?? 0)} m dari titik SPBU (batas ${a.radius} m, GPS ±${Math.round(posisi.akurasi)} m)`}
             </div>
-            {!posisi && galatGps && <ErrorBox text={galatGps} />}
+            {!posisi && galatGps && (
+              <>
+                <ErrorBox text={galatGps} />
+                <Button variant="glass" onClick={() => (setError(null), cariUlang())}>
+                  <RefreshCw aria-hidden="true" />
+                  Cari ulang lokasi
+                </Button>
+              </>
+            )}
           </div>
         )}
         {!aktif.length ? (
