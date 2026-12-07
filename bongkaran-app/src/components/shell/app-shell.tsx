@@ -7,6 +7,7 @@ import { AppHeader } from './app-header'
 import { DockNav } from './dock-nav'
 import { PeringatanRuang } from './peringatan-ruang'
 import { PlanReminder } from './plan-reminder'
+import { PopupTugas } from './popup-tugas'
 import { IndikatorSegarkan } from './pull-segarkan'
 import { usePullSegarkan } from './use-pull-segarkan'
 import { useCatatJejak, useGeserKembali, useKembali } from './kembali'
@@ -85,6 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <DockNav />
       <PlanReminder />
       <VersiBaru />
+      <PopupTugas />
     </SidebarContext.Provider>
   )
 }
