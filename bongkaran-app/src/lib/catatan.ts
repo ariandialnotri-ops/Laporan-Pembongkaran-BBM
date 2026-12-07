@@ -4,9 +4,9 @@
  * pengukuran grounding (bbm_grounding, per tanggal), jadwal shift personil (bbm_jadwal, per bulan), dan absensi
  * personil (bbm_absen, per tanggal & personil; ditulis lewat backend.absen), briefing pergantian shift (bbm_briefing).
  */
-export type JenisCatatan = 'totalizer' | 'closing' | 'so' | 'grounding' | 'jadwal' | 'absen' | 'briefing'
+export type JenisCatatan = 'totalizer' | 'closing' | 'so' | 'grounding' | 'jadwal' | 'absen' | 'briefing' | 'asesmen'
 
-export const TABEL_CATATAN: Record<JenisCatatan, string> = { totalizer: 'bbm_totalizer', closing: 'bbm_closing', so: 'bbm_so', grounding: 'bbm_grounding', jadwal: 'bbm_jadwal', absen: 'bbm_absen', briefing: 'bbm_briefing' }
+export const TABEL_CATATAN: Record<JenisCatatan, string> = { totalizer: 'bbm_totalizer', closing: 'bbm_closing', so: 'bbm_so', grounding: 'bbm_grounding', jadwal: 'bbm_jadwal', absen: 'bbm_absen', briefing: 'bbm_briefing', asesmen: 'bbm_asesmen' }
 
 export interface Catatan<T> {
   /** `${tanggal}_${shift}`; stock opname: `YYYY-MM`. */

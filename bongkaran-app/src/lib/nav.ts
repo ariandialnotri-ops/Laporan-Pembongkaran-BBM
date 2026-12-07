@@ -81,6 +81,8 @@ const PAGES: { href: string; title: string; parent: string }[] = [
   { href: '/grounding/', title: 'Form Pengukuran Grounding', parent: '/grounding' },
   { href: '/personil', title: 'Personil & Jadwal Shift', parent: '/operation' },
   { href: '/performa', title: 'Performance Personil', parent: '/operation' },
+  { href: '/asesmen', title: 'Asesmen SOP', parent: '/operation' },
+  { href: '/feedback', title: '360 Feedback', parent: '/operation' },
   { href: '/briefing', title: 'Briefing Pergantian Shift', parent: '/operation' },
   { href: '/briefing/', title: 'Form Briefing Shift', parent: '/briefing' },
   { href: '/personil/jadwal', title: 'Jadwal Shift Bulanan', parent: '/personil' },

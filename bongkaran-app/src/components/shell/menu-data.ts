@@ -42,6 +42,8 @@ import { Presentation,
   Waves,
   Zap,
   type LucideIcon,
+  ClipboardCheck,
+  MessagesSquare,
 } from 'lucide-react'
 import { useStokShift } from '@/components/bongkaran/stok-gate'
 import type { NamaIlustrasi } from '@/components/ui/ikon-ilustrasi'
@@ -268,6 +270,24 @@ export function useMenu(): GrupMenu[] {
           title: app.role === 'abh' ? 'Performance Personil' : 'Performance Saya',
           desc: app.role === 'abh' ? 'Kehadiran, ketepatan waktu, dan input data tiap personil per bulan' : 'Kehadiran, ketepatan waktu, dan input data Anda per bulan',
           status: app.role === 'abh' ? 'Semua personil' : 'Hanya Anda & ABH',
+          nada: 'ok',
+        },
+        {
+          to: '/asesmen', ilustrasi: 'asesmen' as const,
+          path: '/asesmen',
+          icon: ClipboardCheck,
+          title: 'Asesmen SOP',
+          desc: app.role === 'abh' ? 'Rekap nilai asesmen 25 soal SOP tiap personil per bulan' : '25 soal SOP SPBU sesuai jabatan, sebulan sekali, lulus ≥ 80',
+          status: app.role === 'abh' ? 'Rekap semua personil' : 'Sekali per bulan',
+          nada: 'ok',
+        },
+        {
+          to: '/feedback', ilustrasi: 'feedback' as const,
+          path: '/feedback',
+          icon: MessagesSquare,
+          title: '360 Feedback',
+          desc: app.role === 'abh' ? 'Rekap penilaian anonim antar personil per bulan' : 'Nilai rekan, atasan, dan bawahan secara anonim tiap bulan',
+          status: 'Nama penilai dirahasiakan',
           nada: 'ok',
         },
         {

@@ -441,11 +441,29 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
       return rows.map((r): Catatan<T> => ({ id: r.id, tanggal: r.tanggal, shift: r.shift, data: r.data as T, createdAt: Date.parse(r.created_at), updatedAt: Date.parse(r.updated_at), createdBy: r.created_by }))
     },
     async saveCatatan(jenis, rec) {
+      // Asesmen hanya boleh disimpan sekali per bulan (tanpa ubah).
+      if (jenis === 'asesmen') {
+        const { error } = await sb.from('bbm_asesmen').insert({ spbu_id: aktif(), id: rec.id, tanggal: rec.tanggal, shift: 0, data: rec.data })
+        if (error) throw new Error(/duplicate|unique/i.test(error.message) ? 'Asesmen bulan ini sudah dikerjakan.' : translateError(error.message))
+        return
+      }
       check(await sb.from(TABEL_CATATAN[jenis]).upsert({ spbu_id: aktif(), id: rec.id, tanggal: rec.tanggal, shift: rec.shift, data: rec.data }))
     },
     async deleteCatatan(jenis, id) {
       const rows = check(await sb.from(TABEL_CATATAN[jenis]).delete().eq('spbu_id', aktif()).eq('id', id).select('id'))
       if (!rows?.length) throw new Error('Anda tidak berhak menghapus catatan ini.')
+    },
+    async listFeedbackSaya(bulan) {
+      const rows = check(await sb.from('bbm_feedback360').select('dinilai').eq('spbu_id', aktif()).eq('bulan', bulan)) as { dinilai: string }[]
+      return rows.map((r) => r.dinilai)
+    },
+    async saveFeedback(x) {
+      const { error } = await sb.from('bbm_feedback360').insert({ spbu_id: aktif(), bulan: x.bulan, dinilai: x.dinilai, hubungan: x.hubungan, skor: x.skor, komentar: x.komentar.slice(0, 500) })
+      if (error) throw new Error(/duplicate|unique/i.test(error.message) ? 'Anda sudah menilai personil ini bulan ini.' : translateError(error.message))
+    },
+    async rekapFeedback(bulan) {
+      const rows = check(await sb.rpc('bbm_feedback_rekap', { p_spbu: aktif(), p_bulan: bulan })) as { dinilai: string; n: number; rata: Record<string, number>; rata_total: number | null; komentar: string[] | null }[]
+      return rows.map((r) => ({ dinilai: r.dinilai, n: r.n, rata: r.rata ?? {}, rataTotal: r.rata_total == null ? null : Number(r.rata_total), komentar: r.komentar ?? [] }))
     },
     async absen(x) {
       check(await sb.rpc('bbm_absen', { p_spbu: aktif(), p_personil: x.personilId, p_jenis: x.jenis, p_tanggal: x.tanggal, p_lat: x.lat, p_lng: x.lng, p_akurasi: x.akurasi, p_kode: x.kode ?? null }))

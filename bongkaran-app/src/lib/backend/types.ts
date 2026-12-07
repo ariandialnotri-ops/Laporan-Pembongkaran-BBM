@@ -4,6 +4,7 @@ import type { OpsRecord } from '@/lib/ops'
 import type { AirRecord } from '@/lib/air'
 import type { PettyRecord } from '@/lib/petty'
 import type { Catatan, JenisCatatan } from '@/lib/catatan'
+import type { FeedbackInput, RekapFeedback } from '@/lib/asesmen'
 import type { GtsRecord } from '@/lib/gts'
 import type { StatusWbs, WbsData, WbsInput, WbsRecord } from '@/lib/wbs'
 import type { Photo, Plan, Report, ReportSummary, Settings } from '@/lib/sop'
@@ -174,6 +175,11 @@ export interface Backend {
   listCatatan<T>(jenis: JenisCatatan, fromIso: string, toIso: string): Promise<Catatan<T>[]>
   saveCatatan<T>(jenis: JenisCatatan, rec: Catatan<T>): Promise<void>
   deleteCatatan(jenis: JenisCatatan, id: string): Promise<void>
+  /** 360 feedback: id personil yang sudah saya nilai pada bulan (YYYY-MM-01). */
+  listFeedbackSaya(bulan: string): Promise<string[]>
+  saveFeedback(x: FeedbackInput): Promise<void>
+  /** Rekap anonim: ABH semua personil; lainnya hanya diri sendiri (bila penilai ≥ 2). */
+  rekapFeedback(bulan: string): Promise<RekapFeedback[]>
   /** Absen personil (masuk/istirahat/kembali/keluar) setelah pindai QR & GPS; jam dicatat server. */
   absen(input: AbsenInput): Promise<void>
   /** Teks QR absensi SPBU aktif (ABH/pengawas); `baru` mengganti token sehingga QR lama tidak berlaku. */

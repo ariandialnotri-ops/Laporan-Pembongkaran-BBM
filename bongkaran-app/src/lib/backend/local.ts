@@ -10,6 +10,7 @@ import type { AirRecord } from '@/lib/air'
 import type { PettyRecord } from '@/lib/petty'
 import type { Role } from '@/lib/roles'
 import type { Catatan } from '@/lib/catatan'
+import { rekapLokal, type FeedbackInput } from '@/lib/asesmen'
 import { absensiSiap, cekArea, prosesAbsen, teksQr, tokenBaru, type AbsenRecord } from '@/lib/absen'
 import type { GtsRecord } from '@/lib/gts'
 import type { WbsRecord } from '@/lib/wbs'
@@ -225,6 +226,19 @@ export const localBackend: Backend = {
   },
   async deleteCatatan(jenis, id) {
     await set(`catatan-${jenis}`, ((await get<Catatan<unknown>[]>(`catatan-${jenis}`)) ?? []).filter((r) => r.id !== id))
+  },
+  // 360 feedback mode lokal: satu perangkat = satu penilai ('lokal').
+  async listFeedbackSaya(bulan) {
+    return ((await get<(FeedbackInput & { penilai: string })[]>('feedback360')) ?? []).filter((r) => r.bulan === bulan).map((r) => r.dinilai)
+  },
+  async saveFeedback(x) {
+    const all = (await get<(FeedbackInput & { penilai: string })[]>('feedback360')) ?? []
+    if (all.some((r) => r.bulan === x.bulan && r.dinilai === x.dinilai)) throw new Error('Anda sudah menilai personil ini bulan ini.')
+    await set('feedback360', [...all, { ...x, penilai: 'lokal' }])
+  },
+  async rekapFeedback(bulan) {
+    const all = ((await get<(FeedbackInput & { penilai: string })[]>('feedback360')) ?? []).filter((r) => r.bulan === bulan)
+    return rekapLokal(all)
   },
   // Mode lokal: aturan sama dengan RPC bbm_absen (QR, radius GPS, urutan absen); jam dari perangkat.
   async absen(x) {

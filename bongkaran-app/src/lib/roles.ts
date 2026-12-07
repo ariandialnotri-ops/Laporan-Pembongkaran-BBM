@@ -156,6 +156,8 @@ export function bolehBuka(role: Role, path: string) {
   if (path === '/absen') return true
   // Performance: setiap anggota melihat miliknya sendiri; hanya ABH melihat semua personil.
   if (path === '/performa') return true
+  // Asesmen SOP & 360 feedback: semua peran (ABH melihat rekap).
+  if (path === '/asesmen' || path === '/feedback') return true
   if (path === '/absen/rekap') return ['pengawas', 'kashift', 'admin'].includes(role)
   if (path === '/absen/pengaturan') return role === 'pengawas'
   // Stop penyaluran & riwayatnya: semua anggota dapat melapor, menindaklanjuti, dan menutup.
