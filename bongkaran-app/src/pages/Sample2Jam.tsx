@@ -13,10 +13,8 @@ import { useApp } from '@/lib/app-state'
 import { addDays, formatTanggalIso, todayIso } from '@/lib/date'
 import { density15, normalizeDensity } from '@/lib/density'
 import { formatDensity, formatDensitySigned } from '@/lib/format'
-import { currentShift, shiftKey } from '@/lib/shift'
-import type { StatusIsi } from '@/lib/status-isi'
 import { useKeTerkirim } from '@/lib/terkirim'
-import { evaluateAll, normalizeReport, PRODUK_OPTIONS, summarize, type ReportSummary, type Sample2Jam as Sample } from '@/lib/sop'
+import { evaluateAll, labelDurasi, normalizeReport, PRODUK_OPTIONS, summarize, type ReportSummary, type Sample2Jam as Sample } from '@/lib/sop'
 import { cn } from '@/lib/utils'
 
 /** Jam sekarang (di luar render). */
@@ -39,16 +37,13 @@ function selesaiBongkar(r: ReportSummary) {
   return { tanggal: lewat ? todayIso(addDays(new Date(`${r.tanggal}T00:00:00`), 1)) : r.tanggal, jam }
 }
 
-/**
- * Status uji pasca penerimaan: sudah diuji = hijau; belum diuji selama shift tempat bongkar selesai
- * masih berjalan = oranye; shift itu sudah lewat tanpa uji = merah (terlewat).
- */
-function statusUji(r: ReportSummary): StatusIsi {
-  if (r.sample2Jam) return 'sudah'
-  const s = selesaiBongkar(r)
-  const k = shiftKey(s.tanggal, s.jam || '00:00')
-  const now = currentShift()
-  return k && `${k.tanggal}#${k.shift}` < `${now.tanggal}#${now.shift}` ? 'terlewat' : 'belum'
+
+/** Menit antara bongkar selesai dan `sampai` (ms); null bila jam selesai tidak diketahui. */
+function menitSejakBongkar(r: ReportSummary, sampai: number) {
+  const sb = selesaiBongkar(r)
+  if (!sb.jam) return null
+  const t = new Date(`${sb.tanggal}T${sb.jam}:00`).getTime()
+  return Number.isFinite(t) ? Math.max(0, Math.round((sampai - t) / 60000)) : null
 }
 
 /**
@@ -68,7 +63,6 @@ export function Sample2Jam() {
   const adaTangki = [...new Set(app.tanks.map((t) => t.produk))]
   const produk = [...PRODUK_OPTIONS.filter((p) => adaTangki.includes(p) || daftar.some((r) => r.produk === p)), ...[...new Set(daftar.map((r) => r.produk))].filter((p) => p && !PRODUK_OPTIONS.includes(p))]
   const belumTotal = daftar.filter((r) => !r.sample2Jam).length
-  const terlewatTotal = daftar.filter((r) => statusUji(r) === 'terlewat').length
   // Produk yang punya penerimaan belum diuji terbuka otomatis; yang lain tertutup sampai diketuk.
   const terbuka = (p: string) => buka[p] ?? daftar.some((r) => r.produk === p && !r.sample2Jam)
 
@@ -76,15 +70,15 @@ export function Sample2Jam() {
     <div className="flex flex-col gap-space-md">
       <InfoHalaman judul="Kualitas Pasca Penerimaan">
         <p><b className="text-on-surface">Wajib</b> untuk setiap penerimaan BBM: setelah bongkar selesai, ambil sampel dari tangki pendam dan ukur density. Jam uji diatur petugas.</p>
-        <p>Lencana merah: shift tempat bongkar selesai sudah lewat tanpa uji (terlewat), <b className="text-on-surface">tetap dapat diuji</b> dan dicatat sebagai uji terlambat. Amber: belum diuji, shift masih berjalan.</p>
+        <p>Tidak ada batas waktu pengisian. Aplikasi menampilkan berapa lama setelah bongkar selesai uji dilakukan.</p>
       </InfoHalaman>
-      <div className={cn('animate-entrance-1 flex items-center gap-space-sm rounded-xl p-space-sm', belumTotal ? (terlewatTotal ? 'bg-error-container/60' : 'bg-amber-50 ring-1 ring-amber-200') : 'bg-emerald-50 ring-1 ring-emerald-200')}>
-        <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', belumTotal ? (terlewatTotal ? 'bg-error text-on-error' : 'bg-amber-400 text-amber-950') : 'bg-emerald-600 text-white')}>
+      <div className={cn('animate-entrance-1 flex items-center gap-space-sm rounded-xl p-space-sm', belumTotal ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-emerald-50 ring-1 ring-emerald-200')}>
+        <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', belumTotal ? 'bg-amber-400 text-amber-950' : 'bg-emerald-600 text-white')}>
           {belumTotal ? <BellRing className="size-5" /> : <CircleCheck className="size-5" />}
         </span>
         <span className="flex min-w-0 flex-col">
           <span className="text-body-md font-bold text-on-surface">{belumTotal ? `${belumTotal} penerimaan belum diuji` : 'Semua penerimaan sudah diuji'}</span>
-          <span className="text-body-sm text-on-surface-variant">{terlewatTotal ? `${terlewatTotal} terlewat, tetap dapat diuji · ` : ''}7 hari terakhir · {daftar.length} penerimaan</span>
+          <span className="text-body-sm text-on-surface-variant">7 hari terakhir · {daftar.length} penerimaan</span>
         </span>
       </div>
       <ul className="grid grid-cols-1 gap-space-sm lg:grid-cols-2 lg:items-start">
@@ -98,28 +92,29 @@ export function Sample2Jam() {
 
 function KartuProdukUji({ produk, daftar, urut, buka, onBuka }: { produk: string; daftar: ReportSummary[]; urut: number; buka: boolean; onBuka: () => void }) {
   const belum = daftar.filter((r) => !r.sample2Jam)
-  const terlewat = belum.filter((r) => statusUji(r) === 'terlewat').length
+  // Waktu acuan "yang lalu" diambil sekali saat kartu dibuka.
+  const [sekarang] = useState(() => Date.now())
   const sudah = daftar.filter((r) => r.sample2Jam)
   const terakhir = sudah[0]
   const u = terakhir?.sample2Jam
   const id = `uji-${produk.replace(/\s+/g, '-').toLowerCase()}`
   return (
     <li className="kartu-lo min-w-0" style={{ animationDelay: `${Math.min(urut, 10) * 45}ms` }}>
-      <section aria-label={`${produk}: ${belum.length ? `${belum.length} belum diuji` : 'semua sudah diuji'}`} className={cn('overflow-hidden rounded-2xl border bg-surface-container-lowest shadow-sm', terlewat ? 'border-error/30' : belum.length ? 'border-amber-300' : 'border-outline-variant/40')}>
+      <section aria-label={`${produk}: ${belum.length ? `${belum.length} belum diuji` : 'semua sudah diuji'}`} className={cn('overflow-hidden rounded-2xl border bg-surface-container-lowest shadow-sm', belum.length ? 'border-amber-300' : 'border-outline-variant/40')}>
         <button type="button" aria-expanded={buka} aria-controls={id} onClick={onBuka} className="group flex w-full items-center gap-space-sm p-space-sm text-left transition-colors hover:bg-surface-container-low/60 active:scale-[0.99]">
           <span className="relative shrink-0">
             <LogoProduk produk={produk} className="h-14 w-20" />
             {belum.length > 0 && (
-              <span className={cn('tabular absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold ring-2 ring-surface-container-lowest', terlewat ? 'bg-error text-on-error' : 'bg-amber-400 text-amber-950')}>{belum.length}</span>
+              <span className={cn('tabular absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-bold ring-2 ring-surface-container-lowest', 'bg-amber-400 text-amber-950')}>{belum.length}</span>
             )}
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-body-lg font-bold text-on-surface">{produk}</span>
             <span className="text-body-sm text-on-surface-variant">{daftar.length ? `${daftar.length} penerimaan${belum.length ? ` · ${belum.length} belum diuji` : ''}` : 'Tidak ada penerimaan 7 hari'}</span>
             {belum.length ? (
-              <span className={cn('flex w-max items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold', terlewat ? 'bg-error-container text-on-error-container' : 'bg-amber-100 text-amber-900')}>
-                {terlewat ? <TriangleAlert aria-hidden="true" className="size-3.5" /> : <Clock aria-hidden="true" className="size-3.5" />}
-                {terlewat ? `${terlewat} terlewat` : 'Belum diuji'}
+              <span className="flex w-max items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                <Clock aria-hidden="true" className="size-3.5" />
+                Belum diuji
               </span>
             ) : daftar.length ? (
               <span className="flex w-max items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
@@ -145,25 +140,25 @@ function KartuProdukUji({ produk, daftar, urut, buka, onBuka }: { produk: string
                 </div>
               )}
               {belum.map((r) => {
-                const lewat = statusUji(r) === 'terlewat'
+                const jeda = menitSejakBongkar(r, sekarang)
                 return (
                   <Link
                     key={r.id}
                     to={`/sample/${encodeURIComponent(r.id)}`}
-                    className={cn('flex min-h-12 items-center gap-space-sm rounded-lg border px-space-sm py-space-xs transition-transform active:scale-[0.99]', lewat ? 'border-error/40 bg-error-container/30' : 'border-amber-300 bg-amber-50')}
+                    className={cn('flex min-h-12 items-center gap-space-sm rounded-lg border px-space-sm py-space-xs transition-transform active:scale-[0.99]', 'border-amber-300 bg-amber-50')}
                   >
-                    <Truck aria-hidden="true" className={cn('size-4 shrink-0', lewat ? 'text-error' : 'text-amber-700')} />
+                    <Truck aria-hidden="true" className="size-4 shrink-0 text-amber-700" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="tabular truncate text-body-sm font-semibold text-on-surface">
                         {r.nopol || 'MT'}
-                        {lewat && <span className="ml-1.5 text-xs font-bold text-error">· terlewat</span>}
                       </span>
                       <span className="tabular text-xs text-on-surface-variant">
                         Bongkar {formatTanggalIso(r.tanggal)}, selesai {r.jamSelesai || '-'}
+                        {jeda !== null ? ` · ${labelDurasi(jeda)} yang lalu` : ''}
                       </span>
                     </span>
-                    <span className={cn('flex shrink-0 items-center gap-0.5 rounded-full px-3 py-1.5 text-xs font-bold', lewat ? 'bg-error text-on-error' : 'bg-primary text-on-primary')}>
-                      {lewat ? 'Uji sekarang' : 'Uji'}
+                    <span className={cn('flex shrink-0 items-center gap-0.5 rounded-full px-3 py-1.5 text-xs font-bold', 'bg-primary text-on-primary')}>
+                      Uji
                       <ChevronRight aria-hidden="true" className="size-3.5" />
                     </span>
                   </Link>
@@ -175,7 +170,10 @@ function KartuProdukUji({ produk, daftar, urut, buka, onBuka }: { produk: string
                   <span className="min-w-0 flex-1 truncate">
                     {r.nopol || 'MT'} · bongkar {formatTanggalIso(r.tanggal)}
                   </span>
-                  <span>diuji {r.sample2Jam ? `${formatTanggalIso(r.sample2Jam.tanggal)} ${r.sample2Jam.jam}` : ''}</span>
+                  <span>
+                    diuji {r.sample2Jam ? `${formatTanggalIso(r.sample2Jam.tanggal)} ${r.sample2Jam.jam}` : ''}
+                    {r.sample2Jam ? ((j) => (j !== null ? ` · ${labelDurasi(j)} setelah bongkar` : ''))(menitSejakBongkar(r, new Date(`${r.sample2Jam.tanggal}T${r.sample2Jam.jam}:00`).getTime())) : ''}
+                  </span>
                 </div>
               ))}
               {!daftar.length && <span className="px-space-sm py-1 text-body-sm text-on-surface-variant">Tidak ada penerimaan {produk} dalam 7 hari terakhir.</span>}
@@ -220,6 +218,11 @@ export function Sample2JamForm() {
   const selisihBongkar = d15 && r.d15 !== null ? Math.round((d15.value - r.d15) * 10000) / 10000 : null
   const okBongkar = selisihBongkar !== null ? Math.abs(selisihBongkar) <= app.rules.densityTolerance + 1e-9 : null
 
+  const sbUji = selesaiBongkar(r)
+  const tUji = s.tanggal && s.jam ? new Date(`${s.tanggal}T${s.jam}:00`).getTime() : NaN
+  const tSelesai = sbUji.jam ? new Date(`${sbUji.tanggal}T${sbUji.jam}:00`).getTime() : NaN
+  const jedaUji = Number.isFinite(tUji) && Number.isFinite(tSelesai) && tUji >= tSelesai ? Math.round((tUji - tSelesai) / 60000) : null
+
   const kirim = async () => {
     if (!s.tanggal || !s.jam) return setError('Isi tanggal dan jam uji.')
     const selesai = selesaiBongkar(r)
@@ -243,6 +246,7 @@ export function Sample2JamForm() {
         peringatan: ok === false ? `Selisih Density std. 15 °C di luar toleransi ${formatDensity(app.rules.densityTolerance)}.` : undefined,
         baris: [
           ['Waktu uji', `${formatTanggalIso(s.tanggal)} ${s.jam}`],
+          ['Setelah bongkar selesai', jedaUji !== null ? labelDurasi(jedaUji) : '-'],
           ['Density std. 15 °C', formatDensity(d15.value)],
           ['Density std. 15 °C dokumen depot', r.d15Depot !== null ? formatDensity(r.d15Depot) : '-'],
           ['Selisih vs depot', selisih !== null ? formatDensitySigned(selisih) : '-'],
@@ -270,10 +274,10 @@ export function Sample2JamForm() {
         <span className="text-body-sm text-on-surface-variant">
           Bongkar {formatTanggalIso(r.tanggal)}, selesai {r.jamSelesai || '-'}. Atur tanggal dan jam uji sesuai pelaksanaan.
         </span>
-        {statusUji(r) === 'terlewat' && (
-          <span role="note" className="flex items-start gap-2 rounded-md bg-amber-50 px-space-sm py-space-xs text-body-sm text-amber-900 ring-1 ring-amber-200">
+        {jedaUji !== null && (
+          <span role="note" className="flex items-start gap-2 rounded-md bg-surface-container-low px-space-sm py-space-xs text-body-sm text-on-surface">
             <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            Shift bongkar sudah lewat. Uji tetap dapat dikirim dan tercatat sebagai uji terlambat sesuai tanggal & jam uji yang diisi.
+            Uji {labelDurasi(jedaUji)} setelah bongkar selesai.
           </span>
         )}
       </GlassCard>
