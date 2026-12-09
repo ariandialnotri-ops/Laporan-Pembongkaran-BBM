@@ -7,10 +7,10 @@ import { SectionHeader } from '@/components/bongkaran/section-header'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
 import { Sheet } from '@/components/ui/sheet'
-import { KATEGORI_MASUK, labelMenit, URUT_KATEGORI, type AbsenData } from '@/lib/absen'
+import { jamDari, KATEGORI_MASUK, labelMenit, URUT_KATEGORI, type AbsenData } from '@/lib/absen'
 import { useApp } from '@/lib/app-state'
 import { todayIso } from '@/lib/date'
-import { hitungPerforma, type Performa, type SumberPerforma } from '@/lib/performa'
+import { hitungPerforma, type HariAbsen, type Performa, type SumberPerforma } from '@/lib/performa'
 import { JABATAN } from '@/lib/personil'
 import { useJadwal } from '@/lib/use-jadwal'
 import { cn } from '@/lib/utils'
@@ -170,12 +170,15 @@ function RingkasTim({ data }: { data: Performa[] }) {
   const excellent = data.reduce((n, x) => n + x.kategori.excellent, 0)
   const input = data.reduce((n, x) => n + x.totalInput, 0)
   const ditautkan = data.filter((x) => x.aktivitas).length
+  const istirahat = data.reduce((n, x) => n + x.istirahatTotal, 0)
   return (
-    <div className="grid grid-cols-2 gap-space-sm sm:grid-cols-4">
+    <div className="grid grid-cols-2 gap-space-sm sm:grid-cols-3">
       <Ubin label="Kehadiran tim" nilai={teksPersen(terjadwal ? Math.round((hadir / terjadwal) * 100) : null)} sub={`${hadir} dari ${terjadwal} hari terjadwal`} />
       <Ubin label="Tepat waktu" nilai={teksPersen(absen ? Math.round(((absen - telat) / absen) * 100) : null)} sub={`${excellent} Excellent · ${telat} Late`} />
       <Ubin label="Total input" nilai={String(input)} sub="data dibuat personil" />
       <Ubin label="Akun ditautkan" nilai={`${ditautkan}/${data.length}`} sub="personil punya akun" />
+      <Ubin label="Rata istirahat" nilai={absen ? labelMenit(Math.round(istirahat / absen)) : '-'} sub="per personil per hari hadir" />
+      <Ubin label="Total istirahat tim" nilai={labelMenit(istirahat)} sub={`${data.reduce((n, x) => n + x.istirahatKali, 0)} kali istirahat`} />
     </div>
   )
 }
@@ -201,7 +204,10 @@ function BarisPersonil({ x, onClick }: { x: Performa; onClick: () => void }) {
         </span>
         <Batang v={x.kehadiran} />
         <span className="tabular truncate text-body-sm text-on-surface-variant">
-          {x.p.jabatan} · hadir {x.hadirTerjadwal}/{x.terjadwal} · excellent {x.kategori.excellent} · late {x.terlambat} · input {x.aktivitas ? x.totalInput : '-'}
+          {x.p.jabatan} · hadir {x.hadirTerjadwal}/{x.terjadwal} · late {x.terlambat} · input {x.aktivitas ? x.totalInput : '-'}
+        </span>
+        <span className="tabular truncate text-body-sm text-on-surface-variant">
+          Istirahat {x.rataIstirahat === null ? '-' : `rata ${labelMenit(x.rataIstirahat)}/hari`} · total {labelMenit(x.istirahatTotal)} · {x.istirahatKali} kali
         </span>
       </span>
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-on-surface-variant" />
@@ -243,6 +249,15 @@ function Detail({ x, bulan, ringkas }: { x: Performa; bulan: string; ringkas?: b
         </div>
         <span className="text-[12px] text-on-surface-variant">Excellent ≥ 15 mnt sebelum shift (ikut briefing) · Good 5–14 · Cukup 0–4 · Late lewat jam shift. Security: 06:00 / 18:00.</span>
       </GlassCard>
+      <GlassCard level={2} className="flex flex-col gap-space-xs p-space-md">
+        <span className="text-body-sm font-semibold text-on-surface-variant uppercase">Istirahat</span>
+        <div className="grid grid-cols-2 gap-space-sm">
+          <Mini label="Total sebulan" nilai={labelMenit(x.istirahatTotal)} />
+          <Mini label="Rata-rata per hari hadir" nilai={x.rataIstirahat === null ? '-' : labelMenit(x.rataIstirahat)} />
+          <Mini label="Jumlah istirahat" nilai={`${x.istirahatKali} kali`} sub={`di ${x.hariIstirahat} dari ${x.hadir} hari`} />
+          <Mini label="Terlama dalam sehari" nilai={x.istirahatTerlama ? labelMenit(x.istirahatTerlama.menit) : '-'} sub={x.istirahatTerlama ? tglPendek(x.istirahatTerlama.tanggal) : undefined} />
+        </div>
+      </GlassCard>
       {(x.tanpaKeluar > 0 || x.qqTerlambat > 0 || x.hadir > x.hadirTerjadwal) && (
         <GlassCard level={2} className="flex flex-col gap-1 p-space-md text-body-sm text-on-surface">
           {x.tanpaKeluar > 0 && <span>Lupa absen keluar: {x.tanpaKeluar} hari</span>}
@@ -250,6 +265,16 @@ function Detail({ x, bulan, ringkas }: { x: Performa; bulan: string; ringkas?: b
           {x.qqTerlambat > 0 && <span>Uji Q&Q selesai lewat 10:00: {x.qqTerlambat} kali</span>}
         </GlassCard>
       )}
+      <section aria-labelledby={`harian-${x.p.id}`} className="flex flex-col gap-space-sm">
+        <SectionHeader id={`harian-${x.p.id}`} title="Rincian absen harian" />
+        <GlassCard level={2} className="flex flex-col divide-y divide-outline-variant/40 overflow-hidden">
+          {!x.harian.length ? (
+            <span className="p-space-md text-body-sm text-on-surface-variant">Belum ada absen pada {labelBulan(bulan)}.</span>
+          ) : (
+            x.harian.map((h) => <BarisHari key={`${h.tanggal}-${h.masuk}`} h={h} />)
+          )}
+        </GlassCard>
+      </section>
       <section aria-labelledby={`aktivitas-${x.p.id}`} className="flex flex-col gap-space-sm">
         <SectionHeader id={`aktivitas-${x.p.id}`} title="Aktivitas input" />
         <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
@@ -272,6 +297,48 @@ function Detail({ x, bulan, ringkas }: { x: Performa; bulan: string; ringkas?: b
           )}
         </GlassCard>
       </section>
+    </div>
+  )
+}
+
+const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
+const tglPendek = (t: string) => `${HARI[new Date(`${t}T00:00:00`).getDay()]}, ${Number(t.slice(8))} ${BULAN[Number(t.slice(5, 7)) - 1].slice(0, 3)}`
+
+function Mini({ label, nilai, sub }: { label: string; nilai: string; sub?: string }) {
+  return (
+    <span className="flex flex-col rounded-md bg-surface-container-low px-space-sm py-space-xs">
+      <span className="text-[12px] text-on-surface-variant">{label}</span>
+      <b className="tabular text-body-lg text-on-surface">{nilai}</b>
+      {sub && <span className="text-[12px] text-on-surface-variant">{sub}</span>}
+    </span>
+  )
+}
+
+function BarisHari({ h }: { h: HariAbsen }) {
+  return (
+    <div className="flex flex-col gap-1 px-space-md py-space-sm">
+      <span className="flex items-center justify-between gap-2">
+        <b className="text-body-md text-on-surface">{tglPendek(h.tanggal)}</b>
+        {h.kategori && <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', KATEGORI_MASUK[h.kategori].kelas)}>{KATEGORI_MASUK[h.kategori].label}</span>}
+      </span>
+      <span className="tabular text-body-sm text-on-surface">
+        Masuk {jamDari(h.masuk)} · Keluar {h.keluar ? jamDari(h.keluar) : <span className="text-amber-700">belum absen keluar</span>}
+      </span>
+      {h.istirahat.length ? (
+        <span className="flex flex-col gap-0.5">
+          {h.istirahat.map((i, k) => (
+            <span key={k} className="tabular text-body-sm text-on-surface-variant">
+              Istirahat {h.istirahat.length > 1 ? `${k + 1} ` : ''}· {jamDari(i.mulai)}–{i.selesai ? jamDari(i.selesai) : <span className="text-amber-700">tidak diakhiri</span>} · <b className="text-on-surface">{labelMenit(i.menit)}</b>
+            </span>
+          ))}
+        </span>
+      ) : (
+        <span className="text-body-sm text-on-surface-variant">Tidak absen istirahat</span>
+      )}
+      <span className="tabular text-body-sm text-on-surface-variant">
+        Total istirahat <b className="text-on-surface">{labelMenit(h.menitIstirahat)}</b> · kerja bersih <b className="text-on-surface">{labelMenit(h.menitKerja)}</b>
+        {!h.keluar && ' (s.d. sekarang)'}
+      </span>
     </div>
   )
 }

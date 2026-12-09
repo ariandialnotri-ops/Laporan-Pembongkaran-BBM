@@ -2,7 +2,7 @@
  * Performance personil per bulan: kehadiran (absensi QR + GPS dibanding jadwal shift) dan aktivitas input
  * di HERMES (data yang dibuat dari akun personil). Hanya data tercatat; tanpa skor perkiraan.
  */
-import { ketepatanMasuk, menitKerja, type AbsenData, type KategoriMasuk } from '@/lib/absen'
+import { ketepatanMasuk, menitIstirahat, menitKerja, type AbsenData, type KategoriMasuk } from '@/lib/absen'
 import type { Catatan } from '@/lib/catatan'
 import type { DailyRecord } from '@/lib/daily'
 import type { GtsRecord } from '@/lib/gts'
@@ -35,6 +35,17 @@ export interface Aktivitas {
   n: number
 }
 
+/** Satu hari absen: jam masuk/keluar, tiap istirahat, dan durasinya (menit). */
+export interface HariAbsen {
+  tanggal: string
+  masuk: string
+  keluar: string | null
+  kategori: KategoriMasuk | null
+  istirahat: { mulai: string; selesai: string | null; menit: number }[]
+  menitIstirahat: number
+  menitKerja: number
+}
+
 export interface Performa {
   p: Personil
   /** Hari kerja terjadwal s.d. `sampai`. */
@@ -48,6 +59,16 @@ export interface Performa {
   /** Jumlah absen masuk per kategori ketepatan (Excellent/Good/Cukup/Late). */
   kategori: Record<KategoriMasuk, number>
   tanpaKeluar: number
+  /** Total menit istirahat sebulan, berapa kali, dan di berapa hari. */
+  istirahatTotal: number
+  istirahatKali: number
+  hariIstirahat: number
+  /** Rata-rata menit istirahat per hari hadir; null bila belum ada absen. */
+  rataIstirahat: number | null
+  /** Istirahat terlama dalam satu hari (total menit hari itu). */
+  istirahatTerlama: { tanggal: string; menit: number } | null
+  /** Rincian per hari, terbaru dulu. */
+  harian: HariAbsen[]
   /** Rata-rata jam kerja bersih per hari (menit), dari absen yang lengkap. */
   rataKerja: number | null
   /** null = akun belum ditautkan, aktivitas input tidak bisa dihitung. */
@@ -78,9 +99,23 @@ export function hitungPerforma(p: Personil, s: SumberPerforma): Performa {
   const kategori: Record<KategoriMasuk, number> = { excellent: 0, good: 0, cukup: 0, late: 0 }
   let kerja = 0
   let lengkap = 0
+  const harian: HariAbsen[] = []
+  const now = new Date()
+  const menitAntara = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000))
   for (const r of absen) {
     const k = ketepatanMasuk(r.data, roster[String(Number(r.tanggal.slice(8)))], r.tanggal, defs)
     if (k) kategori[k.kategori]++
+    // Istirahat yang belum diselesaikan dihitung sampai absen keluar (atau sekarang bila masih bertugas).
+    const ujung = r.data.keluar?.at ?? now.toISOString()
+    harian.push({
+      tanggal: r.tanggal,
+      masuk: r.data.masuk.at,
+      keluar: r.data.keluar?.at ?? null,
+      kategori: k?.kategori ?? null,
+      istirahat: r.data.istirahat.map((x) => ({ mulai: x.mulai.at, selesai: x.selesai?.at ?? null, menit: menitAntara(x.mulai.at, x.selesai?.at ?? ujung) })),
+      menitIstirahat: menitIstirahat(r.data, new Date(ujung)),
+      menitKerja: menitKerja(r.data, new Date(ujung)),
+    })
     if (k?.kategori === 'late') {
       terlambat++
       menitTelat += k.selisih
@@ -116,8 +151,17 @@ export function hitungPerforma(p: Personil, s: SumberPerforma): Performa {
       { key: 'petty', label: 'Pengajuan petty cash', n: milik(s.petty) },
     ]
   }
+  harian.sort((a, b) => b.tanggal.localeCompare(a.tanggal) || b.masuk.localeCompare(a.masuk))
+  const istirahatTotal = harian.reduce((n, h) => n + h.menitIstirahat, 0)
+  const terlama = harian.reduce<HariAbsen | null>((m, h) => (h.menitIstirahat > (m?.menitIstirahat ?? 0) ? h : m), null)
   return {
     p,
+    istirahatTotal,
+    istirahatKali: harian.reduce((n, h) => n + h.istirahat.length, 0),
+    hariIstirahat: harian.filter((h) => h.istirahat.length).length,
+    rataIstirahat: harian.length ? Math.round(istirahatTotal / harian.length) : null,
+    istirahatTerlama: terlama ? { tanggal: terlama.tanggal, menit: terlama.menitIstirahat } : null,
+    harian,
     terjadwal: hariKerja.size,
     hadirTerjadwal,
     hadir: absen.length,
