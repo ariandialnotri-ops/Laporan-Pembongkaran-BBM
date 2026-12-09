@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Camera, LoaderCircle, X } from 'lucide-react'
+import { Camera, LoaderCircle, Smartphone, X } from 'lucide-react'
 import { Pill } from '@/components/ui/pill'
 import type { Photo } from '@/lib/sop'
 import { cn } from '@/lib/utils'
@@ -18,6 +18,7 @@ export function PhotoSlot({
   onAdd,
   onRemove,
   onBeforePick,
+  sembunyiJudul = false,
 }: {
   label: string
   photos: Photo[]
@@ -29,24 +30,26 @@ export function PhotoSlot({
   onRemove: (index: number) => void
   /** Dipanggil tepat sebelum kamera/galeri terbuka: saat itu halaman bisa dimatikan oleh sistem. */
   onBeforePick?: () => void
+  /** Judul & penanda wajib hanya untuk pembaca layar (judul sudah ditampilkan oleh bagian form). */
+  sembunyiJudul?: boolean
 }) {
   const id = useId()
   const done = photos.length > 0
   return (
     <div className="flex flex-col gap-space-xs">
-      <div className="flex items-center justify-between gap-2">
-        <span id={`${id}-label`} className="text-tag uppercase text-on-surface-variant">
+      <div className={cn('flex items-center justify-between gap-2', sembunyiJudul && 'sr-only')}>
+        <span id={`${id}-label`} className="text-body-md font-semibold text-on-surface">
           {label}
         </span>
         {required ? <Pill tone={done ? 'primary' : 'neutral'}>{done ? `${photos.length} foto` : 'Wajib'}</Pill> : <Pill>Opsional</Pill>}
       </div>
 
       {photos.length > 0 && (
-        <div className="grid grid-cols-3 gap-space-xs sm:grid-cols-4">
+        <div className="grid grid-cols-4 gap-space-xs sm:grid-cols-5">
           {photos.map((p, i) => {
             const src = srcOf(p)
             return (
-              <div key={p.id} className="glass-1 relative aspect-square overflow-hidden rounded-md">
+              <div key={p.id} className="glass-1 relative aspect-[3/4] overflow-hidden rounded-md">
                 {src ? (
                   <img src={src} alt={`${label} ${i + 1}`} loading="lazy" decoding="async" className="size-full object-cover" />
                 ) : (
@@ -68,6 +71,15 @@ export function PhotoSlot({
             )
           })}
         </div>
+      )}
+
+      {!disabled && !done && (
+        <span className="flex items-center gap-space-xs rounded-md bg-sky-50 px-space-sm py-1.5 text-xs font-medium text-sky-900">
+          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-sky-700 shadow-sm">
+            <Smartphone className="hp-tegak size-4" />
+          </span>
+          Pegang HP tegak (vertikal) dan pastikan objek & angka terbaca jelas.
+        </span>
       )}
 
       {!disabled && (

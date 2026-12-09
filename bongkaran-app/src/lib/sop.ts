@@ -2,12 +2,14 @@
  * Alur SOP pembongkaran BBM: tipe data, definisi tahapan, validasi tiap
  * tahap, dan perhitungan kuantitas/kualitas untuk Berita Acara.
  */
+import type { RevisiDev } from '@/lib/revisi'
+import type { AbsensiSetting } from '@/lib/absen'
 import { density15, normalizeDensity, type Density15 } from '@/lib/density'
-import { minutesBetween, nowHm, todayIso } from '@/lib/date'
+import { nowHm, todayIso } from '@/lib/date'
 import { parseAngka } from '@/lib/format'
 import { genId } from '@/lib/image'
 import { shiftKey, type Shift } from '@/lib/shift'
-import { getTank, volumeFromLevel, type Tank, type VolumeResult } from '@/lib/tank'
+import { getTank, TANKS, volumeFromLevel, type Tank, type VolumeResult } from '@/lib/tank'
 import type { AparUnit } from '@/lib/apar'
 
 export interface Photo {
@@ -77,7 +79,7 @@ export interface Signature {
 }
 
 export const SIGNERS: { key: SignerKey; label: string; wajib: boolean }[] = [
-  { key: 'penerima', label: 'Penerima', wajib: true },
+  { key: 'penerima', label: 'Kepala Shift', wajib: true },
   { key: 'security', label: 'Security', wajib: true },
   { key: 'supir', label: 'Supir Tangki', wajib: true },
   { key: 'pengawas', label: 'Pengawas', wajib: false },
@@ -89,6 +91,10 @@ export interface ReportData {
   noSO: string
   loIds: string[]
   noLOs: string[]
+  /** SO & LO diketik manual (tidak dari Plan), mis. SO/LO belum diinput di Plan Pengiriman. */
+  soManual?: boolean
+  /** Bongkaran paralel: laporan lain dari MT yang sama memakai id grup ini (lihat grup-mt.ts). */
+  grupMt?: string
   tanggalDatang: string
   jamDatang: string
   nopol: string
@@ -123,9 +129,17 @@ export interface ReportData {
   densityTests: DensityTest[]
   fillportSesuai: boolean
   jamSelesaiBongkar: string
+  /** Laporan lama: jam baca ATG. Tidak diinput lagi (waktu tiap tahap tercatat otomatis di waktuTahap). */
   jamBacaAtg: string
+  /** Stok akhir: volume dari Tank Delivery Report (acuan discharge loss & Berita Acara). Laporan lama: ATG/P-Insyst lengkap dengan tinggi & suhu. */
   atgAfter: AtgReading
+  /** Stok awal: volume dari Tank Delivery Report, diisi di tahap akhir (acuan discharge loss). Laporan lama: kosong, memakai ATG sebelum bongkar. */
+  pinsystAwal?: AtgReading
+  /** Waktu tiap tahap diselesaikan (ISO), dicatat otomatis oleh aplikasi saat tahap di-submit. */
+  waktuTahap?: Partial<Record<StepId, string>>
   penjualanSelamaBongkar: string
+  /** Penerimaan real menurut P-Insyst (L), pembanding penerimaan ATG. */
+  penerimaanPinsyst?: string
   totalisator: Totalisator[]
   dipAfterMm: string
   ttd: Partial<Record<SignerKey, Signature>>
@@ -161,13 +175,26 @@ export interface PlanLo {
   /** Nomor segel per produk sesuai dokumen LO. */
   segel: string[]
   /** Shift permintaan untuk produk ini (boleh beda antar produk dalam satu permintaan). */
-  shift?: '' | '1' | '2'
+  shift?: '' | '1' | '2' | '3'
   /** Supply point LO ini bila berbeda dari plan (setelah alih supply). */
   supplyPoint?: string
   noLOLama?: string
   supplyPointLama?: string
   /** Plan lama: jumlah DO. */
   jumlahDO?: number
+}
+
+/** Satu catatan perubahan plan/LO (waktu submit & perubahan, ditampilkan di detail Tracking LO). */
+export interface JejakPlan {
+  /** Epoch ms. */
+  waktu: number
+  oleh: string
+  jenis: 'buat' | 'so' | 'lo' | 'status' | 'ubah'
+  teks: string
+  /** LO yang berubah; kosong = berlaku untuk seluruh permintaan (SO, tanggal kirim). */
+  loId?: string
+  /** Status baru (jenis "status"). */
+  status?: LoStatus
 }
 
 export interface Plan {
@@ -178,7 +205,7 @@ export interface Plan {
   ms2Tanggal: string
   ms2Jam: string
   /** Shift permintaan minyak lewat MS2 (hanya shift 1 & 2). */
-  ms2Shift: '' | '1' | '2'
+  ms2Shift: '' | '1' | '2' | '3'
   poSap: string
   shipTo: string
   supplyPoint: string
@@ -189,6 +216,10 @@ export interface Plan {
   /** Plan lama: Sold To. */
   soldTo: string
   los: PlanLo[]
+  /** Arsip submit & perubahan (terbaru di akhir). */
+  riwayat?: JejakPlan[]
+  /** Tanda revisi oleh super admin, dicap database (lihat lib/revisi). */
+  revisiDev?: RevisiDev
 }
 
 export const SUPPLY_POINTS = ['IT Surabaya', 'FT Madiun', 'FT Boyolali']
@@ -228,6 +259,8 @@ export interface ReportSummary {
   produk: string
   noSO: string
   noLOs: string[]
+  soManual?: boolean
+  grupMt?: string
   loIds: string[]
   doneCount: number
   volumeDO: number | null
@@ -265,6 +298,27 @@ export interface ReportSummary {
   /** Gate out depot (ISO tanggal + jam). */
   tanggalKeluar?: string
   jamKeluar?: string
+  /** Waktu laporan ditutup (selesai/anomali); durasi proses = finishedAt − createdAt (mulai tahap 1). */
+  finishedAt?: number | null
+}
+
+/** Penanda tangan yang menutup (closing) laporan bongkaran: kepala shift (penerima), security, supir MT. Pengawas & ABH opsional, boleh menyusul setelah closing. */
+export const TTD_CLOSING: SignerKey[] = ['penerima', 'security', 'supir']
+
+/**
+ * Laporan bongkaran berstatus Closing: sudah selesai/anomali DAN sudah ditandatangani kepala shift, security, dan supir MT.
+ * Tanpa catatan tanda tangan (`ttdKurang`) laporan TIDAK dianggap closing. Export BA tetap bisa sebelum closing
+ * (mis. oleh kepala shift).
+ */
+export function sudahClosing(r: Pick<ReportSummary, 'status' | 'ttdKurang'>) {
+  return r.status !== 'draft' && Array.isArray(r.ttdKurang) && !r.ttdKurang.some((k) => TTD_CLOSING.includes(k))
+}
+
+/** Lama proses input bongkaran (menit) dari mulai tahap 1 sampai ditutup; draf dihitung sampai `sekarang`. */
+export function lamaProses(r: Pick<ReportSummary, 'createdAt' | 'finishedAt' | 'status'>, sekarang?: number): number | null {
+  const akhir = r.finishedAt ?? (r.status === 'draft' ? sekarang : undefined)
+  if (!akhir || !r.createdAt || akhir < r.createdAt) return null
+  return Math.round((akhir - r.createdAt) / 60000)
 }
 
 export interface Rules {
@@ -272,6 +326,19 @@ export interface Rules {
   teraToleranceMm: number
   atgSettleMinutes: number
   literPerDO: number
+  /** Batas pemeriksaan silang input bongkaran; melewati batas = peringatan (tidak memblokir). */
+  /** Deepstick tangki pendam vs tinggi ATG (mm). */
+  batasDipAtgMm: number
+  /** Volume layar ATG vs volume tabel kalibrasi dari tinggi ATG (L). */
+  batasAtgTabelL: number
+  /** Volume deepstick vs volume ATG setelah bongkar (L). */
+  batasDipAtgL: number
+  /** Transport gain/loss (total kompartemen) yang perlu diperiksa ulang (L). Discharge gain/loss tidak diberi batas. */
+  batasLossL: number
+  /** Penerimaan P-Insyst vs penerimaan ATG (L); 0,5 = beda ≥ 1 L setelah dibulatkan. */
+  batasPinsystL: number
+  /** Penjualan totalisator digital vs manual per nozzle per shift (L). */
+  batasTotalisatorL: number
 }
 
 export interface Settings {
@@ -289,10 +356,26 @@ export interface Settings {
   /** Data SPBU: jumlah pulau pompa (juga lokasi APAR) dan jumlah dispenser. */
   jumlahPulau: number
   jumlahDispenser: number
+  dispensers: Dispenser[]
+  /** Nomor Sold To SPBU (satu) dan Ship To per produk; mengisi otomatis form bongkaran & permintaan MS2. */
+  soldTo: string
+  shipTo: Record<string, string>
   /** Data utama area/lokasi APAR selain pulau pompa. */
   aparArea: string[]
   apar: AparUnit[]
   apab: AparUnit[]
+  /** Fasilitas SPBU (modul Operasional); undefined = semua fasilitas ada. */
+  fasilitas?: string[]
+  /** Daftar personil SPBU (termasuk yang tidak punya akun aplikasi): modul Personil & Jadwal Shift. */
+  personil?: Personil[]
+  /** Titik lokasi, radius, dan token QR absensi personil. */
+  absensi?: AbsensiSetting
+  /** Lama foto bukti disimpan sebelum cut-off tanggal 5 (bulan, bawaan 3). */
+  fotoSimpanBulan?: number
+  /** Petty cash: plafon anggaran per bulan (0/kosong = tidak dibatasi). */
+  pettyPlafon?: number
+  /** Harga jual per liter per produk (closing shift: penjualan = liter totalizer × harga). */
+  hargaProduk?: Record<string, number>
   rules: Rules
 }
 
@@ -300,6 +383,36 @@ export interface Nozzle {
   id: string
   nama: string
   produk: string
+  /** Unit dispenser tempat nozzle ini terpasang. */
+  dispenserId?: string
+  /** Nomor sertifikat tera metrologi. */
+  teraNoSertifikat?: string
+  /** Tanggal keluar sertifikat tera metrologi; berlaku maks. 1 tahun. */
+  teraTanggal?: string
+}
+
+/** Unit dispenser (pompa) di SPBU. */
+/** Personil SPBU. `aktif` false = tidak lagi bertugas (tetap di riwayat jadwal). */
+export interface Personil {
+  id: string
+  /** Employee ID dari file jadwal (Timeshift). */
+  nik?: string
+  nama: string
+  jabatan: string
+  hp: string
+  aktif: boolean
+  /** Akun HERMES milik personil ini (absensi hanya untuk diri sendiri). */
+  akunId?: string
+}
+
+export interface Dispenser {
+  id: string
+  /** Nomor/nama unit, mis. "Dispenser 1". */
+  nama: string
+  merk: string
+  noSeri: string
+  /** Pulau pompa tempat dispenser dipasang. */
+  pulau: string
 }
 
 export const PRODUK_OPTIONS = ['Pertalite', 'Pertamax', 'Pertamax Turbo', 'Biosolar', 'Pertamina Dex']
@@ -309,6 +422,12 @@ export const DEFAULT_RULES: Rules = {
   teraToleranceMm: 10,
   atgSettleMinutes: 10,
   literPerDO: 8000,
+  batasDipAtgMm: 10,
+  batasAtgTabelL: 2,
+  batasDipAtgL: 20,
+  batasLossL: 50,
+  batasPinsystL: 0.5,
+  batasTotalisatorL: 5,
 }
 
 export type PhotoSlotDef = { key: string; label: string; optional?: boolean }
@@ -357,7 +476,7 @@ export const STEPS: StepDef[] = [
   {
     id: 'atg_before',
     title: 'ATG Sebelum Pembongkaran',
-    desc: 'Foto layar ATG sebelum bongkar, isi ketinggian, volume, dan suhu (dipakai sebagai stok awal).',
+    desc: 'Foto layar ATG sebelum bongkar, isi ketinggian, volume, dan suhu (pembanding; stok awal Berita Acara diambil dari Tank Delivery Report di tahap akhir).',
     photos: [{ key: 'atg_before', label: 'Layar ATG sebelum pembongkaran' }],
   },
   {
@@ -367,16 +486,16 @@ export const STEPS: StepDef[] = [
     photos: [{ key: 'safety', label: 'APAR, kabel arde & atribut safety petugas' }],
   },
   {
-    id: 'segel',
-    title: 'Segel Kompartemen',
-    desc: 'Foto segel kompartemen atas dan bawah, cocokkan nomornya dengan nomor segel di data LO.',
-    photos: [{ key: 'segel', label: 'Segel kompartemen atas & bawah' }],
-  },
-  {
     id: 'dip_before',
     title: 'Deepstick Tangki Pendam (Sebelum)',
     desc: 'Foto hasil deepstick ketinggian minyak tangki pendam SPBU sebelum bongkar, isi ketinggian (mm).',
     photos: [{ key: 'dip_before', label: 'Deepstick tangki pendam sebelum bongkar' }],
+  },
+  {
+    id: 'segel',
+    title: 'Segel Kompartemen',
+    desc: 'Foto segel kompartemen atas dan bawah, cocokkan nomornya dengan nomor segel di data LO.',
+    photos: [{ key: 'segel', label: 'Segel kompartemen atas & bawah' }],
   },
   {
     id: 'water',
@@ -396,16 +515,14 @@ export const STEPS: StepDef[] = [
   {
     id: 'sampel',
     title: 'Sampel Minyak Kompartemen',
-    desc: 'Foto sampel minyak kompartemen atas dan bawah, keduanya harus sesuai.',
-    photos: [
-      { key: 'sampel_atas', label: 'Sampel minyak atas' },
-      { key: 'sampel_bawah', label: 'Sampel minyak bawah' },
-    ],
+    desc: 'Foto 1 sampel minyak kompartemen, pastikan warna dan kejernihannya sesuai produk.',
+    // Satu sampel saja; kunci foto lama "sampel_atas" dipertahankan agar laporan lama tetap terbaca.
+    photos: [{ key: 'sampel_atas', label: 'Sampel minyak' }],
   },
   {
     id: 'density',
     title: 'Kualitas Density',
-    desc: 'Pilih kompartemen, isi density pengukuran & suhu. Density 15°C dihitung otomatis dan dibandingkan dengan dokumen DO depot.',
+    desc: 'Pilih kompartemen, isi density pengukuran & suhu. Density std. 15 °C dihitung otomatis dan dibandingkan dengan dokumen DO depot.',
     photos: [{ key: 'density', label: 'Pembacaan hidrometer & termometer', optional: true }],
   },
   {
@@ -416,17 +533,40 @@ export const STEPS: StepDef[] = [
   },
   {
     id: 'atg_after',
-    title: 'ATG Setelah Pengisian',
-    desc: 'Diamkan minimal 10 menit agar minyak stabil, lalu foto ATG dan isi ketinggian, volume, dan suhu.',
-    photos: [{ key: 'atg_after', label: 'Layar ATG setelah pengisian' }],
+    title: 'Tank Delivery Report',
+    desc: 'Diamkan minimal 10 menit agar minyak stabil, lalu foto layar ATG dan Tank Delivery Report. Isi volume stok awal dan stok akhir dari Tank Delivery Report (acuan discharge loss & Berita Acara). Jam selesai bongkar tercatat otomatis.',
+    photos: [
+      { key: 'atg_after', label: 'Layar ATG setelah pengisian' },
+      { key: 'pinsyst_tank', label: 'Tank Delivery Report' },
+    ],
   },
   {
     id: 'dip_after',
     title: 'Dipping Manual Tangki Pendam (Sesudah)',
-    desc: 'Foto dipping manual tangki pendam setelah pembongkaran, isi ketinggian (mm), lalu tanda tangan penerima, security, dan supir tangki.',
+    desc: 'Foto dipping manual tangki pendam setelah pembongkaran, isi ketinggian (mm), lalu tanda tangan kepala shift, security, dan supir MT.',
     photos: [{ key: 'dip_after', label: 'Dipping tangki pendam setelah bongkar' }],
   },
 ]
+
+/**
+ * Letak kompartemen pada kolom Berita Acara "Kompartemen 1..n": sesuai NOMOR kompartemen (bukan urutan input).
+ * Nomor di luar 1..n, ganda, atau kosong mengisi kolom yang masih kosong secara berurutan.
+ */
+export function slotKompartemen<T extends { no: string }>(list: T[], n = 6): (T | undefined)[] {
+  const slot: (T | undefined)[] = Array(n).fill(undefined)
+  const sisa: T[] = []
+  for (const c of list) {
+    const k = Number(c.no.trim())
+    if (Number.isInteger(k) && k >= 1 && k <= n && !slot[k - 1]) slot[k - 1] = c
+    else sisa.push(c)
+  }
+  for (const c of sisa) {
+    const i = slot.indexOf(undefined)
+    if (i < 0) break
+    slot[i] = c
+  }
+  return slot
+}
 
 export function newCompartment(no = ''): Compartment {
   return { id: genId('k'), no, tinggiTera: '', kapasitas: '', kepekaan: '', dipAktual: '', noSegel: '' }
@@ -498,7 +638,8 @@ export function blankReport(settings: Settings, createdBy: string | null): Repor
       jamDatang: nowHm(),
       nopol: '',
       namaDriver: '',
-      soldTo: '',
+      // Sold To SPBU dari Profil > Sold To & Ship To.
+      soldTo: settings.soldTo ?? '',
       shipTo: '',
       produk: '',
       jumlahDO: '',
@@ -526,6 +667,8 @@ export function blankReport(settings: Settings, createdBy: string | null): Repor
       jamSelesaiBongkar: '',
       jamBacaAtg: '',
       atgAfter: { tinggi: '', volume: '', suhu: '' },
+      pinsystAwal: { tinggi: '', volume: '', suhu: '' },
+      waktuTahap: {},
       penjualanSelamaBongkar: '',
       totalisator: [],
       dipAfterMm: '',
@@ -545,6 +688,23 @@ export function blankReport(settings: Settings, createdBy: string | null): Repor
 
 const has = (v: string | null | undefined) => v !== null && v !== undefined && v.trim() !== ''
 const num = (v: string | null | undefined) => parseAngka(v ?? '')
+
+/**
+ * Kepekaan buku tera MT (liter per mm, umumnya < 5): titik maupun koma dibaca sebagai desimal ("0.846" dan
+ * "0,846" = 0,846), dan angka berawalan 0 tanpa pemisah ("0726") dibaca 0,726. Format angka biasa memperlakukan
+ * titik dengan 3 digit sebagai pemisah ribuan, sehingga 0.846 terbaca 846 dan selisih 1 mm menjadi 846 L.
+ */
+export function parseKepekaan(v: string | null | undefined): number | null {
+  let t = (v ?? '').trim().replace(/\s/g, '')
+  if (!t) return null
+  if (/^0\d+$/.test(t)) t = `0.${t.slice(1)}`
+  else if ((t.match(/[.,]/g) ?? []).length === 1) t = t.replace(',', '.')
+  else return parseAngka(t)
+  const x = Number(t)
+  return Number.isFinite(x) ? x : null
+}
+/** Kepekaan di atas ini (L/mm) hampir pasti salah ketik. */
+export const KEPEKAAN_MAKS = 5
 
 export interface CompartmentResult extends Compartment {
   selisihMm: number | null
@@ -582,6 +742,10 @@ export interface Derived {
   shift: Shift | null
   tanggalShift: string
   stokAwal: number | null
+  /** Volume ATG sebelum bongkar (tahap awal, pembanding). */
+  stokAwalAtg: number | null
+  /** Sumber stok awal discharge loss: P-Insyst (laporan baru) atau ATG (laporan lama). */
+  sumberStokAwal: 'pinsyst' | 'atg'
   penjualan: number
   stokTeoritis: number | null
   realStok: number | null
@@ -593,8 +757,23 @@ export interface Derived {
   atgAfterTable: VolumeResult | null
   diterimaDip: number | null
   gainLossDip: number | null
-  settleMinutes: number | null
+  /** Pemeriksaan silang untuk mencegah salah baca/salah ketik (batas di Rules). */
+  cek: CekSilang
   sample2Jam: Sample2JamResult | null
+}
+
+export interface CekSilang {
+  /** Volume ATG − volume tabel dari tinggi ATG. */
+  atgTabelBefore: number | null
+  atgTabelAfter: number | null
+  /** Tinggi deepstick − tinggi ATG (mm). */
+  dipAtgMmBefore: number | null
+  dipAtgMmAfter: number | null
+  /** Volume deepstick − volume ATG (L). */
+  dipAtgLBefore: number | null
+  dipAtgLAfter: number | null
+  /** Penerimaan P-Insyst − penerimaan ATG (L). */
+  pinsyst: number | null
 }
 
 /** Menit dari bongkar selesai sampai sampel diambil (melewati tengah malam bila jam selesai < jam datang). */
@@ -618,7 +797,7 @@ export function deriveReport(report: Report, rules: Rules): Derived {
     const kapasitas = num(c.kapasitas)
     const mmPerL = num(c.kepekaanMmL ?? '')
     // Liter per mm: kepekaan buku tera; laporan lama: 1 / kepekaan mm per liter, atau kapasitas / tinggi.
-    const kepekaan = num(c.kepekaan) || (mmPerL ? 1 / mmPerL : kapasitas !== null && tera ? kapasitas / tera : null)
+    const kepekaan = parseKepekaan(c.kepekaan) || (mmPerL ? 1 / mmPerL : kapasitas !== null && tera ? kapasitas / tera : null)
     const selisihMm = tera !== null && dip !== null ? dip - tera : null // negatif = kurang dari T2
     // Sama dengan Berita Acara: kepekaan x selisih (mm). Contoh 0,3 L/mm x -5 mm = -1,5 L.
     const estLiter = selisihMm !== null && kepekaan !== null ? selisihMm * kepekaan : null
@@ -636,7 +815,11 @@ export function deriveReport(report: Report, rules: Rules): Derived {
 
   const jumlahDO = num(d.jumlahDO)
   const volumeDO = num(d.volumeDO ?? '') ?? (jumlahDO !== null ? jumlahDO * rules.literPerDO : null)
-  const stokAwal = num(d.atgBefore.volume)
+  // Acuan discharge loss: stok awal & akhir P-Insyst (Tank Delivery Report). Laporan lama tanpa stok awal
+  // P-Insyst memakai ATG sebelum bongkar.
+  const stokAwalAtg = num(d.atgBefore.volume)
+  const stokAwalPinsyst = num(d.pinsystAwal?.volume ?? '')
+  const stokAwal = stokAwalPinsyst ?? stokAwalAtg
   const totalisator = (d.totalisator ?? []).map((t) => {
     const awal = num(t.awal)
     const akhir = num(t.akhir)
@@ -654,6 +837,21 @@ export function deriveReport(report: Report, rules: Rules): Derived {
   const diterimaDip =
     dipBefore?.volume !== undefined && dipAfter?.volume !== undefined ? dipAfter.volume - dipBefore.volume + penjualan : null
 
+  const atgBeforeTable = volumeFromLevel(d.tankId, d.atgBefore.tinggi)
+  const atgAfterTable = volumeFromLevel(d.tankId, d.atgAfter.tinggi)
+  const terimaAktual = realStok !== null && stokAwal !== null ? realStok - stokAwal + penjualan : null
+  const kurang = (a: number | null | undefined, b: number | null | undefined) => (a !== null && a !== undefined && b !== null && b !== undefined ? a - b : null)
+  const vol = (r: VolumeResult | null) => (r && r.error === undefined ? r.volume : null)
+  const cek: CekSilang = {
+    atgTabelBefore: kurang(stokAwalAtg, vol(atgBeforeTable)),
+    atgTabelAfter: kurang(realStok, vol(atgAfterTable)),
+    dipAtgMmBefore: kurang(num(d.dipBeforeMm), num(d.atgBefore.tinggi)),
+    dipAtgMmAfter: kurang(num(d.dipAfterMm), num(d.atgAfter.tinggi)),
+    dipAtgLBefore: kurang(vol(dipBefore), stokAwalAtg),
+    dipAtgLAfter: kurang(vol(dipAfter), realStok),
+    pinsyst: kurang(num(d.penerimaanPinsyst ?? ''), terimaAktual),
+  }
+
   const literComps = compartments.filter((c) => c.estLiter !== null)
   const kapasitasTotal = d.compartments.reduce((n, c) => n + (num(c.kapasitas) ?? 0), 0)
   const sk = shiftKey(d.tanggalDatang, d.jamDatang)
@@ -663,7 +861,7 @@ export function deriveReport(report: Report, rules: Rules): Derived {
     transportLoss: literComps.length ? literComps.reduce((n, c) => n + (c.estLiter ?? 0), 0) : null,
     transportLossLimit: kapasitasTotal ? kapasitasTotal * -0.0015 : null,
     totalisator,
-    terimaAktual: realStok !== null && stokAwal !== null ? realStok - stokAwal + penjualan : null,
+    terimaAktual,
     shift: sk?.shift ?? null,
     tanggalShift: sk?.tanggal ?? d.tanggalDatang,
     d15Depot,
@@ -674,6 +872,8 @@ export function deriveReport(report: Report, rules: Rules): Derived {
     densityAnomaly: densityResults.some((r) => r.ok === false),
     volumeDO,
     stokAwal,
+    stokAwalAtg,
+    sumberStokAwal: stokAwalPinsyst !== null ? ('pinsyst' as const) : ('atg' as const),
     penjualan,
     stokTeoritis,
     realStok,
@@ -681,11 +881,11 @@ export function deriveReport(report: Report, rules: Rules): Derived {
     gainLossPct,
     dipBefore,
     dipAfter,
-    atgBeforeTable: volumeFromLevel(d.tankId, d.atgBefore.tinggi),
-    atgAfterTable: volumeFromLevel(d.tankId, d.atgAfter.tinggi),
+    atgBeforeTable,
+    atgAfterTable,
+    cek,
     diterimaDip,
     gainLossDip: diterimaDip !== null && volumeDO !== null ? diterimaDip - volumeDO : null,
-    settleMinutes: minutesBetween(d.jamSelesaiBongkar, d.jamBacaAtg),
     sample2Jam: deriveSample(d, d15Depot, rules),
   }
 }
@@ -724,7 +924,11 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       if (!has(d.nopol)) issues.push('Isi nomor polisi mobil tangki')
       break
     case 'lo':
-      if (!d.planId || d.loIds.length === 0) issues.push('Pilih SO dan LO dari Plan')
+      if (d.soManual) {
+        if (!has(d.noSO)) issues.push('Isi nomor SO')
+        if (!d.noLOs.some((n) => n.trim())) issues.push('Isi minimal satu nomor LO')
+        if (!has(d.produk)) issues.push('Pilih produk')
+      } else if (!d.planId || d.loIds.length === 0) issues.push('Pilih SO dan LO dari Plan, atau isi manual')
       if (!has(d.tanggalDatang) || !has(d.jamDatang)) issues.push('Isi tanggal & jam kedatangan MT')
       if (!has(d.namaDriver)) issues.push('Isi nama lengkap driver')
       if (!has(d.shipTo)) issues.push('Isi nomor Ship To')
@@ -735,12 +939,16 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       if (!has(d.tanggalKeluar) || !has(d.jamKeluar)) issues.push('Isi tanggal & jam keluar MT dari depot')
       break
     case 'tera':
-      if (d.compartments.some((c) => !((num(c.tinggiTera) ?? 0) > 0) || !((num(c.kapasitas) ?? 0) > 0) || !((num(c.kepekaan) ?? 0) > 0))) {
+      if (d.compartments.some((c) => !((num(c.tinggiTera) ?? 0) > 0) || !((num(c.kapasitas) ?? 0) > 0) || !((parseKepekaan(c.kepekaan) ?? 0) > 0))) {
         issues.push('Isi tinggi T2, kapasitas, dan kepekaan (L/mm) dari buku tera MT untuk semua kompartemen')
+      }
+      if (d.compartments.some((c) => (parseKepekaan(c.kepekaan) ?? 0) > KEPEKAAN_MAKS)) {
+        issues.push(`Kepekaan tidak wajar (> ${KEPEKAAN_MAKS} L/mm). Periksa buku tera, mis. 0,3 L/mm`)
       }
       break
     case 'atg_before':
-      if (!d.tankId) issues.push('Pilih tangki pendam')
+      // SPBU tanpa database tangki: pilihan tangki belum ada, tahap tetap bisa diselesaikan.
+      if (!d.tankId && TANKS.length) issues.push('Pilih tangki pendam')
       if ([d.atgBefore.tinggi, d.atgBefore.volume, d.atgBefore.suhu].some((v) => num(v) === null)) {
         issues.push('Isi ketinggian, volume, dan suhu pembacaan ATG')
       }
@@ -772,10 +980,10 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       }
       break
     case 'sampel':
-      if (!d.sampelSesuai) issues.push('Konfirmasi sampel atas & bawah sesuai')
+      if (!d.sampelSesuai) issues.push('Konfirmasi sampel minyak sesuai')
       break
     case 'density':
-      if (x.d15Depot === null) issues.push('Density 15°C depot belum diisi (tahap Dokumen LO)')
+      if (x.d15Depot === null) issues.push('Density std. 15 °C depot belum diisi (tahap Dokumen LO)')
       if (x.densityResults.length === 0) issues.push('Tambahkan minimal satu pengukuran density')
       if (x.densityResults.some((r) => !r.kompartemenId || !r.d15)) issues.push('Lengkapi kompartemen, density, dan suhu pada setiap pengukuran')
       if (x.densityAnomaly) {
@@ -787,13 +995,9 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       if (!d.fillportSesuai) issues.push('Konfirmasi hose terpasang pada fillport yang sesuai produk')
       break
     case 'atg_after':
-      if (!has(d.jamSelesaiBongkar) || !has(d.jamBacaAtg)) issues.push('Isi jam selesai bongkar dan jam pembacaan ATG')
-      else if ((x.settleMinutes ?? 0) < rules.atgSettleMinutes) {
-        issues.push(`ATG baru dibaca ${x.settleMinutes} menit setelah selesai bongkar, minimal ${rules.atgSettleMinutes} menit`)
-      }
-      if ([d.atgAfter.tinggi, d.atgAfter.volume, d.atgAfter.suhu].some((v) => num(v) === null)) {
-        issues.push('Isi ketinggian, volume, dan suhu pembacaan ATG')
-      }
+      // Jam selesai bongkar & waktu tiap tahap tidak diisi pengguna: dicatat otomatis saat tahap di-submit.
+      if (num(d.pinsystAwal?.volume) === null) issues.push('Isi stok awal dari Tank Delivery Report')
+      if (num(d.atgAfter.volume) === null) issues.push('Isi stok akhir dari Tank Delivery Report')
       if (nozzles.some((t) => num(t.akhir) === null)) issues.push('Isi totalisator akhir semua nozzle produk ini')
       else if (x.totalisator.some((t) => (t.jual ?? 0) < 0)) issues.push('Totalisator akhir tidak boleh lebih kecil dari totalisator awal')
       break
@@ -810,6 +1014,65 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       break
   }
   return { complete: issues.length === 0, issues, anomaly, needsApproval }
+}
+
+/** Angka bertanda untuk pesan peringatan, mis. "+12,5 L". */
+const tanda = (n: number, satuan: string, digit = 1) => `${n > 0 ? '+' : ''}${n.toLocaleString('id-ID', { maximumFractionDigits: digit })}${satuan}`
+const lebihBatas = (v: number | null, batas: number): v is number => v !== null && Math.abs(v) > batas
+
+/**
+ * Input yang berindikasi anomali pada satu tahap (melewati batas pemeriksaan silang di Rules).
+ * Tidak memblokir: dipakai untuk pop up "Periksa kembali data yang Anda isi" saat tahap di-submit.
+ */
+export function anomaliInput(stepId: StepId, report: Report, x: Derived, rules: Rules): string[] {
+  const d = report.data
+  const c = x.cek
+  const out: string[] = []
+  switch (stepId) {
+    case 'tera':
+      for (const k of d.compartments) {
+        const kp = parseKepekaan(k.kepekaan)
+        if (kp !== null && kp > KEPEKAAN_MAKS) out.push(`Kompartemen ${k.no || '-'}: kepekaan ${kp.toLocaleString('id-ID')} L/mm tidak wajar`)
+      }
+      break
+    case 'atg_before':
+      if (lebihBatas(c.atgTabelBefore, rules.batasAtgTabelL)) out.push(`Volume ATG tidak sesuai tinggi ATG (selisih ${tanda(c.atgTabelBefore, ' L')} dari tabel kalibrasi)`)
+      break
+    case 'dip_before':
+      if (lebihBatas(c.dipAtgMmBefore, rules.batasDipAtgMm)) out.push(`Tinggi deepstick tangki pendam berbeda ${tanda(c.dipAtgMmBefore, ' mm', 0)} dengan tinggi ATG (batas ${rules.batasDipAtgMm} mm)`)
+      break
+    case 'dip_mt':
+      for (const k of x.compartments) {
+        if (k.outOfLimit) out.push(`Kompartemen ${k.no}: kurang ${tanda(k.selisihMm ?? 0, ' mm', 0)} dari T2 buku tera (batas ${rules.teraToleranceMm} mm)`)
+        else if (lebihBatas(k.estLiter, rules.batasLossL)) out.push(`Kompartemen ${k.no}: selisih ${tanda(k.estLiter, ' L')} dari buku tera (batas ${rules.batasLossL} L)`)
+      }
+      if (lebihBatas(x.transportLoss, rules.batasLossL)) out.push(`Total transport gain/loss ${tanda(x.transportLoss, ' L')} (batas ${rules.batasLossL} L)`)
+      break
+    case 'atg_after':
+      if (lebihBatas(c.pinsyst, rules.batasPinsystL)) out.push(`Penerimaan Tank Delivery Report berbeda ${tanda(c.pinsyst, ' L')} dengan stok akhir − stok awal`)
+      break
+    case 'dip_after':
+      if (lebihBatas(c.dipAtgLAfter, rules.batasDipAtgL)) {
+        out.push(`Volume dipping tangki pendam berbeda ${tanda(c.dipAtgLAfter, ' L')} dengan stok akhir (batas ${rules.batasDipAtgL} L)`)
+      }
+      break
+    default:
+      break
+  }
+  return out
+}
+
+/**
+ * Rekap selisih berindikasi anomali seluruh bongkaran, untuk notifikasi saat tahap terakhir di-submit:
+ * semua pemeriksaan silang per tahap, ditambah transport loss di bawah toleransi -0,15% kapasitas.
+ */
+export function anomaliAkhir(report: Report, x: Derived, rules: Rules): string[] {
+  const out = STEPS.flatMap((s) => anomaliInput(s.id, report, x, rules))
+  if (x.transportLoss !== null && x.transportLossLimit !== null && x.transportLoss < x.transportLossLimit) {
+    out.push(`Transport loss ${tanda(x.transportLoss, ' L')} melebihi toleransi ${tanda(x.transportLossLimit, ' L')} (-0,15% kapasitas)`)
+  }
+  if (x.densityAnomaly) out.push('Selisih density melebihi toleransi')
+  return out
 }
 
 export interface StepState extends StepDef, StepEval {
@@ -853,6 +1116,7 @@ export function summarize(report: Report, ev: Evaluation): ReportSummary {
     id: report.id,
     createdAt: report.createdAt,
     updatedAt: report.updatedAt,
+    finishedAt: report.finishedAt,
     status: report.status,
     createdBy: report.createdBy,
     tanggal: d.tanggalDatang,
@@ -862,6 +1126,8 @@ export function summarize(report: Report, ev: Evaluation): ReportSummary {
     noSO: d.noSO,
     noLOs: d.noLOs,
     loIds: d.loIds,
+    soManual: d.soManual || undefined,
+    grupMt: d.grupMt || undefined,
     doneCount: ev.doneCount,
     volumeDO: ev.derived.volumeDO,
     gainLoss: ev.derived.gainLoss,
@@ -910,3 +1176,30 @@ export function effectiveRules(r: Partial<Record<keyof Rules, unknown>> | undefi
   }
   return out
 }
+
+export interface DurasiTahap {
+  id: StepId
+  title: string
+  /** Waktu tahap di-submit (ISO); null bila belum. */
+  selesai: string | null
+  /** Lama pengerjaan (menit) sejak tahap sebelumnya selesai (tahap 1: sejak form dibuka). */
+  menit: number | null
+}
+
+/** Lama pengerjaan tiap tahap dari waktu submit yang dicatat otomatis aplikasi. */
+export function durasiTahap(report: Pick<Report, 'createdAt' | 'data'>) {
+  const w = report.data.waktuTahap ?? {}
+  let sebelum: number | null = report.createdAt || null
+  const baris: DurasiTahap[] = STEPS.map((s) => {
+    const t = w[s.id] ? Date.parse(w[s.id]!) : null
+    const menit = t !== null && sebelum !== null ? Math.max(0, Math.round((t - sebelum) / 60000)) : null
+    if (t !== null) sebelum = t
+    return { id: s.id, title: s.title, selesai: w[s.id] ?? null, menit }
+  })
+  const akhir = baris.reduce<number | null>((m, b) => (b.selesai ? Math.max(m ?? 0, Date.parse(b.selesai)) : m), null)
+  const total = akhir !== null && report.createdAt ? Math.max(0, Math.round((akhir - report.createdAt) / 60000)) : null
+  return { baris, total, tercatat: baris.some((b) => b.selesai) }
+}
+
+/** "1 j 05 mnt" / "12 mnt". */
+export const labelDurasi = (m: number | null) => (m === null ? '-' : m < 60 ? `${m} mnt` : `${Math.floor(m / 60)} j ${String(m % 60).padStart(2, '0')} mnt`)

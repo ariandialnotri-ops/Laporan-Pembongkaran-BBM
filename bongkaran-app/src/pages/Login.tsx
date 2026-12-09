@@ -6,8 +6,9 @@ import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
 import { useApp } from '@/lib/app-state'
+import { APP_NAME, NAMA_LENGKAP, TAGLINE } from '@/lib/brand'
 
-/** Gelombang biru di bawah layar, mengikuti splash screen brand FLOQ. */
+/** Gelombang biru di bawah layar, mengikuti splash screen brand HERMES. */
 function Waves() {
   return (
     <svg aria-hidden="true" viewBox="0 0 400 200" preserveAspectRatio="none" className="pointer-events-none fixed inset-x-0 bottom-0 -z-10 h-[34vh] w-full">
@@ -30,8 +31,11 @@ function Shell({ children }: { children: ReactNode }) {
       <AmbientOrbs />
       <Waves />
       <div className="flex w-full max-w-sm flex-col gap-space-lg">
-        <h1 className="animate-entrance-1 flex justify-center">
-          <img src="/floq-login.webp" alt="FLOQ, Fuel Logistic Quality & Quantity" width={672} height={428} className="h-auto w-60" />
+        <h1 className="animate-entrance-1 flex flex-col items-center gap-space-sm">
+          <img src="/hermes-mark.svg" alt="" width={96} height={96} className="size-24" />
+          <span className="text-[2.5rem] font-extrabold leading-none tracking-[0.12em] text-[#0b2a6b]">{APP_NAME}</span>
+          <span className="text-center text-body-sm text-on-surface-variant">{NAMA_LENGKAP}</span>
+          <span className="text-center text-body-md font-semibold text-on-surface">{TAGLINE}</span>
         </h1>
         {children}
       </div>
@@ -80,7 +84,7 @@ export function Login() {
           </Button>
         </form>
       </GlassCard>
-      <p className="animate-entrance-3 text-center text-body-sm text-on-surface-variant">&copy; {new Date().getFullYear()} FLOQ · Created by Ariandi Alnotri</p>
+      <p className="animate-entrance-3 text-center text-body-sm text-on-surface-variant">&copy; {new Date().getFullYear()} HERMES · Created by Ariandi Alnotri</p>
     </Shell>
   )
 }
