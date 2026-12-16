@@ -4,7 +4,7 @@
  */
 import { BEJANA_LIMIT_ML, bejanaStatus } from '@/lib/daily'
 import { formatSigned, parseAngka } from '@/lib/format'
-import type { Photo } from '@/lib/sop'
+import type { Photo, Signature } from '@/lib/sop'
 
 export type OpsiTakar = 'P' | 'M'
 
@@ -16,11 +16,19 @@ export const opsiLabel = (o: OpsiTakar) => (o === 'P' ? 'Preset' : 'Manual')
 
 export const TOLERANSI_TAKAR_ML = BEJANA_LIMIT_ML
 
-export type FotoTakarKey = 'dudukan' | 'hasil'
+export type FotoTakarKey = 'dudukan' | 'hasil' | 'struk' | 'kembali'
 export const FOTO_TAKAR: { key: FotoTakarKey; label: string; hint: string }[] = [
   { key: 'dudukan', label: 'Dudukan bejana & water pass', hint: 'Bejana di dudukan, gelembung water pass di tengah (kondisi stabil)' },
   { key: 'hasil', label: 'Hasil pengukuran', hint: 'Skala leher bejana terbaca jelas setelah pengisian' },
+  { key: 'struk', label: 'Struk pump test', hint: 'Struk dari dispenser terbaca: nozzle, produk, volume, jam' },
+  { key: 'kembali', label: 'Pengembalian minyak ke tangki', hint: 'BBM dari bejana dituang kembali ke tangki pendam, disaksikan security' },
 ]
+
+/** Tanda tangan di form uji: petugas uji dan security SPBU (saksi pengembalian minyak ke tangki). */
+export interface TtdUji {
+  petugas?: Signature
+  security?: Signature
+}
 
 export interface TakarData {
   nozzle: string
@@ -31,8 +39,15 @@ export interface TakarData {
   jam: string
   petugas: string
   catatan: string
-  foto: Record<FotoTakarKey, Photo[]>
+  /** Struk & pengembalian wajib sejak versi BA pump test; catatan lama hanya punya dudukan & hasil. */
+  foto: Record<'dudukan' | 'hasil', Photo[]> & Partial<Record<'struk' | 'kembali', Photo[]>>
+  ttd?: TtdUji
 }
+
+/** Foto satu bagian; aman untuk catatan lama yang belum punya bagian tersebut. */
+export const fotoTakar = (d: TakarData, key: FotoTakarKey): Photo[] => d.foto[key] ?? []
+/** Semua foto satu hasil uji, urut bagian. */
+export const semuaFotoTakar = (d: TakarData) => FOTO_TAKAR.flatMap((f) => fotoTakar(d, f.key))
 
 export const takarStatus = (hasilMl: string) => bejanaStatus(hasilMl)
 

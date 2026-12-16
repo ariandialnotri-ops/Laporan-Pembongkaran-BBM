@@ -12,6 +12,8 @@ import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { BARIS_ORANYE, RecordTable, type Col } from '@/components/bongkaran/record-table'
 import { SectionHeader } from '@/components/bongkaran/section-header'
+import { TtdUjiFields } from '@/components/bongkaran/ttd-uji'
+import { cekTtdUji, simpanTtdUji, ttdUjiAwal } from '@/lib/ttd-uji'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -27,7 +29,7 @@ import { parseAngka } from '@/lib/format'
 import { capWaktu, compressImage, genId } from '@/lib/image'
 import { PRODUK_OPTIONS, type Photo } from '@/lib/sop'
 import { currentShift } from '@/lib/shift'
-import { FOTO_TAKAR, formatMl, OPSI_TAKAR, opsiLabel, takarStatus, TOLERANSI_TAKAR_ML, type FotoTakarKey, type OpsiTakar, type TakarData } from '@/lib/takar'
+import { FOTO_TAKAR, fotoTakar, formatMl, OPSI_TAKAR, opsiLabel, semuaFotoTakar, takarStatus, TOLERANSI_TAKAR_ML, type FotoTakarKey, type OpsiTakar, type TakarData } from '@/lib/takar'
 import { usePhotoSrc } from '@/lib/use-photo-src'
 import { useKeTerkirim } from '@/lib/terkirim'
 import { cn } from '@/lib/utils'
@@ -146,7 +148,8 @@ export function UjiTakaran() {
   const [hasil, setHasil] = useState('')
   const [catatan, setCatatan] = useState('')
   const [petugas, setPetugas] = useState(() => (app.displayName === 'Mode lokal' ? app.settings.namaPetugasDefault : app.displayName))
-  const [foto, setFoto] = useState<Record<FotoTakarKey, FotoLokal[]>>({ dudukan: [], hasil: [] })
+  const [foto, setFoto] = useState<Record<FotoTakarKey, FotoLokal[]>>({ dudukan: [], hasil: [], struk: [], kembali: [] })
+  const [ttd, setTtd] = useState(() => ttdUjiAwal(app.settings.namaSecurityDefault ?? ''))
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<FotoTakarKey | 'kirim' | null>(null)
   const fotoRef = useRef(foto)
@@ -207,6 +210,8 @@ export function UjiTakaran() {
     if (Math.abs(v) > 2000) return setError('Hasil di luar wajar untuk bejana 20 L (maks. ±2.000 ml). Periksa kembali.')
     for (const f of FOTO_TAKAR) if (!foto[f.key].length) return setError(`Foto ${f.label.toLowerCase()} wajib diunggah.`)
     if (!petugas.trim()) return setError('Isi nama petugas.')
+    const errTtd = cekTtdUji(ttd)
+    if (errTtd) return setError(errTtd)
     setBusy('kirim')
     const id = genId('takar')
     try {
@@ -223,7 +228,8 @@ export function UjiTakaran() {
         jam: nowHm(),
         petugas: petugas.trim(),
         catatan: catatan.trim(),
-        foto: { dudukan: await unggah('dudukan'), hasil: await unggah('hasil') },
+        foto: { dudukan: await unggah('dudukan'), hasil: await unggah('hasil'), struk: await unggah('struk'), kembali: await unggah('kembali') },
+        ttd: simpanTtdUji(ttd, petugas),
       }
       // Tanggal kalender saat uji (bukan tanggal operasional shift 3), shift tetap dicatat.
       const t = stamp()
@@ -240,7 +246,8 @@ export function UjiTakaran() {
         peringatan: takarStatus(data.hasilMl) === 'lewat' ? `Melebihi toleransi ${TOLERANSI_TAKAR_ML} ml. Laporkan ke pengawas.` : undefined,
         baris: [
           ['Hasil (selisih dari 20 L)', formatMl(data.hasilMl)],
-          ['Foto', `${data.foto.dudukan.length + data.foto.hasil.length} foto`],
+          ['Foto', `${semuaFotoTakar(data).length} foto (termasuk struk & pengembalian minyak)`],
+          ['Saksi security', data.ttd?.security?.nama ?? '-'],
           ['Petugas', data.petugas],
         ],
         aksi: [
@@ -356,6 +363,7 @@ export function UjiTakaran() {
             <Input id="tk-catatan" autoComplete="off" value={catatan} onChange={(e) => ubah(() => setCatatan(e.target.value))} />
           </Field>
         </div>
+        <TtdUjiFields idPrefix="tk" value={ttd} petugas={petugas} disabled={busy === 'kirim'} onChange={(v) => ubah(() => setTtd(v))} />
         <ErrorBox text={error} />
         <Button size="lg" disabled={busy !== null} onClick={() => void kirim()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
@@ -373,7 +381,7 @@ function DetailTakar({ r, onClose }: { r: TakarRecord | null; onClose: () => voi
   const app = useApp()
   const konfirmasi = useKonfirmasi()
   const toast = useToast()
-  const fotos = r ? [...r.data.foto.dudukan, ...r.data.foto.hasil] : []
+  const fotos = r ? semuaFotoTakar(r.data) : []
   const srcOf = usePhotoSrc(fotos)
   const [hapus, setHapus] = useState(false)
   if (!r) return null
@@ -400,11 +408,11 @@ function DetailTakar({ r, onClose }: { r: TakarRecord | null; onClose: () => voi
         <StatusTakar hasil={d.hasilMl} />
       </div>
       {d.catatan && <span className="text-body-sm text-on-surface">Catatan: {d.catatan}</span>}
-      {FOTO_TAKAR.map((f) => (
+      {FOTO_TAKAR.filter((f) => fotoTakar(d, f.key).length).map((f) => (
         <div key={f.key} className="flex flex-col gap-space-xs">
           <span className="text-tag uppercase text-on-surface-variant">{f.label}</span>
           <div className="grid grid-cols-2 gap-space-xs">
-            {d.foto[f.key].map((p) =>
+            {fotoTakar(d, f.key).map((p) =>
               srcOf(p) ? (
                 <a key={p.id} href={srcOf(p)} target="_blank" rel="noreferrer">
                   <img src={srcOf(p)} alt={f.label} className="aspect-[3/4] w-full rounded-md bg-black object-contain" />
@@ -416,6 +424,7 @@ function DetailTakar({ r, onClose }: { r: TakarRecord | null; onClose: () => voi
           </div>
         </div>
       ))}
+      <TtdTersimpan ttd={d.ttd} />
       {bolehHapus && (
         <Button variant="ghost" className="text-error" disabled={hapus} onClick={() => void hapusHasil()}>
           <Trash2 aria-hidden="true" />
@@ -423,6 +432,28 @@ function DetailTakar({ r, onClose }: { r: TakarRecord | null; onClose: () => voi
         </Button>
       )}
     </Sheet>
+  )
+}
+
+/** Tanda tangan petugas & security yang tersimpan pada satu hasil uji. */
+export function TtdTersimpan({ ttd }: { ttd: TakarData['ttd'] }) {
+  const daftar = [
+    { label: 'Petugas uji', t: ttd?.petugas },
+    { label: 'Security SPBU', t: ttd?.security },
+  ]
+  return (
+    <div className="flex flex-col gap-space-xs">
+      <span className="text-tag uppercase text-on-surface-variant">Tanda tangan</span>
+      <div className="grid grid-cols-2 gap-space-xs">
+        {daftar.map(({ label, t }) => (
+          <div key={label} className="flex flex-col items-center gap-1 rounded-md bg-white p-space-xs text-center">
+            {t?.img ? <img src={t.img} alt={`Tanda tangan ${label}`} className="h-14 w-full object-contain" /> : <span className="flex h-14 items-center text-body-sm text-on-surface-variant">Belum ada</span>}
+            <span className="text-body-sm font-semibold text-on-surface">{t?.nama || '-'}</span>
+            <span className="text-xs text-on-surface-variant">{label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -515,7 +546,7 @@ function CetakBaTakar({ semua }: { semua: TakarRecord[] }) {
       await ekspor(lampiran ? 'Membuat PDF BA Uji Takar + lampiran' : 'Membuat PDF BA Uji Takar', async (lapor) => {
         lapor(8, 'Memuat modul laporan')
         const { exportBaTakarPdf } = await import('@/lib/report/ba-takar')
-        const fotos = lampiran ? records.flatMap((r) => [...r.data.foto.dudukan, ...r.data.foto.hasil]) : []
+        const fotos = lampiran ? records.flatMap((r) => semuaFotoTakar(r.data)) : []
         const fotoData = await muatFoto(fotos, (p) => app.backend.photoDataUrl(p), lapor, 15, 70)
         lapor(lampiran ? 75 : 40, 'Menyusun halaman PDF')
         const kode = app.settings.kodeSpbu?.trim() || 'SPBU'
@@ -537,7 +568,7 @@ function CetakBaTakar({ semua }: { semua: TakarRecord[] }) {
         </span>
         <div className="flex min-w-0 flex-col">
           <span className="text-body-md font-bold text-on-surface">Berita Acara Uji Takar</span>
-          <span className="text-body-sm text-on-surface-variant">PDF per tanggal uji: info SPBU, hasil per nozzle, ringkasan, tanda tangan petugas & pengawas.</span>
+          <span className="text-body-sm text-on-surface-variant">PDF per tanggal uji: info SPBU, hasil per nozzle, ringkasan, tanda tangan petugas, security & pengawas. Lampiran berisi semua evidence foto.</span>
         </div>
       </div>
       <div className="grid grid-cols-[1fr_auto] items-end gap-space-sm">

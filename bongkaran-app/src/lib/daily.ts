@@ -9,7 +9,7 @@ import type { Shift } from '@/lib/shift'
 import type { Photo } from '@/lib/sop'
 import type { AparData } from '@/lib/apar'
 import type { InsidenData } from '@/lib/insiden'
-import type { TakarData } from '@/lib/takar'
+import type { TakarData, TtdUji } from '@/lib/takar'
 
 export interface StokItem {
   /** Ketinggian ATG/deepstick (mm). */
@@ -69,6 +69,8 @@ export interface QqData {
   kuantitas: QqKuantitas[]
   catatan: string
   foto?: Partial<Record<QqFotoKey, Photo[]>>
+  /** Tanda tangan petugas uji & security (saksi pengembalian minyak). */
+  ttd?: TtdUji
   /** Diisi saat uji diselesaikan (semua baris & foto lengkap). */
   selesaiAt?: string
   /** Diselesaikan setelah batas harian pukul 10:00. */

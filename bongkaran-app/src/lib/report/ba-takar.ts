@@ -1,25 +1,15 @@
 /**
  * PDF Berita Acara Uji Takar (tera bejana ukur 20 L) untuk satu tanggal uji, mengikuti format
  * laporan uji takar SPBU: info SPBU, hasil per nozzle, ringkasan, tanda tangan.
- * Versi lengkap menambah lampiran foto (dudukan bejana & water pass, hasil pengukuran) per hasil.
+ * dan evidence (struk pump test, pengembalian minyak ke tangki, paraf security), lalu tanda tangan
+ * petugas, security SPBU, dan pengawas. Versi lengkap menambah lampiran semua foto per hasil.
  */
 import { jsPDF } from 'jspdf'
 import type { TakarRecord } from '@/lib/daily'
 import { parseAngka } from '@/lib/format'
-import type { Photo, Settings } from '@/lib/sop'
-import { FOTO_TAKAR, opsiLabel, takarStatus, TOLERANSI_TAKAR_ML } from '@/lib/takar'
-
-const NAVY: [number, number, number] = [31, 78, 121]
-const GARIS: [number, number, number] = [200, 200, 200]
-const HIJAU: [number, number, number] = [56, 118, 29]
-const MERAH: [number, number, number] = [192, 0, 0]
-const ABU: [number, number, number] = [110, 110, 110]
-
-const PW = 595.28
-const PH = 841.89
-const M = 34
-const LEBAR = PW - M * 2
-const BAWAH = PH - 52
+import type { Settings } from '@/lib/sop'
+import { FOTO_TAKAR, fotoTakar, opsiLabel, takarStatus, TOLERANSI_TAKAR_ML } from '@/lib/takar'
+import { ABU, adaTidak, baris, blokTtd, ddmmyyyy, hash, HIJAU, kakiHalaman, kepala, kotakRingkas, lampiranFoto, LEBAR, M, MERAH, BAWAH, penandaUnik, pita, tabel } from '@/lib/report/ba-umum'
 
 export interface BaTakarInput {
   tanggal: string
@@ -27,18 +17,6 @@ export interface BaTakarInput {
   settings: Settings
   /** Isi foto (dataURL) per id foto; wajib untuk versi dengan lampiran. */
   fotoData?: Record<string, string>
-}
-
-const ddmmyyyy = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '-')
-
-/** Hash pendek dan stabil dari isi laporan: nomor BA & kode verifikasi berubah bila data berubah. */
-function hash(s: string) {
-  let h = 0x811c9dc5
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 0x01000193)
-  }
-  return (h >>> 0).toString(16).toUpperCase().padStart(8, '0')
 }
 
 /** Baris hasil, urut nomor nozzle lalu P sebelum M. */
@@ -64,87 +42,6 @@ function kodeVerifikasi(tanggal: string, records: TakarRecord[]) {
 const qtyVar = (hasilMl: string) => {
   const v = parseAngka(hasilMl)
   return v === null ? '-' : `${((v / 20000) * 100).toFixed(2)}%`
-}
-
-type Sel = { t: string; bold?: boolean; color?: [number, number, number]; align?: 'left' | 'center' }
-
-/** Satu baris tabel bergaris; tinggi mengikuti teks terpanjang. Mengembalikan y berikutnya. */
-function baris(doc: jsPDF, y: number, lebar: number[], sel: Sel[], opt: { fill?: [number, number, number]; header?: boolean; fs?: number; minH?: number } = {}) {
-  const fs = opt.fs ?? 9
-  doc.setFontSize(fs)
-  const pad = 5
-  const teks = sel.map((s, i) => {
-    doc.setFont('helvetica', s.bold || opt.header ? 'bold' : 'normal')
-    return doc.splitTextToSize(s.t || '-', lebar[i] - pad * 2) as string[]
-  })
-  const h = Math.max(opt.minH ?? 19, ...teks.map((l) => l.length * fs * 1.15 + 8))
-  let x = M
-  sel.forEach((s, i) => {
-    if (opt.fill) {
-      doc.setFillColor(...opt.fill)
-      doc.rect(x, y, lebar[i], h, 'F')
-    }
-    doc.setDrawColor(...(opt.header ? NAVY : GARIS))
-    doc.setLineWidth(0.6)
-    doc.rect(x, y, lebar[i], h, 'S')
-    doc.setFont('helvetica', s.bold || opt.header ? 'bold' : 'normal')
-    doc.setTextColor(...(opt.header ? ([255, 255, 255] as [number, number, number]) : (s.color ?? [0, 0, 0])))
-    const tinggiTeks = teks[i].length * fs * 1.15
-    const ty = y + (h - tinggiTeks) / 2 + fs * 0.85
-    if (s.align === 'left') doc.text(teks[i], x + pad, ty)
-    else doc.text(teks[i], x + lebar[i] / 2, ty, { align: 'center' })
-    x += lebar[i]
-  })
-  doc.setTextColor(0, 0, 0)
-  return y + h
-}
-
-/** Pita judul bagian (latar biru, teks putih). */
-function pita(doc: jsPDF, y: number, judul: string) {
-  doc.setFillColor(...NAVY)
-  doc.rect(M, y, LEBAR, 21, 'F')
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(10)
-  doc.setTextColor(255, 255, 255)
-  doc.text(judul, M + 8, y + 14.5)
-  doc.setTextColor(0, 0, 0)
-  return y + 21
-}
-
-function kepala(doc: jsPDF, judul: string, sub: string) {
-  doc.setFillColor(...NAVY)
-  doc.rect(M, 34, LEBAR, 29, 'F')
-  doc.setFont('helvetica', 'bold')
-  doc.setFontSize(13.5)
-  doc.setTextColor(255, 255, 255)
-  doc.text(judul, PW / 2, 53, { align: 'center' })
-  doc.setTextColor(0, 0, 0)
-  doc.setFontSize(9.5)
-  doc.text(sub, PW / 2, 79, { align: 'center' })
-  return 92
-}
-
-/** Tabel dengan kepala yang diulang bila pindah halaman. */
-function tabel(doc: jsPDF, y: number, lebar: number[], kepalaSel: string[], isi: Sel[][], lanjut: () => number) {
-  const tulisKepala = (yy: number) => baris(doc, yy, lebar, kepalaSel.map((t) => ({ t })), { fill: NAVY, header: true, fs: 8.5, minH: 28 })
-  y = tulisKepala(y)
-  for (const r of isi) {
-    if (y + 22 > BAWAH) {
-      doc.addPage()
-      y = tulisKepala(lanjut())
-    }
-    y = baris(doc, y, lebar, r, { minH: 19.5 })
-  }
-  return y
-}
-
-async function ukuranGambar(src: string) {
-  return new Promise<{ w: number; h: number }>((resolve) => {
-    const img = new Image()
-    img.onload = () => resolve({ w: img.naturalWidth || 3, h: img.naturalHeight || 4 })
-    img.onerror = () => resolve({ w: 3, h: 4 })
-    img.src = src
-  })
 }
 
 export async function exportBaTakarPdf({ tanggal, records, settings, fotoData }: BaTakarInput, lampiran: boolean, filename: string) {
@@ -205,119 +102,85 @@ export async function exportBaTakarPdf({ tanggal, records, settings, fotoData }:
   doc.setTextColor(0, 0, 0)
   y += 26
 
+  // Evidence & saksi pengembalian minyak
+  if (y + 80 > BAWAH) {
+    doc.addPage()
+    y = lanjut()
+  }
+  y = pita(doc, y, 'EVIDENCE & SAKSI PENGEMBALIAN MINYAK KE TANGKI')
+  const le = [28, 112, 70, 90, LEBAR - 28 - 112 - 70 - 90 - 96, 96]
+  y = tabel(
+    doc,
+    y,
+    le,
+    ['No', 'Nozzle · Produk · Mode', 'Struk pump test', 'Pengembalian minyak', 'Saksi security', 'Paraf security'],
+    rows.map((r, i) => [
+      { t: String(i + 1) },
+      { t: `${r.data.nozzle} · ${r.data.produk} · ${r.data.opsi}`, align: 'left' as const },
+      adaTidak(fotoTakar(r.data, 'struk').length > 0),
+      adaTidak(fotoTakar(r.data, 'kembali').length > 0),
+      { t: r.data.ttd?.security?.nama || '-', align: 'left' as const },
+      r.data.ttd?.security?.img ? { t: '', img: r.data.ttd.security.img } : { t: '-' },
+    ]),
+    lanjut,
+  )
+  y += 10
+
   // Ringkasan
   const nozzleSpbu = settings.nozzles ?? []
   const nozzleDiuji = new Set(rows.map((r) => r.data.nozzle.trim().toUpperCase())).size
   const totalNozzle = Math.max(nozzleSpbu.length, nozzleDiuji)
   const lewat = rows.filter((r) => takarStatus(r.data.hasilMl) === 'lewat').length
-  if (y + 30 > BAWAH) {
+  const lengkap = rows.filter((r) => fotoTakar(r.data, 'struk').length && fotoTakar(r.data, 'kembali').length && r.data.ttd?.security?.img).length
+  if (y + 80 > BAWAH) {
     doc.addPage()
     y = lanjut()
   }
-  let x = M
-  const kotak = (w: number, t: string, warna?: [number, number, number]) => {
-    doc.setDrawColor(...GARIS)
-    doc.rect(x, y, w, 30, 'S')
-    doc.setFont('helvetica', 'bold')
-    doc.setFontSize(10)
-    doc.setTextColor(...(warna ?? ([0, 0, 0] as [number, number, number])))
-    doc.text(t, x + 8, y + 19)
-    doc.setTextColor(0, 0, 0)
-    x += w
-  }
-  kotak(LEBAR / 2, `Nozzle diperiksa: ${nozzleDiuji} dari ${totalNozzle}`)
-  kotak(LEBAR / 2, `Di bawah toleransi: ${lewat}`, lewat ? MERAH : undefined)
-  y += 30
-
-  // Tanda tangan
-  if (y + 100 > BAWAH) {
-    doc.addPage()
-    y = lanjut()
-  }
-  y += 32
-  const kiri = M + LEBAR * 0.25
-  const kanan = M + LEBAR * 0.72
+  y = kotakRingkas(doc, y, [
+    { t: `Nozzle diperiksa: ${nozzleDiuji} dari ${totalNozzle}` },
+    { t: `Di bawah toleransi: ${lewat}`, warna: lewat ? MERAH : undefined },
+    { t: `Evidence lengkap: ${lengkap}/${rows.length}`, warna: lengkap === rows.length ? HIJAU : MERAH },
+  ])
+  y += 14
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(10)
-  doc.text('Petugas Uji,', kiri, y, { align: 'center' })
-  doc.text('Manajer / Pengawas SPBU,', kanan, y, { align: 'center' })
-  y += 62
-  doc.setFont('helvetica', 'bold')
-  doc.text(rows[0]?.data.petugas || '(..............................)', kiri, y, { align: 'center' })
-  doc.text(settings.namaPengawasDefault?.trim() ? `( ${settings.namaPengawasDefault.trim()} )` : '(..............................)', kanan, y, { align: 'center' })
+  doc.setFontSize(9)
+  const pernyataan = doc.splitTextToSize(
+    `Demikian berita acara ini dibuat dengan sebenarnya. BBM hasil uji takar sebanyak ${rows.length * 20} liter (${rows.length} x 20 L) telah dikembalikan ke tangki pendam dan disaksikan oleh security SPBU, dibuktikan dengan struk pump test dan foto pengembalian minyak pada lampiran.`,
+    LEBAR,
+  ) as string[]
+  doc.text(pernyataan, M, y)
+  y += pernyataan.length * 11
+
+  // Tanda tangan: petugas & security dari e-sign di form uji (terbaru per nama), pengawas tanda tangan basah.
+  const petugasTtd = penandaUnik(rows.map((r) => r.data.ttd?.petugas))
+  const securityTtd = penandaUnik(rows.map((r) => r.data.ttd?.security))
+  const pt = petugasTtd[petugasTtd.length - 1]
+  const sc = securityTtd[securityTtd.length - 1]
+  blokTtd(
+    doc,
+    y,
+    [
+      { jabatan: 'Petugas Uji', nama: petugasTtd.map((t) => t.nama).join(', ') || rows[0]?.data.petugas || '', img: petugasTtd.length === 1 ? pt?.img : undefined },
+      { jabatan: 'Security SPBU', nama: securityTtd.map((t) => t.nama).join(', ') || settings.namaSecurityDefault?.trim() || '', img: securityTtd.length === 1 ? sc?.img : undefined },
+      { jabatan: 'Manajer / Pengawas SPBU', nama: settings.namaPengawasDefault?.trim() || '' },
+    ],
+    lanjut,
+    `${settings.alamatSpbu?.split(',').pop()?.trim() || nama}, ${ddmmyyyy(tanggal)}`,
+  )
 
   // Lampiran foto
   if (lampiran) {
-    const judulL = 'LAMPIRAN FOTO UJI TAKAR'
-    const subL = `${nama.toUpperCase()} · No. BA ${noBa} · ${ddmmyyyy(tanggal)}`
-    doc.addPage()
-    y = kepala(doc, judulL, subL)
-    const kol = (LEBAR - 10) / 2
-    const tinggiFoto = 300
-    for (const [i, r] of rows.entries()) {
-      const fotos: { p: Photo; label: string }[] = FOTO_TAKAR.flatMap((f) => r.data.foto[f.key].map((p) => ({ p, label: f.label })))
-      const barisFoto = Math.max(1, Math.ceil(fotos.length / 2))
-      const blok = 24 + barisFoto * (tinggiFoto + 18) + 10
-      if (y + Math.min(blok, 24 + tinggiFoto + 18) > BAWAH) {
-        doc.addPage()
-        y = kepala(doc, judulL, subL)
-      }
+    const grup = rows.map((r, i) => {
       const lw = takarStatus(r.data.hasilMl) === 'lewat'
       const v = parseAngka(r.data.hasilMl)
-      y = pita(doc, y, `${i + 1}. ${ddmmyyyy(r.tanggal)} ${r.data.jam} · Nozzle ${r.data.nozzle} · ${r.data.produk.toUpperCase()} · ${opsiLabel(r.data.opsi)} (${r.data.opsi}) · ${v === null ? '-' : v} ml · ${lw ? 'Tidak Sesuai' : 'Sesuai'}`)
-      y += 4
-      for (let j = 0; j < fotos.length; j += 2) {
-        if (y + tinggiFoto + 18 > BAWAH) {
-          doc.addPage()
-          y = kepala(doc, judulL, subL)
-        }
-        for (let k = 0; k < 2 && j + k < fotos.length; k++) {
-          const { p, label } = fotos[j + k]
-          const fx = M + k * (kol + 10)
-          const src = fotoData?.[p.id] || p.dataUrl || ''
-          doc.setDrawColor(...GARIS)
-          doc.rect(fx, y, kol, tinggiFoto, 'S')
-          if (src) {
-            try {
-              const u = await ukuranGambar(src)
-              const s = Math.min((kol - 6) / u.w, (tinggiFoto - 6) / u.h)
-              const w = u.w * s
-              const h = u.h * s
-              doc.addImage(src, 'JPEG', fx + (kol - w) / 2, y + (tinggiFoto - h) / 2, w, h)
-            } catch {
-              doc.setFontSize(8.5)
-              doc.text('(foto tidak dapat dimuat)', fx + kol / 2, y + tinggiFoto / 2, { align: 'center' })
-            }
-          } else {
-            doc.setFontSize(8.5)
-            doc.text('(foto tidak tersedia)', fx + kol / 2, y + tinggiFoto / 2, { align: 'center' })
-          }
-          doc.setFont('helvetica', 'normal')
-          doc.setFontSize(8.5)
-          doc.setTextColor(...ABU)
-          doc.text(label, fx + kol / 2, y + tinggiFoto + 11, { align: 'center' })
-          doc.setTextColor(0, 0, 0)
-        }
-        y += tinggiFoto + 18
+      return {
+        judul: `${i + 1}. ${ddmmyyyy(r.tanggal)} ${r.data.jam} · Nozzle ${r.data.nozzle} · ${r.data.produk.toUpperCase()} · ${opsiLabel(r.data.opsi)} (${r.data.opsi}) · ${v === null ? '-' : v} ml · ${lw ? 'Tidak Sesuai' : 'Sesuai'}`,
+        fotos: FOTO_TAKAR.flatMap((f) => fotoTakar(r.data, f.key).map((p) => ({ p, label: f.label }))),
       }
-      y += 10
-    }
+    })
+    await lampiranFoto(doc, grup, fotoData, 'LAMPIRAN EVIDENCE UJI TAKAR', `${nama.toUpperCase()} · No. BA ${noBa} · ${ddmmyyyy(tanggal)}`)
   }
 
-  // Kaki halaman di semua halaman
-  const n = doc.getNumberOfPages()
-  for (let i = 1; i <= n; i++) {
-    doc.setPage(i)
-    doc.setDrawColor(...GARIS)
-    doc.setLineWidth(0.5)
-    doc.line(M, PH - 36, PW - M, PH - 36)
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(7.5)
-    doc.setTextColor(...ABU)
-    doc.text(`HERMES · No. BA ${noBa}`, M, PH - 24)
-    doc.text(`Kode verifikasi laporan: ${verif}`, PW / 2, PH - 24, { align: 'center' })
-    doc.text(`Hal ${i} / ${n}`, PW - M, PH - 24, { align: 'right' })
-    doc.setTextColor(0, 0, 0)
-  }
+  kakiHalaman(doc, noBa, verif)
   doc.save(filename)
 }

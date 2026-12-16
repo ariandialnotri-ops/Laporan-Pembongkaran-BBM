@@ -10,6 +10,8 @@ import { Loading } from '@/components/bongkaran/load-state'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { SimpanBaris } from '@/components/bongkaran/simpan-baris'
 import { StokGate, useStokShift } from '@/components/bongkaran/stok-gate'
+import { TtdUjiFields } from '@/components/bongkaran/ttd-uji'
+import { cekTtdUji, simpanTtdUji, ttdUjiAwal } from '@/lib/ttd-uji'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -75,10 +77,11 @@ export function QqHarianMenu() {
   )
 }
 
-type FotoUmum = 'struk'
-/** Foto struk pump test: disimpan di riwayat aplikasi, tidak pernah ikut kolase WhatsApp grup SPBU. */
+type FotoUmum = 'struk' | 'kembali'
+/** Foto struk pump test & pengembalian minyak: disimpan di riwayat aplikasi (lampiran BA), tidak ikut kolase WhatsApp grup SPBU. */
 const FOTO_UMUM: { key: FotoUmum; label: string; hint: string }[] = [
   { key: 'struk', label: 'Foto struk pump test', hint: 'Struk pump test uji kualitas terbaca. Disimpan di arsip aplikasi, tidak ikut kolase WhatsApp grup SPBU.' },
+  { key: 'kembali', label: 'Foto pengembalian minyak ke tangki', hint: 'Sisa sampel BBM dituang kembali ke tangki pendam, disaksikan security.' },
 ]
 
 /**
@@ -112,6 +115,7 @@ export function QqHarian() {
   // Foto hanya di HP sampai dikirim ke WhatsApp: per baris produk + struk pump test.
   const [foto, setFoto] = useState<Record<string, FotoLokal>>({})
   const [waktuFoto, setWaktuFoto] = useState<Record<string, string>>({})
+  const [ttd, setTtd] = useState(() => ttdUjiAwal(app.settings.namaSecurityDefault ?? ''))
   const keTerkirim = useKeTerkirim()
   const belumSimpan = draft?.id === id && !data.selesaiAt ? data.kualitas.filter((k) => !k.savedAt).length + data.kuantitas.filter((n) => !n.savedAt).length : 0
   const guard = useLeaveGuard({
@@ -250,13 +254,16 @@ export function QqHarian() {
     const kurang = FOTO_UMUM.filter((f) => !foto[f.key]).map((f) => f.label)
     if (kurang.length) return setError(`Foto wajib belum ada: ${kurang.join(', ')}.`)
     if (!data.petugas.trim()) return setError('Isi nama petugas.')
+    const errTtd = cekTtdUji(ttd)
+    if (errTtd) return setError(errTtd)
     setBusy('selesai')
     try {
       const jam = nowHm()
       const terlambat = lewatBatas(jam)
       // Struk pump test disimpan di aplikasi (riwayat kualitas), bukan dikirim ke grup WhatsApp.
       const struk = await app.backend.uploadPhoto(`daily-${id}`, foto.struk.blob, `qq-struk-${key.tanggal}.jpg`)
-      await persist(() => ({ ...data, jam, foto: { kualitasStruk: [struk] }, selesaiAt: isoNow(), terlambat }))
+      const kembali = await app.backend.uploadPhoto(`daily-${id}`, foto.kembali.blob, `qq-kembali-${key.tanggal}.jpg`)
+      await persist(() => ({ ...data, jam, foto: { kualitasStruk: [struk], kualitasKembali: [kembali] }, ttd: simpanTtdUji(ttd, data.petugas), selesaiAt: isoNow(), terlambat }))
       const spbu = namaSpbuWa(app.settings)
       const baris = barisWa()
       const cap = (f: FotoLokal, ket: string) => ({ blob: f.blob, cap: [waktuFoto[f.id] ?? capWaktu(), spbu, ket] })
@@ -417,8 +424,9 @@ export function QqHarian() {
           </Field>
           <span className="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
             <Camera aria-hidden="true" className="size-4 shrink-0" />
-            Foto hydrometer tiap produk digabung otomatis menjadi satu kolase bercap jam, SPBU, dan hasil untuk WhatsApp grup SPBU. Foto struk pump test tidak ikut kolase: disimpan di riwayat kualitas aplikasi.
+            Foto hydrometer tiap produk digabung otomatis menjadi satu kolase bercap jam, SPBU, dan hasil untuk WhatsApp grup SPBU. Foto struk & pengembalian minyak tidak ikut kolase: disimpan di aplikasi sebagai lampiran BA pump test.
           </span>
+          <TtdUjiFields idPrefix="qq" value={ttd} petugas={data.petugas} disabled={busy === 'selesai'} onChange={(v) => (setError(null), setTtd(v))} />
         </GlassCard>
       )}
 

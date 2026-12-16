@@ -5,8 +5,8 @@
  */
 import { qqD15, type DailyRecord } from '@/lib/daily'
 import { formatDensity, parseAngka } from '@/lib/format'
-import { formatMl, opsiLabel, takarStatus } from '@/lib/takar'
-import type { Nozzle } from '@/lib/sop'
+import { FOTO_TAKAR, fotoTakar, formatMl, opsiLabel, takarStatus, type TtdUji } from '@/lib/takar'
+import type { Nozzle, Photo } from '@/lib/sop'
 import { kunciPumpTest, type PumpTestShift } from '@/lib/totalizer'
 
 export type JenisPumpTest = 'kualitas' | 'kuantitas' | 'takaran'
@@ -26,7 +26,20 @@ export interface BarisPumpTest {
   /** Hasil di luar toleransi (takaran/bejana). */
   lewat: boolean
   petugas: string
+  /** Catatan sumber (Q&Q harian atau uji takaran); beberapa baris uji kualitas berbagi satu catatan. */
+  rekId: string
+  /** Evidence foto catatan sumber, berlabel. */
+  bukti: { label: string; p: Photo }[]
+  ttd?: TtdUji
+  /** Foto struk & pengembalian minyak sudah ada. */
+  struk: boolean
+  kembali: boolean
 }
+
+const QQ_BUKTI: { key: 'kualitasStruk' | 'kualitasKembali'; label: string }[] = [
+  { key: 'kualitasStruk', label: 'Struk pump test' },
+  { key: 'kualitasKembali', label: 'Pengembalian minyak ke tangki' },
+]
 
 /** Cocokkan nama nozzle catatan dengan data utama (uji takaran mengetik nomor nozzle). */
 const kunciNozzle = (s: string) => s.trim().replace(/^nozzle\s*/i, '').toUpperCase()
@@ -36,20 +49,22 @@ export function barisPumpTest(daily: DailyRecord[], nozzles: Nozzle[]): BarisPum
   const out: BarisPumpTest[] = []
   for (const d of daily) {
     if (d.kind === 'qq') {
+      const bukti = QQ_BUKTI.flatMap((b) => (d.data.foto?.[b.key] ?? []).map((p) => ({ label: b.label, p })))
+      const ev = { rekId: d.id, bukti, ttd: d.data.ttd, struk: !!d.data.foto?.kualitasStruk?.length, kembali: !!d.data.foto?.kualitasKembali?.length }
       for (const k of d.data.kualitas) {
         const l = parseAngka(k.pumpTest)
         if (!l) continue
         const d15 = qqD15(k).d15
-        out.push({ key: `${d.id}.${k.id}`, tanggal: d.tanggal, shift: d.shift, jam: d.data.jam, jenis: 'kualitas', nozzle: namaDari(k.nozzleId, k.nozzle), produk: k.produk, liter: l, hasil: d15 ? `Density std. 15 °C ${formatDensity(d15.value)}` : '-', lewat: false, petugas: d.data.petugas })
+        out.push({ key: `${d.id}.${k.id}`, tanggal: d.tanggal, shift: d.shift, jam: d.data.jam, jenis: 'kualitas', nozzle: namaDari(k.nozzleId, k.nozzle), produk: k.produk, liter: l, hasil: d15 ? `Density std. 15 °C ${formatDensity(d15.value)}` : '-', lewat: false, petugas: d.data.petugas, ...ev })
       }
       for (const k of d.data.kuantitas) {
         const l = parseAngka(k.pumpTest)
         if (!l) continue
-        out.push({ key: `${d.id}.${k.id}`, tanggal: d.tanggal, shift: d.shift, jam: d.data.jam, jenis: 'kuantitas', nozzle: namaDari(k.nozzleId, k.nozzle), produk: k.produk, liter: l, hasil: formatMl(k.selisihMl), lewat: takarStatus(k.selisihMl) === 'lewat', petugas: d.data.petugas })
+        out.push({ key: `${d.id}.${k.id}`, tanggal: d.tanggal, shift: d.shift, jam: d.data.jam, jenis: 'kuantitas', nozzle: namaDari(k.nozzleId, k.nozzle), produk: k.produk, liter: l, hasil: formatMl(k.selisihMl), lewat: takarStatus(k.selisihMl) === 'lewat', petugas: d.data.petugas, ...ev })
       }
     } else if (d.kind === 'takar') {
       const nz = nozzles.find((n) => kunciNozzle(n.nama) === kunciNozzle(d.data.nozzle))
-      out.push({ key: d.id, tanggal: d.tanggal, shift: d.shift, jam: d.data.jam, jenis: 'takaran', nozzle: nz?.nama ?? d.data.nozzle, produk: nz?.produk ?? d.data.produk, liter: 20, hasil: `${opsiLabel(d.data.opsi)} ${formatMl(d.data.hasilMl)}`, lewat: takarStatus(d.data.hasilMl) === 'lewat', petugas: d.data.petugas })
+      out.push({ key: d.id, tanggal: d.tanggal, shift: d.shift, jam: d.data.jam, jenis: 'takaran', nozzle: nz?.nama ?? d.data.nozzle, produk: nz?.produk ?? d.data.produk, liter: 20, hasil: `${opsiLabel(d.data.opsi)} ${formatMl(d.data.hasilMl)}`, lewat: takarStatus(d.data.hasilMl) === 'lewat', petugas: d.data.petugas, rekId: d.id, bukti: FOTO_TAKAR.flatMap((f) => fotoTakar(d.data, f.key).map((p) => ({ label: f.label, p }))), ttd: d.data.ttd, struk: fotoTakar(d.data, 'struk').length > 0, kembali: fotoTakar(d.data, 'kembali').length > 0 })
     }
   }
   return out.sort((a, b) => (b.tanggal + b.jam).localeCompare(a.tanggal + a.jam))
