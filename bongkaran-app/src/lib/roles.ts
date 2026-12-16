@@ -10,7 +10,7 @@ export const ROLES: { key: Role; label: string; desc: string }[] = [
   { key: 'kashift', label: 'Kepala Shift', desc: 'Dashboard (sama dengan pengawas), briefing pergantian shift (PDF ke grup WA), closing shift (hitung buta + WhatsApp), totalizer awal/akhir shift, pengajuan petty cash, pengukuran grounding, stok awal, bongkaran, kontrol kualitas harian (density & water content), uji kualitas pasca penerimaan, uji takaran, tracking SO & LO, inspeksi APAR/APAB, kartu perawatan & pantauan lingkungan (Operasional SPBU)' },
   { key: 'security', label: 'Security', desc: 'Dashboard security (pembongkaran, tracking LO, kepatuhan sampling subsidi, laporan kejadian, petty cash security), totalizer awal/akhir shift, sampling penyaluran subsidi JBT/JBKP tiap 2 jam, inspeksi APAR/APAB, sumur pantau & oil catcher, pelaporan insiden / near miss, pengajuan petty cash' },
   { key: 'cs', label: 'Cleaning Service', desc: 'Satu-satunya pengisi checklist housekeeping harian; dashboard CS (progres & kepatuhan housekeeping, petty cash CS, laporan kejadian), pelaporan insiden / near miss, pengajuan petty cash' },
-  { key: 'operator', label: 'Operator', desc: 'Absensi (GPS dalam radius SPBU), jadwal shift, pelaporan insiden / near miss, stop penyaluran, WBS' },
+  { key: 'operator', label: 'Operator', desc: 'Absensi (GPS dalam radius SPBU), jadwal shift, kasir POS pelumas & LPG, pelaporan insiden / near miss, stop penyaluran, WBS' },
   { key: 'admin', label: 'Admin / Cashier', desc: 'Finance: persetujuan 1 petty cash, realisasi petty cash (pilih akun COA, nota, bayar reimburse, voucher realisasi), pengajuan petty cash, laporan stock opname (BA bulanan)' },
 ]
 
@@ -137,7 +137,7 @@ const AKSES: Record<Exclude<Role, 'abh'>, string[]> = {
   ],
   security: ['/', '/laporan/bongkaran', '/laporan/lo', '/laporan/lo/', '/plan', '/plan/lo/', '/finance', '/finance/petty', '/finance/petty/pengajuan', '/finance/petty/pengajuan/', '/finance/petty/settlement/', '/input', '/totalizer', '/totalizer/', '/laporan/totalizer', '/gts', '/gts/', '/laporan/gts', '/apar', '/apar/inspeksi', '/apar/inspeksi/', '/apar/unit/', '/ops', '/ops/', '/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
   admin: ['/', '/finance', '/finance/', '/laporan/totalizer', '/laporan/so', '/laporan/so/', '/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
-  operator: ['/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
+  operator: ['/finance', '/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
   cs: ['/', '/finance', '/finance/petty', '/finance/petty/pengajuan', '/finance/petty/pengajuan/', '/finance/petty/settlement/', '/input', '/ops', '/ops/', '/lapor', '/insiden/baru', '/insiden/baru/', '/laporan/insiden', '/laporan/insiden/', '/laporan/henti', '/profil', '/profil/sandi'],
 }
 
@@ -158,6 +158,10 @@ export function bolehBuka(role: Role, path: string) {
   if (path === '/performa') return true
   // Asesmen SOP & 360 feedback: semua peran (ABH melihat rekap).
   if (path === '/asesmen' || path === '/feedback') return true
+  // NFR: POS pelumas/LPG untuk kasir; sales BOS & izin tenant untuk ABH, pengawas, admin (sales juga kepala shift).
+  if (path === '/nfr/pos') return ['pengawas', 'kashift', 'admin', 'operator'].includes(role)
+  if (path === '/nfr/sales') return ['pengawas', 'kashift', 'admin'].includes(role)
+  if (path === '/nfr/izin') return ['pengawas', 'admin'].includes(role)
   if (path === '/absen/rekap') return ['pengawas', 'kashift', 'admin'].includes(role)
   if (path === '/absen/pengaturan') return role === 'pengawas'
   // Stop penyaluran & riwayatnya: semua anggota dapat melapor, menindaklanjuti, dan menutup.

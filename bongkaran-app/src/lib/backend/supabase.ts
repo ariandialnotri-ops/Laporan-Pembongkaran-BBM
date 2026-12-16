@@ -447,6 +447,11 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
         if (error) throw new Error(/duplicate|unique/i.test(error.message) ? 'Asesmen bulan ini sudah dikerjakan.' : translateError(error.message))
         return
       }
+      // Transaksi POS baru (updatedAt 0): insert biasa; kasir tidak punya hak ubah yang dibutuhkan upsert.
+      if (jenis === 'nfr_trx' && !rec.updatedAt) {
+        check(await sb.from('bbm_nfr_trx').insert({ spbu_id: aktif(), id: rec.id, tanggal: rec.tanggal, shift: rec.shift, data: rec.data }))
+        return
+      }
       check(await sb.from(TABEL_CATATAN[jenis]).upsert({ spbu_id: aktif(), id: rec.id, tanggal: rec.tanggal, shift: rec.shift, data: rec.data }))
     },
     async deleteCatatan(jenis, id) {

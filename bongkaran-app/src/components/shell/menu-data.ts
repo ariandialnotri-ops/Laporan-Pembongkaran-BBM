@@ -44,6 +44,9 @@ import { Presentation,
   type LucideIcon,
   ClipboardCheck,
   MessagesSquare,
+  ShoppingCart,
+  ChartColumn,
+  FileClock,
 } from 'lucide-react'
 import { useStokShift } from '@/components/bongkaran/stok-gate'
 import type { NamaIlustrasi } from '@/components/ui/ikon-ilustrasi'
@@ -390,7 +393,7 @@ export function useMenu(): GrupMenu[] {
       label: 'Finance',
       href: '/finance',
       icon: Wallet,
-      desc: 'Closing shift (setoran tepat), petty cash / pengajuan anggaran: pengajuan, settlement, realisasi dengan akun COA dan voucher',
+      desc: 'Closing shift (setoran tepat), petty cash / pengajuan anggaran, POS & sales NFR (pelumas, LPG), izin tenant & BAK',
       items: [
         {
           to: '/finance/closing', ilustrasi: 'closing' as const,
@@ -407,6 +410,30 @@ export function useMenu(): GrupMenu[] {
           title: namaModulPetty(app.role),
           desc: app.role === 'abh' ? 'Persetujuan akhir pengajuan pengadaan & reimburse' : 'Pengajuan pengadaan barang/jasa atau reimburse, lalu Create Settlement (struk & foto barang)',
           status: 'Persetujuan Admin/Cashier lalu ABH',
+        },
+        {
+          to: '/nfr/pos',
+          path: '/nfr/pos',
+          icon: ShoppingCart,
+          title: 'POS Pelumas & LPG',
+          desc: 'Kasir penjualan tunai pelumas & LPG, stok, penerimaan barang, stock opname',
+          status: 'Stok berkurang otomatis tiap penjualan',
+        },
+        {
+          to: '/nfr/sales',
+          path: '/nfr/sales',
+          icon: ChartColumn,
+          title: 'Sales NFR',
+          desc: 'Unggah sales dari BOS (Excel/CSV), rekap harian, mingguan, bulanan & produk terlaris',
+          status: 'Data BOS & POS aplikasi',
+        },
+        {
+          to: '/nfr/izin',
+          path: '/nfr/izin',
+          icon: FileClock,
+          title: 'Izin Tenant & BAK',
+          desc: 'Masa berlaku izin prinsip tenant NFR & BAK, status dan progres pengajuan perpanjangan',
+          status: 'Pengingat email H-90, H-60, H-30',
         },
         ...(['admin', 'abh'].includes(app.role)
           ? [

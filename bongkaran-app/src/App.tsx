@@ -20,6 +20,9 @@ import { Login, NotMember, SessionState } from '@/pages/Login'
 // Halaman selain Dashboard & menu Input dimuat saat dibuka, agar pembukaan awal ringan.
 const Performa = lazy(() => import('@/pages/Performa'))
 const Asesmen = lazy(() => import('@/pages/Asesmen'))
+const NfrPos = lazy(() => import('@/pages/NfrPos'))
+const NfrSales = lazy(() => import('@/pages/NfrSales'))
+const IzinTenant = lazy(() => import('@/pages/IzinTenant'))
 const Feedback360 = lazy(() => import('@/pages/Feedback360'))
 const BriefingMenu = lazy(() => import('@/pages/Briefing').then((m) => ({ default: m.BriefingMenu })))
 const BriefingForm = lazy(() => import('@/pages/Briefing').then((m) => ({ default: m.BriefingForm })))
@@ -249,6 +252,9 @@ function Gate() {
           <Route path="/personil" element={<PersonilMenu />} />
           <Route path="/performa" element={<Performa />} />
           <Route path="/asesmen" element={<Asesmen />} />
+          <Route path="/nfr/pos" element={<NfrPos />} />
+          <Route path="/nfr/sales" element={<NfrSales />} />
+          <Route path="/nfr/izin" element={<IzinTenant />} />
           <Route path="/feedback" element={<Feedback360 />} />
           <Route path="/briefing" element={<BriefingMenu />} />
           <Route path="/briefing/:id" element={<BriefingForm />} />
