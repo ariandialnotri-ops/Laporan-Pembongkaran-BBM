@@ -110,11 +110,13 @@ export function FormInput() {
                 <KartuPilih
                   key={r.id}
                   to={`/input/${r.id}`}
-                  status={st}
+                  status={r.persetujuan?.kembali ? 'terlewat' : st}
                   judul={<span className="tabular">{r.nopol || 'MT baru'}</span>}
                   sub={`${r.grupMt ? 'Paralel · ' : ''}${r.produk || 'Produk belum dipilih'}, ${formatTanggalIso(r.tanggal)} ${r.jam}`}
                   keterangan={
-                    r.densityAnomaly
+                    r.persetujuan?.kembali
+                      ? `Dikembalikan ${r.persetujuan.kembali.peran === 'abh' ? 'ABH' : 'Pengawas'}: ${r.persetujuan.kembali.alasan}`
+                      : r.densityAnomaly
                       ? 'Anomali density'
                       : `${st === 'terlewat' ? 'Belum diselesaikan · ' : ''}Tahap ${Math.min(r.doneCount + 1, STEPS.length)}/${STEPS.length}`
                   }

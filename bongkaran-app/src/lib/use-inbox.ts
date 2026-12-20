@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { menungguPeran, statusBa } from '@/lib/persetujuan'
 import { useMenu } from '@/components/shell/menu-data'
 import { statusKedaluwarsa } from '@/lib/apar'
 import { useApp } from '@/lib/app-state'
@@ -84,7 +85,7 @@ export function useInbox(): ItemInbox[] {
 /** Grup Inbox untuk semua yang menunggu persetujuan, paraf, atau tanda tangan PIC. */
 export const GRUP_PERSETUJUAN = 'Persetujuan & Paraf'
 /** Penanda tangan Berita Acara bongkaran per peran. */
-const TTD_PERAN: Partial<Record<string, SignerKey>> = { kashift: 'penerima', security: 'security', pengawas: 'pengawas', abh: 'abh' }
+const TTD_PERAN: Partial<Record<string, SignerKey>> = { kashift: 'penerima', security: 'security' }
 
 /**
  * Persetujuan & paraf yang menunggu pengguna ini (PIC): persetujuan 1 Admin/Cashier & persetujuan akhir ABH
@@ -110,6 +111,37 @@ function inboxPersetujuan(app: ReturnType<typeof useApp>, petty: PettyRecord[]):
   if (role === 'admin' || role === 'abh')
     tambah('realisasi', 'Realisasi petty cash', petty.filter((r) => r.status === 'Disetujui' && !r.data.realisasi && !perluSettlement(r)), '/finance/petty/realisasi', (r) => `${r.no} ${r.data.uraian}${jenisPetty(r) === 'reimburse' ? ' (reimburse)' : ''}`)
   // Tanda tangan Berita Acara bongkaran yang menunggu peran ini.
+  // Pengawas/ABH: kartu Persetujuan BA (bukan form bongkaran), berurutan pengawas lalu ABH.
+  const giliran = app.reports.filter((r) => menungguPeran(r, role))
+  if (giliran.length)
+    out.push({
+      id: 'persetujuan-ba',
+      jenis: 'tugas',
+      judul: `Persetujuan BA bongkaran (${giliran.length})`,
+      detail:
+        giliran
+          .slice(0, 2)
+          .map((r) => `${r.noBA ? `BA ${r.noBA} · ` : ''}${r.produk} ${r.nopol || ''} ${r.tanggal}${r.status === 'anomali' ? ' (anomali)' : ''}`)
+          .join('; ') + (giliran.length > 2 ? ` +${giliran.length - 2} lainnya` : ''),
+      to: giliran.length === 1 ? `/persetujuan/ba/${encodeURIComponent(giliran[0].id)}` : '/persetujuan/ba',
+      grup: GRUP_PERSETUJUAN,
+      tingkat: 'tugas',
+    })
+  // Kepala shift: BA yang dikembalikan pengawas/ABH untuk revisi.
+  if (role === 'kashift' || role === 'pengawas') {
+    const kembali = app.reports.filter((r) => statusBa(r) === 'dikembalikan')
+    if (kembali.length)
+      out.push({
+        id: 'ba-kembali',
+        jenis: 'tugas',
+        judul: `BA bongkaran dikembalikan, perlu revisi (${kembali.length})`,
+        detail: kembali.slice(0, 2).map((r) => `${r.produk} ${r.nopol || ''}: ${r.persetujuan?.kembali?.alasan ?? ''}`).join('; '),
+        to: kembali.length === 1 ? `/input/${encodeURIComponent(kembali[0].id)}` : '/input/bongkar',
+        grup: GRUP_PERSETUJUAN,
+        tingkat: 'tugas',
+      })
+  }
+  // Tanda tangan lapangan (kepala shift, security) yang belum ada pada BA lama.
   const ttd = role ? TTD_PERAN[role] : undefined
   if (ttd) {
     const ba = app.reports.filter((r) => r.status !== 'draft' && r.ttdKurang?.includes(ttd))

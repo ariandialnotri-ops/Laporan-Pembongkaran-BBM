@@ -62,6 +62,7 @@ import { namaModulPetty } from '@/lib/petty'
 import { loStatus, planBesokKurang } from '@/lib/plan'
 import { sampleMenunggu } from '@/lib/sample'
 import { sudahClosing } from '@/lib/sop'
+import { menungguPeran } from '@/lib/persetujuan'
 import { shiftLabel } from '@/lib/shift'
 import { takarStatus } from '@/lib/takar'
 
@@ -127,7 +128,8 @@ export function useMenu(): GrupMenu[] {
   const insidenTerbuka = app.daily.filter((d) => d.kind === 'insiden' && d.data.jenis !== 'henti' && d.data.status !== 'selesai').length
   const hentiAktif = semuaHenti(app.daily, app.reports, app.settings).filter((x) => !x.h.selesai)
   const baBulan = app.reports.filter((r) => r.status !== 'draft' && r.tanggal >= bulan)
-  const ttdKurang = baBulan.filter((r) => r.ttdKurang?.length).length
+  const ttdKurang = baBulan.filter((r) => !sudahClosing(r)).length
+  const baSaya = app.reports.filter((r) => menungguPeran(r, app.role)).length
   const aparTerakhir = app.daily.filter((d): d is AparRecord => d.kind === 'apar' && !!d.data.selesaiAt).sort((a, b) => b.tanggal.localeCompare(a.tanggal))[0]
   const temuanApar = aparTerakhir ? aparTerakhir.data.units.filter((u) => hasilCek(u).temuan.length).length : 0
 
@@ -465,9 +467,17 @@ export function useMenu(): GrupMenu[] {
           path: '/laporan/ba',
           icon: BookOpenCheck,
           title: 'Berita Acara',
-          desc: 'BA pembongkaran dan tanda tangan',
-          status: ttdKurang ? `${ttdKurang} menunggu tanda tangan` : `${baBulan.length} BA bulan ini`,
-          badge: ttdKurang,
+          desc: 'BA pembongkaran: unduh dan status persetujuan',
+          status: ttdKurang ? `${ttdKurang} belum closed bulan ini` : `${baBulan.length} BA bulan ini`,
+        },
+        {
+          to: '/persetujuan/ba',
+          path: '/persetujuan/ba',
+          icon: ClipboardCheck,
+          title: 'Persetujuan BA',
+          desc: 'Verifikasi Pengawas & persetujuan ABH, tanda tangan lalu submit',
+          status: baSaya ? `${baSaya} menunggu tanda tangan Anda` : 'Tidak ada yang menunggu',
+          badge: baSaya,
         },
       ],
     },

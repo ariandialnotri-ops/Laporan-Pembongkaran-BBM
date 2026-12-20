@@ -13,6 +13,7 @@ import { useApp } from '@/lib/app-state'
 import { formatTanggalIso } from '@/lib/date'
 import { formatNumber, formatSigned } from '@/lib/format'
 import { formatDurasi, slaOf } from '@/lib/sla'
+import { labelStatusBa, statusBa } from '@/lib/persetujuan'
 import { lamaProses, PRODUK_OPTIONS, STEPS, sudahClosing, type ReportSummary } from '@/lib/sop'
 import { cn } from '@/lib/utils'
 
@@ -29,13 +30,12 @@ function progress(r: ReportSummary) {
   if (r.status === 'draft') return `Tahap ${Math.min(r.doneCount + 1, STEPS.length)} dari ${STEPS.length}`
   if (r.status === 'anomali') return 'Tindak lanjut anomali'
   if (!r.sample2Jam) return 'Menunggu uji pasca penerimaan'
-  if (!sudahClosing(r)) return 'Menunggu tanda tangan'
-  if (r.ttdKurang?.length) return 'Menunggu tanda tangan'
-  return 'Closing'
+  if (!sudahClosing(r)) return statusBa(r) === 'menunggu-abh' ? 'Menunggu persetujuan ABH' : 'Menunggu verifikasi Pengawas'
+  return 'Closed'
 }
 
-/** Status: selesai/anomali baru menjadi Closing setelah ditandatangani kepala shift, security & supir. */
-const statusLaporan = (r: ReportSummary) => (r.status === 'draft' ? 'Berjalan' : sudahClosing(r) ? (r.status === 'anomali' ? 'Closing (anomali)' : 'Closing') : r.status === 'anomali' ? 'Anomali · belum closing' : 'Selesai · belum closing')
+/** Status: selesai/anomali baru menjadi Closed setelah Pengawas dan ABH tanda tangan & submit. */
+const statusLaporan = labelStatusBa
 
 type Row = ReportSummary & { sla: { permintaan: number | null; perjalanan: number | null } }
 

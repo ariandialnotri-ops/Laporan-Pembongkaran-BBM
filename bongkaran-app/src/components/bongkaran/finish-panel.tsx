@@ -9,6 +9,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
+import { PillStatusBa, ProgresPersetujuan } from '@/components/bongkaran/progres-persetujuan'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
@@ -16,7 +17,7 @@ import { formatTanggalIso } from '@/lib/date'
 import { formatLiter, formatNumber, formatSigned, parseAngka } from '@/lib/format'
 import { shiftLabel } from '@/lib/shift'
 import { formatDurasi } from '@/lib/sla'
-import { effectiveRules, lamaProses, suggestNoBA, TTD_CLOSING, type Evaluation, type Report, type ReportData, type ReportStatus, type Settings } from '@/lib/sop'
+import { effectiveRules, lamaProses, suggestNoBA, type Evaluation, type Report, type ReportData, type ReportStatus, type Settings } from '@/lib/sop'
 import { cn } from '@/lib/utils'
 
 /** Pilihan format unduhan Berita Acara (dropdown). PDF BA saja & PDF + foto memakai ikon yang sama. */
@@ -84,7 +85,6 @@ export function FinishPanel({
   const x = evaluation.derived
   const anomaly = evaluation.densityAnomaly || report.status === 'anomali'
   const finished = report.status !== 'draft'
-  const closing = finished && TTD_CLOSING.every((k) => d.ttd?.[k]?.img)
   const densityOk = x.densityResults.length > 0 && x.densityResults.every((r) => r.ok)
   const rules = effectiveRules(settings.rules)
   const lewat = (v: number | null, batas: number) => v !== null && Math.abs(v) > batas
@@ -107,7 +107,7 @@ export function FinishPanel({
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <div className="flex items-center justify-between gap-2">
           <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Selesaikan bongkaran</span>
-          {finished && (closing ? <Pill tone="success">Closing</Pill> : <Pill tone="neutral">Belum closing</Pill>)}
+          {finished && <PillStatusBa report={report} />}
           {report.status === 'anomali' && <Pill tone="error">Anomali</Pill>}
           {!finished && <Pill>Belum ditutup</Pill>}
         </div>
@@ -200,10 +200,16 @@ export function FinishPanel({
         </fieldset>
       </GlassCard>
 
+      {(finished || d.persetujuan?.kembali?.length) && (
+        <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
+          <ProgresPersetujuan report={report} />
+        </GlassCard>
+      )}
+
       {!finished ? (
         <Button size="lg" variant={anomaly ? 'danger' : 'primary'} className="w-full" onClick={() => onFinish(anomaly ? 'anomali' : 'selesai')}>
           {anomaly ? <TriangleAlert aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
-          {anomaly ? 'Tutup sebagai anomali' : 'Selesaikan & buat Berita Acara'}
+          {anomaly ? 'Tutup sebagai anomali & kirim ke Pengawas' : 'Selesaikan & kirim ke Pengawas'}
         </Button>
       ) : (
         <>

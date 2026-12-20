@@ -31,6 +31,8 @@ const AnggotaBaru = lazy(() => import('@/pages/Anggota').then((m) => ({ default:
 const AnggotaDaftar = lazy(() => import('@/pages/Anggota').then((m) => ({ default: m.AnggotaDaftar })))
 const AnggotaSandi = lazy(() => import('@/pages/Anggota').then((m) => ({ default: m.AnggotaSandi })))
 const BeritaAcara = lazy(() => import('@/pages/BeritaAcara').then((m) => ({ default: m.BeritaAcara })))
+const DaftarPersetujuanBa = lazy(() => import('@/pages/PersetujuanBa').then((m) => ({ default: m.DaftarPersetujuanBa })))
+const DetailPersetujuanBa = lazy(() => import('@/pages/PersetujuanBa').then((m) => ({ default: m.DetailPersetujuanBa })))
 const UbahLo = lazy(() => import('@/pages/UbahLo').then((m) => ({ default: m.UbahLo })))
 const FormBongkar = lazy(() => import('@/pages/FormBongkar').then((m) => ({ default: m.FormBongkar })))
 const FormInput = lazy(() => import('@/pages/FormInput').then((m) => ({ default: m.FormInput })))
@@ -235,6 +237,8 @@ function Gate() {
           <Route path="/laporan/arsip" element={<ArsipFoto />} />
           <Route path="/laporan/persediaan" element={<Persediaan />} />
           <Route path="/laporan/ba" element={<BeritaAcara />} />
+          <Route path="/persetujuan/ba" element={<DaftarPersetujuanBa />} />
+          <Route path="/persetujuan/ba/:id" element={<DetailPersetujuanBa />} />
           <Route path="/laporan/bongkaran" element={<RiwayatBongkaran />} />
           {/* Tracking LO digabung ke Plan Pengiriman (/plan); alamat lama dialihkan. */}
           <Route path="/laporan/lo" element={<Navigate to="/plan" replace />} />

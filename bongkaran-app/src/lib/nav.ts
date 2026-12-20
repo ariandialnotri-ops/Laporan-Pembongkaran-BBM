@@ -68,6 +68,8 @@ const PAGES: { href: string; title: string; parent: string }[] = [
   { href: '/losses', title: 'Dashboard Losses', parent: '/delivery' },
   { href: '/laporan/persediaan', title: 'Catatan Persediaan BBM', parent: '/laporan/export' },
   { href: '/laporan/ba', title: 'Berita Acara', parent: '/laporan' },
+  { href: '/persetujuan/ba', title: 'Persetujuan BA', parent: '/laporan' },
+  { href: '/persetujuan/ba/:id', title: 'Persetujuan BA', parent: '/persetujuan/ba' },
   { href: '/laporan/bongkaran', title: 'Arsip Pembongkaran MT', parent: '/laporan/riwayat' },
   { href: '/laporan/lo', title: 'Tracking LO', parent: '/delivery' },
   { href: '/laporan/lo/', title: 'Detail LO', parent: '/plan' },

@@ -442,7 +442,7 @@ export function StepContent(props: StepProps) {
               />
             )}
           </Section>
-          {step.id === 'dip_after' && <SignersSection report={report} setData={setData} readOnly={props.readOnly} keys={['penerima', 'security', 'supir', 'pengawas', 'abh']} />}
+          {step.id === 'dip_after' && <SignersSection report={report} setData={setData} readOnly={props.readOnly} keys={['penerima', 'security', 'supir']} />}
         </>
       )
     }
@@ -1169,7 +1169,7 @@ export function SignersSection({
       <div className="flex flex-col">
         <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">{title}</span>
         <span className="text-body-sm text-on-surface-variant">
-          {bolehTtd ? 'Kepala shift, security, dan supir MT wajib. Pengawas dan ABH opsional.' : 'Hanya pengawas dan ABH yang dapat menandatangani di sini.'}
+          {bolehTtd ? 'Kepala shift, security, dan supir MT wajib. Pengawas dan ABH menandatangani di halaman Persetujuan BA setelah bongkaran selesai.' : 'Tanda tangan hanya dapat dilihat.'}
         </span>
       </div>
       {SIGNERS.filter((s) => keys.includes(s.key)).map((s) => {

@@ -78,12 +78,29 @@ export interface Signature {
   at: string
 }
 
+export interface SubmitPersetujuan {
+  nama: string
+  at: string
+  catatan?: string
+}
+export interface KembaliBa {
+  peran: 'pengawas' | 'abh'
+  nama: string
+  alasan: string
+  at: string
+}
+export interface PersetujuanBa {
+  pengawas?: SubmitPersetujuan
+  abh?: SubmitPersetujuan
+  kembali?: KembaliBa[]
+}
+
 export const SIGNERS: { key: SignerKey; label: string; wajib: boolean }[] = [
   { key: 'penerima', label: 'Kepala Shift', wajib: true },
   { key: 'security', label: 'Security', wajib: true },
   { key: 'supir', label: 'Supir Tangki', wajib: true },
-  { key: 'pengawas', label: 'Pengawas', wajib: false },
-  { key: 'abh', label: 'Area Business Head', wajib: false },
+  { key: 'pengawas', label: 'Pengawas', wajib: true },
+  { key: 'abh', label: 'Area Business Head', wajib: true },
 ]
 
 export interface ReportData {
@@ -143,6 +160,8 @@ export interface ReportData {
   totalisator: Totalisator[]
   dipAfterMm: string
   ttd: Partial<Record<SignerKey, Signature>>
+  /** Persetujuan BA oleh pengawas & ABH (halaman Persetujuan BA) dan riwayat pengembalian ke kepala shift. */
+  persetujuan?: PersetujuanBa
   /** Uji kualitas pasca penerimaan: sampel tangki pendam setelah bongkar selesai (jam diatur petugas). */
   sample2Jam?: Sample2Jam | null
   noBA: string
@@ -283,6 +302,8 @@ export interface ReportSummary {
   noBA?: string
   /** Penanda tangan yang belum tanda tangan. */
   ttdKurang?: SignerKey[]
+  /** Ringkasan persetujuan BA: waktu submit pengawas/ABH dan pengembalian terakhir. */
+  persetujuan?: { pengawasAt?: string; abhAt?: string; kembali?: KembaliBa }
   sample2Jam?: { tanggal: string; jam: string; d15: number | null; selisih: number | null; ok: boolean | null } | null
   /** Untuk kartu kaleng sample: penerima/petugas uji, nomor kompartemen yang diuji, hasil uji air. */
   petugas?: string
@@ -302,16 +323,17 @@ export interface ReportSummary {
   finishedAt?: number | null
 }
 
-/** Penanda tangan yang menutup (closing) laporan bongkaran: kepala shift (penerima), security, supir MT. Pengawas & ABH opsional, boleh menyusul setelah closing. */
+/** Tanda tangan lapangan di form bongkaran: kepala shift (penerima), security, supir MT. */
 export const TTD_CLOSING: SignerKey[] = ['penerima', 'security', 'supir']
+/** Tanda tangan persetujuan di halaman Persetujuan BA, berurutan: pengawas lalu ABH. */
+export const TTD_PERSETUJUAN: SignerKey[] = ['pengawas', 'abh']
 
 /**
- * Laporan bongkaran berstatus Closing: sudah selesai/anomali DAN sudah ditandatangani kepala shift, security, dan supir MT.
- * Tanpa catatan tanda tangan (`ttdKurang`) laporan TIDAK dianggap closing. Export BA tetap bisa sebelum closing
- * (mis. oleh kepala shift).
+ * Laporan bongkaran berstatus Closed: sudah selesai/anomali DAN sudah disubmit (ditandatangani) pengawas dan ABH.
+ * Tanpa catatan tanda tangan (`ttdKurang`) laporan TIDAK dianggap closed.
  */
 export function sudahClosing(r: Pick<ReportSummary, 'status' | 'ttdKurang'>) {
-  return r.status !== 'draft' && Array.isArray(r.ttdKurang) && !r.ttdKurang.some((k) => TTD_CLOSING.includes(k))
+  return r.status !== 'draft' && Array.isArray(r.ttdKurang) && !r.ttdKurang.some((k) => TTD_PERSETUJUAN.includes(k))
 }
 
 /** Lama proses input bongkaran (menit) dari mulai tahap 1 sampai ditutup; draf dihitung sampai `sekarang`. */
@@ -1003,7 +1025,7 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       break
     case 'dip_after':
       if (num(d.dipAfterMm) === null) issues.push('Isi ketinggian dipping tangki pendam (mm)')
-      for (const s of SIGNERS.filter((s) => s.wajib)) {
+      for (const s of SIGNERS.filter((s) => TTD_CLOSING.includes(s.key))) {
         const t = d.ttd?.[s.key]
         // Nama supir mengikuti nama driver di dokumen LO bila belum diubah.
         if (!has(t?.nama || (s.key === 'supir' ? d.namaDriver : ''))) issues.push(`Isi nama ${s.label.toLowerCase()}`)
@@ -1154,6 +1176,9 @@ export function summarize(report: Report, ev: Evaluation): ReportSummary {
     jamKeluar: d.jamKeluar,
     noBA: d.noBA,
     ttdKurang: SIGNERS.filter((s) => !d.ttd?.[s.key]?.img).map((s) => s.key),
+    persetujuan: d.persetujuan
+      ? { pengawasAt: d.persetujuan.pengawas?.at, abhAt: d.persetujuan.abh?.at, kembali: d.persetujuan.kembali?.[d.persetujuan.kembali.length - 1] }
+      : undefined,
     sample2Jam:
       d.sample2Jam && x.sample2Jam
         ? { tanggal: d.sample2Jam.tanggal, jam: d.sample2Jam.jam, d15: x.sample2Jam.d15?.value ?? null, selisih: x.sample2Jam.selisih, ok: x.sample2Jam.ok }

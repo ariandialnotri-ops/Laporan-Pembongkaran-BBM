@@ -8,7 +8,8 @@ import { Pill } from '@/components/ui/pill'
 import { useApp } from '@/lib/app-state'
 import { formatTanggalIso } from '@/lib/date'
 import { formatNumber } from '@/lib/format'
-import { SIGNERS, sudahClosing, type ReportStatus, type ReportSummary } from '@/lib/sop'
+import { labelStatusBa, statusBa, TONE_STATUS_BA } from '@/lib/persetujuan'
+import { SIGNERS, type ReportStatus, type ReportSummary } from '@/lib/sop'
 import { cn } from '@/lib/utils'
 
 const STATUS: Record<ReportStatus, { text: string; tone: 'primary' | 'error' | 'neutral'; icon: typeof CircleCheck }> = {
@@ -40,14 +41,12 @@ const COLS: Col<ReportSummary>[] = [
   {
     header: 'Status',
     cell: (r) => {
-      const s = STATUS[r.status]
-      const Icon = s.icon
-      // Closing bila kepala shift, security & supir sudah tanda tangan.
-      const closing = sudahClosing(r)
+      const Icon = STATUS[r.status].icon
+      // Closed bila Pengawas dan ABH sudah tanda tangan & submit di Persetujuan BA.
       return (
-        <Pill tone={s.tone}>
+        <Pill tone={TONE_STATUS_BA[statusBa(r)]}>
           <Icon aria-hidden="true" />
-          {r.status === 'draft' ? s.text : closing ? (r.status === 'anomali' ? 'Anomali · Closing' : 'Closing') : `${s.text} · belum closing`}
+          {labelStatusBa(r)}
         </Pill>
       )
     },
@@ -55,7 +54,7 @@ const COLS: Col<ReportSummary>[] = [
   },
 ]
 
-/** Laporan > Berita Acara: buka untuk tanda tangan pengawas/ABH atau unduh Excel, PDF, JPG. */
+/** Laporan > Berita Acara: status persetujuan dan unduh Excel, PDF, JPG. Tanda tangan pengawas/ABH di Persetujuan BA. */
 export function BeritaAcara() {
   const app = useApp()
   const [filter, setFilter] = useState<Filter>('semua')
@@ -93,7 +92,7 @@ export function BeritaAcara() {
         </div>
       </GlassCard>
       <div className="animate-entrance-2">
-        <RecordTable title="Berita Acara" rows={rows} total={app.reports.length} cols={COLS} rowKey={(r) => r.id} to={(r) => `/input/${r.id}`} empty="Tidak ada Berita Acara pada rentang tanggal dan status ini." />
+        <RecordTable title="Berita Acara" rows={rows} total={app.reports.length} cols={COLS} rowKey={(r) => r.id} to={(r) => (r.status !== 'draft' && (app.role === 'pengawas' || app.role === 'abh') ? `/persetujuan/ba/${encodeURIComponent(r.id)}` : `/input/${r.id}`)} empty="Tidak ada Berita Acara pada rentang tanggal dan status ini." />
       </div>
     </div>
   )

@@ -2,54 +2,51 @@ import { useState, type ReactNode } from 'react'
 import { CircleCheck, Clock, PenLine, RotateCcw, TriangleAlert } from 'lucide-react'
 import type { ExportKind } from '@/lib/report/export'
 import { UnduhBaKartu, WaKartu } from '@/components/bongkaran/finish-panel'
-import { SignersSection } from '@/components/bongkaran/sop-steps'
+import { ProgresPersetujuan } from '@/components/bongkaran/progres-persetujuan'
 import { TandaRevisi } from '@/components/ui/tanda-revisi'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
-import { useApp } from '@/lib/app-state'
 import { formatTanggalIso } from '@/lib/date'
 import { formatDensity, formatLiter, formatNumber, formatSigned, parseAngka } from '@/lib/format'
 import { shiftLabel } from '@/lib/shift'
 import { formatDurasi } from '@/lib/sla'
-import { durasiTahap, effectiveRules, labelDurasi, lamaProses, SIGNERS, STEPS, TTD_CLOSING, type Evaluation, type Photo, type Report, type ReportData, type Settings } from '@/lib/sop'
+import { durasiTahap, effectiveRules, labelDurasi, lamaProses, SIGNERS, STEPS, type Evaluation, type Photo, type Report, type ReportData, type Settings } from '@/lib/sop'
 import { cn } from '@/lib/utils'
 
 /**
  * Ringkasan bongkaran yang sudah selesai: semua data dan hasil hitung dalam satu halaman baca
- * (bukan tahapan form). Pengawas & ABH tetap dapat menandatangani dari sini (opsional).
+ * (bukan tahapan form). Tanda tangan Pengawas & ABH dilakukan di halaman Persetujuan BA.
  */
 export function RingkasanBongkaran({
   report,
   evaluation,
   settings,
-  setData,
   srcOf,
   onReopen,
   onExport,
   generating,
   waText,
+  tanpaTombolPersetujuan,
 }: {
+  tanpaTombolPersetujuan?: boolean
   report: Report
   evaluation: Evaluation
   settings: Settings
-  setData: (patch: Partial<ReportData>) => void
+  /** Tidak dipakai lagi (tanda tangan pengawas/ABH pindah ke Persetujuan BA). */
+  setData?: (patch: Partial<ReportData>) => void
   srcOf: (p: Photo) => string | undefined
   onReopen?: () => void
   onExport: (kind: ExportKind) => void
   generating: ExportKind | null
   waText: string
 }) {
-  const app = useApp()
   const d = report.data
   const x = evaluation.derived
   const rules = effectiveRules(settings.rules)
   const [sekarang] = useState(() => Date.now())
   const lama = lamaProses({ createdAt: report.createdAt, finishedAt: report.finishedAt, status: report.status }, sekarang)
   const anomali = report.status === 'anomali'
-  const kurang = TTD_CLOSING.filter((k) => !d.ttd?.[k]?.img)
-  const closing = kurang.length === 0
-  const opsionalKosong = (['pengawas', 'abh'] as const).filter((k) => !d.ttd?.[k]?.img)
-  const bolehTtd = ['abh', 'pengawas'].includes(app.role ?? '')
+  const closing = !!d.ttd?.pengawas?.img && !!d.ttd?.abh?.img
 
   const liter = (v: number | null, dig = 0) => (v !== null ? formatLiter(v, dig) : '-')
   const mm = (v: string) => {
@@ -73,7 +70,7 @@ export function RingkasanBongkaran({
             )}
           >
             {anomali ? <TriangleAlert aria-hidden="true" className="size-4" /> : <CircleCheck aria-hidden="true" className="size-4" />}
-            {anomali ? 'Anomali' : closing ? 'Closed' : 'Menunggu tanda tangan'}
+            {anomali ? (closing ? 'Anomali · Closed' : 'Anomali') : closing ? 'Closed' : 'Menunggu persetujuan'}
           </span>
           {d.noBA && <span className="tabular text-body-sm text-on-surface-variant">BA {d.noBA}</span>}
         </div>
@@ -91,9 +88,9 @@ export function RingkasanBongkaran({
             <span className="tabular text-body-md font-bold text-on-surface">{formatDurasi(lama)}</span>
           </div>
         )}
-        {!closing && !anomali && (
-          <p className="text-body-sm text-amber-900">Belum ada tanda tangan {kurang.map((k) => SIGNERS.find((s) => s.key === k)?.label.toLowerCase()).join(', ')}.</p>
-        )}
+        <div className="rounded-lg bg-surface-container-low p-space-sm">
+          <ProgresPersetujuan report={report} tanpaTombol={tanpaTombolPersetujuan} />
+        </div>
       </GlassCard>
 
       {/* Hasil utama */}
@@ -243,13 +240,12 @@ export function RingkasanBongkaran({
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="text-body-md font-semibold text-on-surface">
                     {s.label}
-                    {!s.wajib && <span className="font-normal text-on-surface-variant"> (opsional)</span>}
                   </span>
-                  <span className="truncate text-body-sm text-on-surface-variant">{t?.img ? t.nama || '-' : 'Belum tanda tangan'}</span>
+                  <span className="truncate text-body-sm text-on-surface-variant">{t?.img ? t.nama || '-' : s.key === 'pengawas' || s.key === 'abh' ? 'Belum · melalui Persetujuan BA' : 'Belum tanda tangan'}</span>
                 </div>
                 {t?.img ? (
                   <img src={t.img} alt={`Tanda tangan ${s.label}`} className="h-12 w-28 shrink-0 rounded-md bg-white object-contain ring-1 ring-outline-variant/60" />
-                ) : (
+                ) : s.key === 'pengawas' || s.key === 'abh' ? null : (
                   <PenLine aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant/60" />
                 )}
               </div>
@@ -258,9 +254,6 @@ export function RingkasanBongkaran({
         </div>
       </Kartu>
 
-      {bolehTtd && opsionalKosong.length > 0 && (
-        <SignersSection report={report} setData={setData} readOnly bolehTtd keys={opsionalKosong} title="Tanda tangan Anda" />
-      )}
 
       {fotoSemua.length > 0 && (
         <Kartu judul={`Foto evidence (${fotoSemua.reduce((n, p) => n + p.foto.length, 0)})`}>

@@ -347,10 +347,6 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
     }))
     setKeRiwayat(true)
   }
-  const reopen = async () => {
-    if (!(await konfirmasi({ jenis: 'ubah', judul: 'Ubah data bongkaran?', pesan: <>Laporan dibuka kembali untuk koreksi dan statusnya kembali menjadi <b>draft</b>. Berita Acara perlu ditandatangani ulang.</>, ya: 'Ya, buka & ubah' }))) return
-    setReport((prev) => ({ ...prev, status: 'draft', finishedAt: null, updatedAt: Date.now() }))
-  }
   const simpanSementara = async () => {
     setSementara('menyimpan')
     try {
@@ -471,7 +467,6 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
           settings={app.settings}
           setData={setData}
           srcOf={srcOf}
-          onReopen={report.status === 'anomali' && app.canManage ? reopen : undefined}
           onExport={(k) => void runExport(k)}
           generating={generating}
           waText={waText}
@@ -518,6 +513,22 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
         {app.backend.mode === 'local' && <Pill>Mode lokal</Pill>}
       </div>
 
+      {report.status === 'draft' && report.data.persetujuan?.kembali?.length ? (
+        (() => {
+          const k = report.data.persetujuan.kembali[report.data.persetujuan.kembali.length - 1]
+          return (
+            <div role="alert" className="flex items-start gap-space-sm rounded-lg bg-error-container/60 p-space-sm text-on-surface">
+              <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-error" />
+              <div className="flex min-w-0 flex-col">
+                <span className="text-body-md font-semibold">Dikembalikan {k.peran === 'abh' ? 'ABH' : 'Pengawas'} · perlu revisi</span>
+                <span className="text-body-sm">{k.alasan}</span>
+                <span className="text-body-sm text-on-surface-variant">Perbaiki data, lalu selesaikan lagi di tab Finish.</span>
+              </div>
+            </div>
+          )
+        })()
+      ) : null}
+
       <GrupMtPanel report={report} readOnly={readOnly} busy={tambahBusy} onTambah={() => void tambahParalel()} />
 
       {view === 'finish' ? (
@@ -528,7 +539,6 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
           readOnly={readOnly}
           setData={setData}
           onFinish={finish}
-          onReopen={report.status === 'anomali' && app.canManage ? reopen : undefined}
           onPdf={() => runExport('pdf')}
           onPdfBa={() => runExport('pdf-ba')}
           onJpg={() => runExport('jpg')}

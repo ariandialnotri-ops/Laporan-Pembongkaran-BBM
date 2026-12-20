@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { labelStatusBa, statusBa, TONE_STATUS_BA } from '@/lib/persetujuan'
 import { Link } from 'react-router-dom'
 import { CalendarClock, CalendarDays, ChevronRight, ClipboardCheck, HandCoins, Route, ScanEye, ShieldAlert, Sparkles, Truck } from 'lucide-react'
 import { Loading } from '@/components/bongkaran/load-state'
@@ -296,7 +297,7 @@ export function DashboardSecurity() {
                 {r.nopol || '-'} · LO {r.noLOs.join(', ') || '-'}
               </span>
             </span>
-            <Pill tone={r.status === 'draft' ? 'primary' : r.status === 'anomali' ? 'error' : 'success'}>{r.status === 'draft' ? 'Berjalan' : r.status === 'anomali' ? 'Anomali' : 'Selesai'}</Pill>
+            <Pill tone={TONE_STATUS_BA[statusBa(r)]}>{labelStatusBa(r)}</Pill>
           </div>
         ))}
         {!bongkar.length && <span className="text-body-sm text-on-surface-variant">Belum ada pembongkaran.</span>}
