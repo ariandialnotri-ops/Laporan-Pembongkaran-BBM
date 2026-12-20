@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, ChevronDown, ChevronRight, Target } from 'lucide-react'
+import { ArrowDownRight, ArrowRight, ArrowUpRight, ChevronDown, ChevronRight, CircleAlert, CircleCheck, CircleDashed, Minus, Target, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { KATEGORI } from '@/lib/warna-produk'
 import { buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { InfoPop } from '@/components/ui/info-pop'
@@ -22,15 +23,28 @@ import { useCatatan } from '@/lib/use-catatan'
 import { useOps } from '@/lib/use-ops'
 import { cn } from '@/lib/utils'
 
-const NADA: Record<StatusKpi, { titik: string; teks: string; label: string }> = {
-  ok: { titik: 'bg-emerald-500', teks: 'text-on-surface', label: 'Capai target' },
-  pengingat: { titik: 'bg-amber-400', teks: 'text-amber-800', label: 'Mendekati target' },
-  anomali: { titik: 'bg-error', teks: 'text-error', label: 'Di bawah target' },
-  kosong: { titik: 'bg-outline-variant', teks: 'text-on-surface-variant', label: 'Belum ada data' },
+/** Status KPI: selalu ikon + label (warna bukan satu-satunya penanda). Angka KPI tetap warna teks biasa. */
+const NADA: Record<StatusKpi, { warna: string; chip: string; label: string; ikon: LucideIcon }> = {
+  ok: { warna: '#3fae5f', chip: 'bg-emerald-50 text-emerald-800', label: 'Capai target', ikon: CircleCheck },
+  pengingat: { warna: '#e9a31b', chip: 'bg-amber-50 text-amber-800', label: 'Mendekati target', ikon: TriangleAlert },
+  anomali: { warna: '#b8312f', chip: 'bg-red-50 text-red-700', label: 'Di bawah target', ikon: CircleAlert },
+  kosong: { warna: '#c9d0dc', chip: 'bg-surface-container-high text-on-surface-variant', label: 'Belum ada data', ikon: CircleDashed },
+}
+const URUT_STATUS: StatusKpi[] = ['ok', 'pengingat', 'anomali', 'kosong']
+
+function ChipStatus({ s, ringkas }: { s: StatusKpi; ringkas?: boolean }) {
+  const n = NADA[s]
+  const Ikon = n.ikon
+  return (
+    <span className={cn('inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold', n.chip)}>
+      <Ikon aria-hidden="true" className="size-3" />
+      {ringkas ? n.label.replace(' target', '') : n.label}
+    </span>
+  )
 }
 
-/** Warna garis tren per status (palet status dataviz). */
-const WARNA_TREN: Record<StatusKpi, string> = { ok: '#0ca30c', pengingat: '#d99000', anomali: '#d03b3b', kosong: '#9aa0a6' }
+/** Target ringkas untuk kartu, mis. "100% (maks. 10:00)" → "100%". */
+const targetSingkat = (t: string) => t.replace(/\s*\(.*\)\s*$/, '')
 
 /** Bagi periode (sampai hari ini) menjadi ≤ 6 segmen berurutan untuk garis tren di kartu KPI. */
 function segmenPeriode(p: Periode, n = 6): Periode[] {
@@ -45,8 +59,8 @@ function segmenPeriode(p: Periode, n = 6): Periode[] {
   return out
 }
 
-/** Garis tren mini (area bergradasi + titik akhir) di pojok kanan bawah kartu KPI; dekoratif, nilai ada di teks. */
-function Sparkline({ seri, warna }: { seri: (number | null)[]; warna: string }) {
+/** Garis tren mini (garis 2 px + titik akhir) selebar kartu KPI; dekoratif, nilai ada di teks. */
+function Sparkline({ seri, warna = KATEGORI[0] }: { seri: (number | null)[]; warna?: string }) {
   const titik = seri.map((v, i) => ({ v, i })).filter((x): x is { v: number; i: number } => x.v !== null && Number.isFinite(x.v))
   if (!titik.length) return null
   // Satu titik data: garis datar (belum ada perubahan di dalam periode).
@@ -61,21 +75,15 @@ function Sparkline({ seri, warna }: { seri: (number | null)[]; warna: string }) 
   const x = (i: number) => 2 + (i / Math.max(1, seri.length - 1)) * (W - 6)
   const y = (v: number) => (max === min ? H / 2 : 3 + (1 - (v - min) / (max - min)) * (H - 8))
   const garis = titik.map((t, j) => `${j ? 'L' : 'M'}${x(t.i).toFixed(1)},${y(t.v).toFixed(1)}`).join(' ')
-  const area = `${garis} L${x(titik[titik.length - 1].i).toFixed(1)},${H} L${x(titik[0].i).toFixed(1)},${H} Z`
   const akhir = titik[titik.length - 1]
-  const id = `tren-${warna.slice(1)}`
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-7 w-3/5 shrink-0 overflow-visible" aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor={warna} stopOpacity={0.28} />
-          <stop offset="100%" stopColor={warna} stopOpacity={0} />
-        </linearGradient>
-      </defs>
-      <path d={area} fill={`url(#${id})`} />
-      <path d={garis} fill="none" stroke={warna} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      <circle cx={x(akhir.i)} cy={y(akhir.v)} r={3} fill="#fff" stroke={warna} strokeWidth={2} vectorEffect="non-scaling-stroke" />
-    </svg>
+    <span className="relative block h-7 w-full">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true">
+        <path d={garis} fill="none" stroke={warna} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      {/* Titik akhir di luar SVG agar tetap bulat (SVG direntang tanpa menjaga rasio). */}
+      <span aria-hidden="true" className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white" style={{ left: `${(x(akhir.i) / W) * 100}%`, top: `${(y(akhir.v) / H) * 100}%`, background: warna }} />
+    </span>
   )
 }
 
@@ -91,12 +99,16 @@ function delta(k: Kpi, lalu: Kpi | undefined) {
 function PilDelta({ k, lalu }: { k: Kpi; lalu?: Kpi }) {
   const x = delta(k, lalu)
   if (!x) return null
-  const Ikon = x.d >= 0 ? ArrowUpRight : ArrowDownLeft
+  const Ikon = x.d === 0 ? Minus : x.d > 0 ? ArrowUpRight : ArrowDownRight
+  const teks = x.d === 0 ? 'Tetap' : `${x.d > 0 ? '+' : '−'}${Math.abs(x.d).toLocaleString('id-ID')}${k.satuanDelta}`
   return (
-    <span className={cn('tabular inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-semibold', x.d === 0 ? 'bg-surface-container-high text-on-surface-variant' : x.baik ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>
+    <span
+      title="Dibanding periode sebelumnya"
+      aria-label={`${x.d === 0 ? 'Tetap' : x.baik ? 'Membaik' : 'Memburuk'} ${teks} dibanding periode sebelumnya`}
+      className={cn('tabular inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold', x.d === 0 ? 'bg-surface-container-high text-on-surface-variant' : x.baik ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700')}
+    >
       <Ikon aria-hidden="true" className="size-3" />
-      {Math.abs(x.d).toLocaleString('id-ID')}
-      {k.satuanDelta}
+      {teks}
     </span>
   )
 }
@@ -105,21 +117,50 @@ function PilDelta({ k, lalu }: { k: Kpi; lalu?: Kpi }) {
 function KartuKpi({ k, lalu, seri, onBuka }: { k: Kpi; lalu?: Kpi; seri: (number | null)[]; onBuka: () => void }) {
   const n = NADA[k.status]
   return (
-    <button type="button" onClick={onBuka} aria-label={`${k.label}: ${k.nilai}, target ${k.target}, ${n.label}`} className="flex min-h-28 flex-col gap-1 rounded-lg border border-outline-variant/40 bg-surface-container-lowest p-space-sm text-left shadow-sm active:scale-[0.98]">
+    <button type="button" onClick={onBuka} aria-label={`${k.label}: ${k.nilai}, target ${k.target}, ${n.label}`} className="flex min-h-36 flex-col gap-1.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-space-sm text-left active:scale-[0.98]">
       <span className="flex items-start gap-1">
-        <span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.titik)} />
         <span className="min-w-0 flex-1 text-body-sm font-semibold leading-snug text-on-surface">{k.label}</span>
-        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-on-surface-variant" />
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-on-surface-variant/70" />
       </span>
-      <span className="flex flex-wrap items-center gap-1.5">
-        <span className={cn('tabular text-[22px] font-bold leading-tight tracking-tight', n.teks)}>{k.nilai}</span>
+      <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1">
+        <span className="tabular text-[22px] font-bold leading-tight tracking-tight text-on-surface">{k.nilai}</span>
         <PilDelta k={k} lalu={lalu} />
       </span>
-      <span className="text-xs leading-snug text-on-surface-variant">{k.rincian}</span>
-      <span className="mt-auto flex justify-end pt-0.5">
-        <Sparkline seri={seri} warna={WARNA_TREN[k.status]} />
+      <ChipStatus s={k.status} ringkas />
+      <span className="text-xs leading-snug text-on-surface-variant">
+        {k.rincian}
+        <span className="block">Target {targetSingkat(k.target)}</span>
+      </span>
+      <span className="mt-auto block pt-1">
+        <Sparkline seri={seri} />
       </span>
     </button>
+  )
+}
+
+/** Ringkasan status semua KPI: satu bar bersegmen (celah 2 px) + legenda ikon & jumlah. */
+function RingkasStatus({ kpi }: { kpi: Kpi[] }) {
+  const n = URUT_STATUS.map((s) => ({ s, n: kpi.filter((k) => k.status === s).length })).filter((x) => x.n)
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full" role="img" aria-label={n.map((x) => `${x.n} ${NADA[x.s].label}`).join(', ')}>
+        {n.map((x) => (
+          <span key={x.s} className="h-full" style={{ flexGrow: x.n, flexBasis: 0, background: NADA[x.s].warna }} />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-space-sm gap-y-1 text-xs text-on-surface-variant">
+        {n.map((x) => {
+          const Ikon = NADA[x.s].ikon
+          return (
+            <span key={x.s} className="inline-flex items-center gap-1">
+              <span aria-hidden="true" className="size-2 rounded-[2px]" style={{ background: NADA[x.s].warna }} />
+              <Ikon aria-hidden="true" className="size-3" />
+              <b className="tabular text-on-surface">{x.n}</b> {NADA[x.s].label.toLowerCase()}
+            </span>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
@@ -150,20 +191,13 @@ export function KpiPanel({ judul, kpi, lalu, tren, className }: { judul: string;
           <span className="text-body-md font-bold text-on-surface">{judul}</span>
           <span className="text-body-sm text-on-surface-variant">{kpi === null ? 'Menghitung…' : `${capai} dari ${dinilai} KPI capai target`}</span>
         </div>
-        {kpi !== null && dinilai > 0 && (
-          <span className="relative flex size-12 shrink-0 items-center justify-center" aria-hidden="true">
-            <svg viewBox="0 0 36 36" className="absolute size-12 -rotate-90">
-              <circle cx={18} cy={18} r={15} fill="none" stroke="#eef0f4" strokeWidth={4} />
-              <circle cx={18} cy={18} r={15} fill="none" stroke="#0ca30c" strokeWidth={4} strokeLinecap="round" strokeDasharray={`${(capai / dinilai) * 94.2} 94.2`} />
-            </svg>
-            <span className="tabular text-xs font-bold text-on-surface">{Math.round((capai / dinilai) * 100)}%</span>
-          </span>
-        )}
+        {kpi !== null && dinilai > 0 && <span className="tabular shrink-0 text-headline-md font-bold text-on-surface">{Math.round((capai / dinilai) * 100)}%</span>}
         <InfoPop judul="Model KPI">
-          <p>KPI dihitung otomatis dari data aplikasi untuk periode yang dipilih, dibanding target dan periode sebelumnya (pil ↗/↙: hijau membaik, merah memburuk). Garis kecil di kanan bawah kartu = tren nilai KPI di dalam periode (dibagi ≤ 6 bagian).</p>
-          <p>Titik hijau = capai target, amber = mendekati, merah = di bawah target, abu-abu = belum ada data. Ketuk kartu untuk definisi, rumus, target, dan tindak lanjut.</p>
+          <p>KPI dihitung otomatis dari data aplikasi untuk periode yang dipilih, dibanding target dan periode sebelumnya (pil +/−: hijau membaik, merah memburuk, abu-abu tetap). Garis kecil di bawah kartu = tren nilai KPI di dalam periode (dibagi ≤ 6 bagian).</p>
+          <p>Label status di setiap kartu: Capai target, Mendekati target, Di bawah target, atau Belum ada data. Ketuk kartu untuk definisi, rumus, target, dan tindak lanjut.</p>
         </InfoPop>
       </div>
+      {kpi !== null && kpi.length > 0 && <RingkasStatus kpi={kpi} />}
       {grup.map(({ m, isi }) => {
         const on = terbuka.has(m)
         const merah = isi.filter((k) => k.status === 'anomali').length
@@ -184,13 +218,14 @@ export function KpiPanel({ judul, kpi, lalu, tren, className }: { judul: string;
               className="flex min-h-12 items-center gap-space-sm px-space-sm text-left"
             >
               <span className="flex-1 text-body-md font-bold text-on-surface">{m}</span>
-              <span className="flex gap-1" aria-hidden="true">
-                {isi.map((k) => (
-                  <span key={k.id} className={cn('size-2 rounded-full', NADA[k.status].titik)} />
-                ))}
-              </span>
-              <span className={cn('tabular text-body-sm font-semibold', merah ? 'text-error' : 'text-on-surface-variant')}>
-                {ok}/{isi.length}
+              {merah > 0 && (
+                <span className="tabular inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700">
+                  <CircleAlert aria-hidden="true" className="size-3" />
+                  {merah} di bawah
+                </span>
+              )}
+              <span className="tabular text-body-sm font-semibold text-on-surface-variant">
+                {ok}/{isi.length} capai
               </span>
               <ChevronDown aria-hidden="true" className={cn('size-5 text-on-surface-variant transition-transform', on && 'rotate-180')} />
             </button>
@@ -208,9 +243,10 @@ export function KpiPanel({ judul, kpi, lalu, tren, className }: { judul: string;
         {detail && (
           <div className="flex flex-col gap-space-sm pb-space-md text-body-md text-on-surface">
             <div className="flex flex-wrap items-center justify-between gap-space-sm rounded-md bg-surface-container-low p-space-sm">
-              <span className="flex items-center gap-2">
-                <span className={cn('tabular text-headline-md font-bold', NADA[detail.status].teks)}>{detail.nilai}</span>
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="tabular text-headline-md font-bold text-on-surface">{detail.nilai}</span>
                 <PilDelta k={detail} lalu={lalu1(detail.id)} />
+                <ChipStatus s={detail.status} />
               </span>
               <span className="text-body-sm text-on-surface-variant">{detail.rincian}</span>
             </div>

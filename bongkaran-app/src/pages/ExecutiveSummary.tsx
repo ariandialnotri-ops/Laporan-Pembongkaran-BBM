@@ -617,9 +617,9 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
         </span>
         {p.komposisi ? (
           <>
-            <div className="flex h-3 overflow-hidden rounded-full bg-surface-container-high">
-              <span className="h-full bg-[#2a78d6]" style={{ width: `${pct(p.komposisi.bbk)}%` }} />
-              <span className="h-full bg-[#eda100]" style={{ width: `${pct(p.komposisi.bbm)}%` }} />
+            <div className="flex h-3 gap-[2px] overflow-hidden rounded-full" aria-hidden="true">
+              <span className="h-full bg-[#2a78d6]" style={{ flexGrow: p.komposisi.bbk, flexBasis: 0 }} />
+              <span className="h-full bg-[#eda100]" style={{ flexGrow: p.komposisi.bbm, flexBasis: 0 }} />
             </div>
             <div className="flex justify-between gap-2 text-xs">
               <span className="tabular font-semibold text-on-surface">

@@ -1,7 +1,7 @@
 import { semuaHenti } from '@/lib/bongkar-jendela'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Ban, Banknote, ChevronRight, FireExtinguisher, Fuel, HandCoins, ShieldAlert, TrendingUp, Zap, type LucideIcon } from 'lucide-react'
+import { Ban, Banknote, ChevronRight, CircleAlert, CircleCheck, Clock, TriangleAlert, FireExtinguisher, Fuel, HandCoins, ShieldAlert, TrendingUp, Zap, type LucideIcon } from 'lucide-react'
 import { BarChart, DonutChart, HBarChart, KATEGORI, STATUS_WARNA, warnaProduk } from '@/components/dashboard/charts'
 import { KpiFinance, KpiHsse } from '@/components/dashboard/kpi-highlight'
 import { HARIAN_MAKS, jumlahHari, kelompokPeriode } from '@/components/dashboard/periode'
@@ -137,10 +137,10 @@ export function DashboardHsse({ periode }: { periode: Periode }) {
             tengah={String(apar.length)}
             satuan=" unit"
             data={[
-              { label: 'Baik', value: nApar('baik'), warna: STATUS_WARNA.baik },
-              { label: 'Belum diperiksa bulan ini', value: nApar('belum'), warna: STATUS_WARNA.peringatan },
-              { label: 'Ada temuan', value: nApar('temuan'), warna: STATUS_WARNA.serius },
-              { label: 'Isi ulang / uji lewat', value: nApar('lewat'), warna: STATUS_WARNA.kritis },
+              { label: 'Baik', value: nApar('baik'), warna: STATUS_WARNA.baik, ikon: <CircleCheck aria-hidden="true" className="size-3.5 text-emerald-700" /> },
+              { label: 'Belum diperiksa bulan ini', value: nApar('belum'), warna: STATUS_WARNA.peringatan, ikon: <Clock aria-hidden="true" className="size-3.5 text-amber-700" /> },
+              { label: 'Isi ulang / uji lewat', value: nApar('lewat'), warna: STATUS_WARNA.kritis, ikon: <CircleAlert aria-hidden="true" className="size-3.5 text-red-700" /> },
+              { label: 'Ada temuan', value: nApar('temuan'), warna: STATUS_WARNA.serius, ikon: <TriangleAlert aria-hidden="true" className="size-3.5 text-orange-700" /> },
             ]}
           />
         </Kartu>
