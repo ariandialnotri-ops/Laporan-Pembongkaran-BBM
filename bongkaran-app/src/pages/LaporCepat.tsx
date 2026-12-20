@@ -1,13 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Camera, ChevronRight, Flashlight, ImagePlus, RotateCcw, Square, Video, X } from 'lucide-react'
+import { Camera, ChevronRight, CirclePause, Eye, Flame, Flashlight, ImagePlus, RotateCcw, Square, TriangleAlert, Video, Wrench, X, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { useApp } from '@/lib/app-state'
 import { capFoto, capWaktu, compressImage, genId } from '@/lib/image'
-import { JENIS_HENTI, JENIS_INSIDEN, type JenisInsiden } from '@/lib/insiden'
+import type { JenisInsiden } from '@/lib/insiden'
 import { lihatMedia, titipMedia, type MediaLapor } from '@/lib/lapor-media'
 import { cn } from '@/lib/utils'
+
+/** Jenis laporan dengan bahasa sehari-hari; istilah resmi jadi keterangan kecil. */
+const PILIHAN: { v: JenisInsiden | 'henti'; judul: string; sub: string; ikon: LucideIcon; warna: string }[] = [
+  { v: 'kerusakan', judul: 'Ada yang rusak', sub: 'Dispenser, nozzle, tangki, listrik, bangunan', ikon: Wrench, warna: 'bg-primary-fixed text-primary' },
+  { v: 'insiden', judul: 'Ada yang celaka, tumpah, atau terbakar', sub: 'Insiden: cedera, api, tumpahan BBM, kerugian', ikon: Flame, warna: 'bg-error-container text-error' },
+  { v: 'nearmiss', judul: 'Hampir celaka', sub: 'Near miss: belum ada kerugian', ikon: TriangleAlert, warna: 'bg-amber-50 text-amber-800' },
+  { v: 'temuan', judul: 'Ada yang tidak sesuai standar', sub: 'Temuan dari inspeksi atau pengamatan', ikon: Eye, warna: 'bg-emerald-50 text-emerald-800' },
+  { v: 'henti', judul: 'Penyaluran berhenti', sub: 'Stop penyaluran: stok habis, kualitas, listrik', ikon: CirclePause, warna: 'bg-surface-container-high text-on-surface-variant' },
+]
 
 const MAKS_FOTO = 4
 const MAKS_DETIK = 30
@@ -220,7 +229,7 @@ export function LaporCepat() {
     return (
       <div className="flex flex-col gap-space-md">
         <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-          <span className="text-tag uppercase text-primary">Langkah 2 · Pilih jenis laporan</span>
+          <span className="text-tag uppercase text-primary">Foto terlampir</span>
           <span className="text-body-sm text-on-surface-variant">
             {media.length ? `${nFoto} foto${adaVideo ? ' + 1 video' : ''} bercap waktu akan dilampirkan.` : 'Tanpa foto/video.'}
           </span>
@@ -232,30 +241,32 @@ export function LaporCepat() {
             </div>
           )}
         </GlassCard>
+        <h2 className="animate-entrance-2 px-space-xs text-headline-md font-bold text-on-surface">Apa yang terjadi?</h2>
         <nav aria-label="Jenis laporan" className="animate-entrance-2 flex flex-col gap-space-sm">
-          <button
-            type="button"
-            onClick={() => {
-              titipMedia(media)
-              navigate('/stop-penyaluran/baru?dari=lapor')
-            }}
-            className="flex min-h-16 items-center gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md text-left shadow-sm ring-1 ring-error/30 active:bg-surface-container-low"
-          >
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-body-md font-bold text-error">Lapor {JENIS_HENTI.label.toLowerCase()}</span>
-              <span className="text-body-sm text-on-surface-variant">{JENIS_HENTI.desc}</span>
-            </span>
-            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
-          </button>
-          {JENIS_INSIDEN.map((j) => (
-            <button key={j.value} type="button" onClick={() => pilih(j.value)} className="flex min-h-16 items-center gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md text-left shadow-sm active:bg-surface-container-low">
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-body-md font-bold text-on-surface">Lapor {j.label.toLowerCase()}</span>
-                <span className="text-body-sm text-on-surface-variant">{j.desc}</span>
-              </span>
-              <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
-            </button>
-          ))}
+          {PILIHAN.map((o) => {
+            const Ikon = o.ikon
+            return (
+              <button
+                key={o.v}
+                type="button"
+                onClick={() => {
+                  if (o.v !== 'henti') return pilih(o.v)
+                  titipMedia(media)
+                  navigate('/stop-penyaluran/baru?dari=lapor')
+                }}
+                className="flex min-h-16 items-center gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md text-left shadow-sm active:bg-surface-container-low"
+              >
+                <span aria-hidden="true" className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl', o.warna)}>
+                  <Ikon className="size-5" />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-body-md font-bold text-on-surface">{o.judul}</span>
+                  <span className="text-body-sm text-on-surface-variant">{o.sub}</span>
+                </span>
+                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
+              </button>
+            )
+          })}
         </nav>
         <Button variant="glass" onClick={() => setLangkah('kamera')}>
           <Camera aria-hidden="true" />

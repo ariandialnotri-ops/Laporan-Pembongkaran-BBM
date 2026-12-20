@@ -73,6 +73,10 @@ export interface InsidenData {
   aset: string
   /** Nama nozzle yang rusak / tidak bisa menyalurkan (kerusakan nozzle atau pompa/dispenser). */
   nozzle?: string[]
+  /** Kondisi yang dipilih di Lapor kerusakan (mis. BBM tidak keluar). */
+  gejala?: string[]
+  /** Jawaban "Masih bisa dipakai?" di Lapor kerusakan. */
+  bisaDipakai?: 'ya' | 'sebagian' | 'tidak'
   uraian: string
   penyebab: string
   tindakanSegera: string
