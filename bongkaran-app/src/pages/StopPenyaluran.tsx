@@ -8,7 +8,7 @@ import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { PhotoSlot } from '@/components/bongkaran/photo-slot'
 import { SectionHeader } from '@/components/bongkaran/section-header'
-import { HentiInfo, PilihNozzle, PilihProduk } from '@/components/insiden/henti'
+import { HentiInfo, kenaNozzle, PilihNozzle, PilihProduk, ringkasNozzle } from '@/components/insiden/henti'
 import { Bagian, Pelapor, PilihChip, PilihRisiko, Tanya } from '@/components/insiden/form-ui'
 import { IkonIlustrasi } from '@/components/ui/ikon-ilustrasi'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -200,6 +200,10 @@ export function StopPenyaluranBaru() {
     setError(null)
     setD((x) => ({ ...x, ...p }))
   }
+  // Kerusakan nozzle / pompa: peralatan diisi otomatis dari nozzle yang dicentang di langkah 1.
+  const nozzleRusak = !depot && kenaNozzle(d.kategori) && (s.nozzles ?? []).length > 0
+  const idDipilih = (s.nozzles ?? []).filter((n) => produk.includes(n.produk) && nozzle.includes(n.id)).map((n) => n.id)
+  const asetAkhir = nozzleRusak ? ringkasNozzle(idDipilih, s.nozzles ?? [], s.dispensers ?? []) : d.aset.trim()
 
   const tambahFoto = async (files: File[]) => {
     setBusy('foto')
@@ -222,6 +226,7 @@ export function StopPenyaluranBaru() {
     if (mulai > waktuLokal()) return setError('Waktu mulai berhenti tidak boleh di masa depan.')
     if (!d.lokasi) return setError('Pilih lokasi.')
     if (d.lokasi === LOKASI_DEPOT && !d.aset.trim()) return setError('Isi nama Depot / Fuel Terminal.')
+    if (nozzleRusak && !idDipilih.length) return setError('Centang nozzle yang rusak di langkah 1.')
     if (d.uraian.trim().length < 10) return setError('Tulis uraian / penyebab stop penyaluran (minimal 10 karakter).')
     if (!d.tindakanSegera.trim()) return setError('Isi tindakan yang sudah dilakukan.')
     if (!d.pelapor.trim()) return setError('Isi nama pelapor.')
@@ -233,6 +238,8 @@ export function StopPenyaluranBaru() {
       const data: InsidenData = {
         ...d,
         jam,
+        aset: asetAkhir,
+        ...(nozzleRusak && namaNozzle.length ? { nozzle: namaNozzle } : {}),
         pelapor: d.pelapor.trim(),
         henti: { produk, nozzle: namaNozzle, mulai },
         riwayat: [{ at: new Date().toISOString(), oleh: d.pelapor.trim(), status: 'terbuka', catatan: `Penyaluran ${produk.join(', ')}${namaNozzle.length ? ` (nozzle ${namaNozzle.join(', ')})` : ''} dihentikan sejak ${labelWaktu(mulai, formatTanggalIso)}` }],
@@ -245,7 +252,7 @@ export function StopPenyaluranBaru() {
         baris: [
           ...(namaNozzle.length ? ([['Nozzle berhenti', namaNozzle.join(', ')]] as [string, string][]) : []),
           ['Alasan', d.kategori],
-          ['Lokasi', `${d.lokasi}${d.aset.trim() ? `, ${d.aset.trim()}` : ''}`],
+          ['Lokasi', `${d.lokasi}${asetAkhir ? `, ${asetAkhir}` : ''}`],
           ['Foto', `${d.foto.length} foto`],
           ['Pelapor', d.pelapor.trim()],
         ],
@@ -309,14 +316,21 @@ export function StopPenyaluranBaru() {
             </SelectContent>
           </Select>
         </Tanya>
-        <Tanya label={depot ? 'Depot / Fuel Terminal' : 'Dispenser / nozzle'} opsional={!depot} htmlFor="sp-aset">
-          <Input id="sp-aset" list="sp-aset-list" autoComplete="off" placeholder={depot ? 'Mis. FT Kediri' : 'Mis. Nozzle 2'} value={d.aset} onChange={(e) => set({ aset: e.target.value })} />
-          <datalist id="sp-aset-list">
-            {aset.map((a) => (
-              <option key={a} value={a} />
-            ))}
-          </datalist>
-        </Tanya>
+        {nozzleRusak ? (
+          <div className="flex flex-col rounded-md bg-surface-container-low px-space-sm py-space-xs text-body-sm">
+            <span className="text-on-surface-variant">Nozzle yang rusak</span>
+            <b className="text-on-surface">{asetAkhir || 'Centang nozzle di langkah 1 (boleh lebih dari satu)'}</b>
+          </div>
+        ) : (
+          <Tanya label={depot ? 'Depot / Fuel Terminal' : 'Dispenser / nozzle'} opsional={!depot} htmlFor="sp-aset">
+            <Input id="sp-aset" list="sp-aset-list" autoComplete="off" placeholder={depot ? 'Mis. FT Kediri' : 'Mis. Nozzle 2'} value={d.aset} onChange={(e) => set({ aset: e.target.value })} />
+            <datalist id="sp-aset-list">
+              {aset.map((a) => (
+                <option key={a} value={a} />
+              ))}
+            </datalist>
+          </Tanya>
+        )}
         <Tanya label="Ceritakan penyebabnya" htmlFor="sp-uraian" hint="Mis. nozzle 2 Pertalite bocor di selang, penyaluran Pertalite di pulau 1 dihentikan.">
           <Textarea id="sp-uraian" value={d.uraian} onChange={(e) => set({ uraian: e.target.value })} />
         </Tanya>

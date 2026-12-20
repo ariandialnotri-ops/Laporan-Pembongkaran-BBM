@@ -5,7 +5,9 @@ import { semuaHenti } from '@/lib/bongkar-jendela'
 import { useApp } from '@/lib/app-state'
 import { formatTanggalIso, todayIso } from '@/lib/date'
 import { durasiHenti, labelMenit, labelWaktu, ringkasHenti, type HentiPenyaluran } from '@/lib/insiden'
+import type { Dispenser, Nozzle } from '@/lib/sop'
 import { cn } from '@/lib/utils'
+import { warnaProduk } from '@/lib/warna-produk'
 
 /** Ringkasan pemberhentian penyaluran: produk, dari–sampai, lama. */
 export function HentiInfo({ h }: { h: HentiPenyaluran }) {
@@ -132,5 +134,109 @@ export function KartuStopPenyaluran({ className }: { className?: string }) {
         </span>
       )}
     </GlassCard>
+  )
+}
+
+/** Kerusakan di nozzle atau pompa/dispenser: pertanyaan nozzle muncul untuk kategori ini. */
+export const kenaNozzle = (kategori: string) => /nozzle|dispenser|pompa/i.test(kategori)
+
+/** "Dispenser 1 (Nozzle 1, 2) · Nozzle 5" untuk kolom peralatan. */
+export function ringkasNozzle(ids: string[], nozzles: Nozzle[], dispensers: Dispenser[]) {
+  const dipilih = nozzles.filter((n) => ids.includes(n.id))
+  const grup = new Map<string, string[]>()
+  for (const n of dipilih) {
+    const nama = dispensers.find((x) => x.id === n.dispenserId)?.nama ?? ''
+    grup.set(nama, [...(grup.get(nama) ?? []), n.nama])
+  }
+  return [...grup.entries()].map(([disp, nz]) => (disp ? `${disp} (Nozzle ${nz.join(', ')})` : `Nozzle ${nz.join(', ')}`)).join(' · ')
+}
+
+/**
+ * Pilih nozzle yang rusak / tidak bisa menyalurkan, dikelompokkan per dispenser. Bisa lebih dari satu;
+ * bila pompa/dispenser yang rusak, "Pilih semua" mencentang semua nozzle di dispenser itu.
+ */
+export function PilihNozzleRusak({ nozzles, dispensers, value, onChange }: { nozzles: Nozzle[]; dispensers: Dispenser[]; value: string[]; onChange: (v: string[]) => void }) {
+  const urut = (a: { nama: string }, b: { nama: string }) => a.nama.localeCompare(b.nama, 'id', { numeric: true })
+  const grup = [
+    ...[...dispensers].sort(urut).map((d) => ({
+      id: d.id,
+      judul: d.nama,
+      sub: d.pulau ? `Pulau ${d.pulau}` : '',
+      list: nozzles.filter((n) => n.dispenserId === d.id),
+    })),
+    {
+      id: '-',
+      judul: 'Nozzle lain',
+      sub: '',
+      list: nozzles.filter((n) => !dispensers.some((d) => d.id === n.dispenserId)),
+    },
+  ]
+    .map((g) => ({ ...g, list: [...g.list].sort(urut) }))
+    .filter((g) => g.list.length)
+  const produkUrut = [...new Set(nozzles.map((n) => n.produk))]
+  return (
+    <div className="flex flex-col gap-space-sm">
+      {grup.map((g) => {
+        const semua = g.list.every((n) => value.includes(n.id))
+        const jml = g.list.filter((n) => value.includes(n.id)).length
+        return (
+          <div key={g.id} role="group" aria-label={`Nozzle di ${g.judul}`} className="flex flex-col gap-space-xs rounded-md bg-surface-container-low p-space-sm">
+            <div className="flex items-center justify-between gap-space-sm">
+              <span className="flex min-w-0 flex-col">
+                <span className="text-body-sm font-bold text-on-surface">
+                  {g.judul}
+                  {jml > 0 && <span className="font-semibold text-error"> · {jml} dipilih</span>}
+                </span>
+                {g.sub && <span className="text-xs text-on-surface-variant">{g.sub}</span>}
+              </span>
+              {g.list.length > 1 && (
+                <button
+                  type="button"
+                  className="touch-44 shrink-0 text-body-sm font-semibold text-primary"
+                  onClick={() => onChange(semua ? value.filter((v) => !g.list.some((n) => n.id === v)) : [...new Set([...value, ...g.list.map((n) => n.id)])])}
+                >
+                  {semua ? 'Lepas semua' : 'Pilih semua'}
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-space-xs">
+              {g.list.map((n) => {
+                const on = value.includes(n.id)
+                return (
+                  <button
+                    key={n.id}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    onClick={() => onChange(on ? value.filter((v) => v !== n.id) : [...value, n.id])}
+                    className={cn(
+                      'flex min-h-12 items-center gap-2 rounded-md border-2 px-space-sm text-left transition-colors',
+                      on ? 'border-error bg-error-container/60' : 'border-outline-variant bg-surface-container-lowest',
+                    )}
+                  >
+                    <span aria-hidden="true" className={cn('flex size-5 shrink-0 items-center justify-center rounded border-2', on ? 'border-error bg-error text-on-error' : 'border-outline')}>
+                      {on && <Check className="size-3.5" strokeWidth={3} />}
+                    </span>
+                    <span className="flex min-w-0 flex-col leading-tight">
+                      <b className="text-body-sm text-on-surface">Nozzle {n.nama}</b>
+                      <span className="flex items-center gap-1 truncate text-xs text-on-surface-variant">
+                        <span
+                          aria-hidden="true"
+                          className="size-2 shrink-0 rounded-full"
+                          style={{
+                            background: warnaProduk(n.produk, produkUrut.indexOf(n.produk)),
+                          }}
+                        />
+                        {n.produk}
+                      </span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )
+      })}
+    </div>
   )
 }

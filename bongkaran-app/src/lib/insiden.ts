@@ -71,6 +71,8 @@ export interface InsidenData {
   lokasi: string
   /** Peralatan yang terlibat/rusak (mis. Nozzle 2, Dispenser 1). */
   aset: string
+  /** Nama nozzle yang rusak / tidak bisa menyalurkan (kerusakan nozzle atau pompa/dispenser). */
+  nozzle?: string[]
   uraian: string
   penyebab: string
   tindakanSegera: string

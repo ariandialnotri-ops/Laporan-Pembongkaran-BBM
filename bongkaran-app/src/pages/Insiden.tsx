@@ -5,7 +5,7 @@ import { BannerTerkirim } from '@/components/bongkaran/banner-terkirim'
 import { ChipFilter } from '@/components/bongkaran/chip-filter'
 import { DateFilter, inRange, useDateRange } from '@/components/bongkaran/date-filter'
 import { Field } from '@/components/bongkaran/form-bits'
-import { HentiInfo, PilihNozzle, PilihProduk } from '@/components/insiden/henti'
+import { HentiInfo, kenaNozzle, PilihNozzle, PilihNozzleRusak, PilihProduk, ringkasNozzle } from '@/components/insiden/henti'
 import { Bagian, Pelapor, PilihChip, PilihRisiko, PilihYaTidak, Tanya } from '@/components/insiden/form-ui'
 import { FotoWajib, type FotoLokal } from '@/components/bongkaran/foto-lokal'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
@@ -159,6 +159,8 @@ export function InsidenBaru() {
   const [henti, setHenti] = useState<boolean | null>(null)
   const [produk, setProduk] = useState<string[]>([])
   const [nozzle, setNozzle] = useState<string[]>([])
+  // Nozzle yang rusak / tidak bisa menyalurkan (id), untuk kerusakan nozzle atau pompa/dispenser.
+  const [rusak, setRusak] = useState<string[]>([])
   const [mulai, setMulai] = useState(() => waktuLokal())
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<'foto' | 'kirim' | null>(null)
@@ -196,6 +198,20 @@ export function InsidenBaru() {
     setD((x) => ({ ...x, ...p }))
   }
   const fotoWajib = d.jenis !== 'nearmiss'
+  const pakaiNozzle = kenaNozzle(d.kategori) && (s.nozzles ?? []).length > 0
+  // Nozzle rusak yang dipilih langsung jadi nozzle & produk yang berhenti (petugas tinggal menyesuaikan).
+  const isiHentiDari = (ids: string[]) => {
+    if (!ids.length) return
+    setProduk([...new Set((s.nozzles ?? []).filter((n) => ids.includes(n.id)).map((n) => n.produk))])
+    setNozzle(ids)
+  }
+  const pilihRusak = (ids: string[]) => {
+    setError(null)
+    setRusak(ids)
+    if (henti) isiHentiDari(ids)
+  }
+  const asetAkhir = pakaiNozzle ? ringkasNozzle(rusak, s.nozzles ?? [], s.dispensers ?? []) : d.aset.trim()
+  const namaRusak = pakaiNozzle ? (s.nozzles ?? []).filter((n) => rusak.includes(n.id)).map((n) => n.nama) : []
 
   const tambahFoto = async (files: File[]) => {
     setBusy('foto')
@@ -215,7 +231,8 @@ export function InsidenBaru() {
     if (!tanggal || tanggal > todayIso()) return setError('Isi tanggal kejadian (tidak boleh di masa depan).')
     if (!d.jam) return setError('Isi jam kejadian.')
     if (!d.lokasi) return setError('Pilih lokasi kejadian.')
-    if (d.jenis === 'kerusakan' && !d.aset.trim()) return setError('Isi peralatan/fasilitas yang rusak.')
+    if (pakaiNozzle && !rusak.length) return setError('Pilih nozzle yang rusak atau tidak bisa menyalurkan (boleh lebih dari satu).')
+    if (d.jenis === 'kerusakan' && !asetAkhir) return setError('Isi peralatan/fasilitas yang rusak.')
     if (d.uraian.trim().length < 10) return setError('Tulis uraian kejadian (minimal 10 karakter).')
     if (d.jenis === 'insiden' && !d.dampak.trim()) return setError('Isi dampak / korban kejadian.')
     if (!d.tindakanSegera.trim()) return setError('Isi tindakan yang sudah dilakukan.')
@@ -236,6 +253,8 @@ export function InsidenBaru() {
       const catatanHenti = henti ? `; penyaluran ${produk.join(', ')}${namaNozzle.length ? ` (nozzle ${namaNozzle.join(', ')})` : ''} dihentikan sejak ${labelWaktu(mulai, formatTanggalIso)}` : ''
       const data: InsidenData = {
         ...d,
+        aset: asetAkhir,
+        ...(namaRusak.length ? { nozzle: namaRusak } : {}),
         pelapor: d.pelapor.trim(),
         ...(henti ? { henti: { produk, nozzle: namaNozzle, mulai } } : {}),
         riwayat: [{ at: isoNow(), oleh: d.pelapor.trim(), status: 'terbuka', catatan: `Laporan dibuat${catatanHenti}` }],
@@ -247,7 +266,7 @@ export function InsidenBaru() {
         detail: `${d.kategori}, ${formatTanggalIso(tanggal)} ${d.jam}`,
         baris: [
           ['Lokasi', d.lokasi],
-          ...(d.aset.trim() ? ([['Peralatan', d.aset.trim()]] as [string, string][]) : []),
+          ...(asetAkhir ? ([['Peralatan', asetAkhir]] as [string, string][]) : []),
           ['Tingkat risiko', d.tingkat],
           ['Penyaluran BBM', henti ? `Berhenti: ${produk.join(', ')}` : 'Tidak berhenti'],
           ['Foto', `${d.foto.length} foto${d.video?.length ? ` + ${d.video.length} video` : ''}`],
@@ -315,6 +334,11 @@ export function InsidenBaru() {
         <Tanya label="Kategori">
           <PilihChip label="Kategori" value={d.kategori} onChange={(v) => set({ kategori: v })} options={KATEGORI_INSIDEN[d.jenis]} />
         </Tanya>
+        {pakaiNozzle && (
+          <Tanya label={`Nozzle yang rusak / tidak bisa menyalurkan${rusak.length ? ` (${rusak.length})` : ''}`} hint="Boleh lebih dari satu. Bila pompa/dispenser yang rusak, ketuk Pilih semua di dispenser itu.">
+            <PilihNozzleRusak nozzles={s.nozzles ?? []} dispensers={s.dispensers ?? []} value={rusak} onChange={pilihRusak} />
+          </Tanya>
+        )}
         <Tanya label="Ceritakan kejadiannya" htmlFor="ins-uraian" hint="Apa yang terjadi, siapa yang terlibat, dan urutan kejadiannya.">
           <Textarea id="ins-uraian" value={d.uraian} onChange={(e) => set({ uraian: e.target.value })} />
         </Tanya>
@@ -329,7 +353,17 @@ export function InsidenBaru() {
       </Bagian>
 
       <Bagian no={3} judul="Apakah penyaluran BBM berhenti?" sub="Jawab ya bila ada produk atau nozzle yang tidak bisa melayani karena kejadian ini." className="animate-entrance-4">
-        <PilihYaTidak label="Apakah penyaluran BBM berhenti?" value={henti} onChange={(v) => (setError(null), setHenti(v))} tidak="Tidak, normal" ya="Ya, berhenti" />
+        <PilihYaTidak
+          label="Apakah penyaluran BBM berhenti?"
+          value={henti}
+          onChange={(v) => {
+            setError(null)
+            setHenti(v)
+            if (v && pakaiNozzle) isiHentiDari(rusak)
+          }}
+          tidak="Tidak, normal"
+          ya="Ya, berhenti"
+        />
         {henti && (
           <>
             <Tanya label="Produk yang berhenti">
@@ -377,14 +411,23 @@ export function InsidenBaru() {
             </SelectContent>
           </Select>
         </Tanya>
-        <Tanya label={d.jenis === 'kerusakan' ? 'Peralatan yang rusak' : 'Peralatan terkait'} opsional={d.jenis !== 'kerusakan'} htmlFor="ins-aset">
-          <Input id="ins-aset" list="ins-aset-list" autoComplete="off" placeholder="Mis. Nozzle 2" value={d.aset} onChange={(e) => set({ aset: e.target.value })} />
-          <datalist id="ins-aset-list">
-            {aset.map((a) => (
-              <option key={a} value={a} />
-            ))}
-          </datalist>
-        </Tanya>
+        {pakaiNozzle ? (
+          rusak.length > 0 && (
+            <div className="flex flex-col rounded-md bg-surface-container-low px-space-sm py-space-xs text-body-sm">
+              <span className="text-on-surface-variant">Peralatan yang rusak</span>
+              <b className="text-on-surface">{asetAkhir}</b>
+            </div>
+          )
+        ) : (
+          <Tanya label={d.jenis === 'kerusakan' ? 'Peralatan yang rusak' : 'Peralatan terkait'} opsional={d.jenis !== 'kerusakan'} htmlFor="ins-aset">
+            <Input id="ins-aset" list="ins-aset-list" autoComplete="off" placeholder="Mis. Tangki pendam, Genset" value={d.aset} onChange={(e) => set({ aset: e.target.value })} />
+            <datalist id="ins-aset-list">
+              {aset.map((a) => (
+                <option key={a} value={a} />
+              ))}
+            </datalist>
+          </Tanya>
+        )}
       </Bagian>
 
       <Bagian no={5} judul="Penanganan">
