@@ -17,6 +17,7 @@ import { formatTanggalIso, todayIso } from '@/lib/date'
 import { formatLiter } from '@/lib/format'
 import { barisPumpTest, LABEL_PUMP_TEST, rekapTeraNozzle, type BarisPumpTest, type JenisPumpTest } from '@/lib/pumptest'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 const SEMUA = '__semua__'
 
@@ -93,7 +94,6 @@ export function RiwayatPumpTest() {
             </div>
           ))}
         </div>
-        <span className="text-body-sm text-on-surface-variant">Volume pump test dikembalikan ke tangki dan tidak dihitung sebagai penjualan (BA Rekap Tera Nozzle di Laporan Stock Opname).</span>
       </GlassCard>
 
       <CetakBaPumpTest semua={barisPumpTest(app.daily, nozzles)} />
@@ -156,10 +156,12 @@ function CetakBaPumpTest({ semua }: { semua: BarisPumpTest[] }) {
         <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-fixed text-primary">
           <FileText className="size-5" />
         </span>
-        <div className="flex min-w-0 flex-col">
-          <span className="text-body-md font-bold text-on-surface">Berita Acara Pump Test</span>
-          <span className="text-body-sm text-on-surface-variant">PDF per tanggal: rincian per nozzle, volume dikembalikan ke tangki, evidence struk & pengembalian minyak, tanda tangan petugas, security, dan pengawas.</span>
-        </div>
+        <span className="min-w-0 flex-1 self-center text-body-md font-bold text-on-surface">Berita Acara Pump Test</span>
+        <InfoPop judul="Berita Acara Pump Test">
+          <p>PDF per tanggal: rincian per nozzle, volume yang dikembalikan ke tangki, evidence struk & foto pengembalian minyak, serta tanda tangan petugas, security, dan pengawas.</p>
+          <p>Volume pump test dikembalikan ke tangki dan tidak dihitung sebagai penjualan (BA Rekap Tera Nozzle di Laporan Stock Opname).</p>
+          <p>Catatan lama yang dibuat sebelum fitur evidence tetap bisa dicetak; kolom struk, foto, atau tanda tangan security yang kosong tertulis &quot;Tidak ada&quot;.</p>
+        </InfoPop>
       </div>
       <div className="grid grid-cols-[1fr_auto] items-end gap-space-sm">
         <Field label="Tanggal uji" htmlFor="ba-pt-tgl">
@@ -176,7 +178,6 @@ function CetakBaPumpTest({ semua }: { semua: BarisPumpTest[] }) {
           )}
         </span>
       </div>
-      {kurang > 0 && <span className="text-body-sm text-error">Catatan sebelum fitur ini tidak punya struk, foto pengembalian, atau tanda tangan security; BA tetap bisa dicetak dan kolom tersebut tertulis &quot;Tidak ada&quot;.</span>}
       <div className="grid grid-cols-1 gap-space-xs sm:grid-cols-2">
         <Button variant="glass" disabled={!rows.length || busy !== null} onClick={() => void cetak(false)}>
           {busy === 'ba' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <FileDown aria-hidden="true" />}

@@ -956,6 +956,12 @@ export function RiwayatHenti() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-tag uppercase text-primary">Status penyaluran sekarang</span>
+          <InfoPop judul="Stop penyaluran">
+            <p>Dicatat dari laporan Stop Penyaluran dan berakhir pada jam penyaluran kembali yang diisi saat tindak lanjut / closing.</p>
+          </InfoPop>
+        </div>
         {aktif.length ? (
           aktif.map((x) => (
             <Link key={x.r.id} to={`/laporan/insiden/${encodeURIComponent(x.r.id)}`}>
@@ -965,7 +971,6 @@ export function RiwayatHenti() {
         ) : (
           <span className="text-body-md font-semibold text-on-surface">Semua produk tersalurkan normal</span>
         )}
-        <span className="text-body-sm text-on-surface-variant">Dicatat dari laporan Stop Penyaluran dan berakhir pada jam penyaluran kembali yang diisi saat tindak lanjut / closing.</span>
         <div className="grid grid-cols-2 gap-space-sm">
           <Link to="/stop-penyaluran/baru" className={buttonVariants({ size: 'sm' })}>
             <Plus aria-hidden="true" />

@@ -25,6 +25,7 @@ import { evaluateAll, normalizeReport, summarize, type Report, type ReportSummar
 import { usePhotoSrc } from '@/lib/use-photo-src'
 import { buildWaText } from '@/lib/wa'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -61,10 +62,11 @@ export function DaftarPersetujuanBa() {
         <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-fixed text-primary">
           <ClipboardCheck className="size-5" />
         </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="text-body-md font-bold text-on-surface">Persetujuan Berita Acara bongkaran</span>
-          <span className="text-body-sm text-on-surface-variant">Pengawas memverifikasi dulu, lalu ABH menyetujui. BA berstatus Closed setelah keduanya tanda tangan dan submit.</span>
-        </span>
+        <span className="min-w-0 flex-1 self-center text-body-md font-bold text-on-surface">Persetujuan Berita Acara bongkaran</span>
+        <InfoPop judul="Persetujuan BA">
+          <p>Pengawas memverifikasi dulu, lalu ABH menyetujui.</p>
+          <p>BA berstatus Closed setelah keduanya tanda tangan dan submit.</p>
+        </InfoPop>
       </GlassCard>
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
         <TabsList count={4} index={TABS.findIndex((t) => t.v === tab)} aria-label="Saring persetujuan">

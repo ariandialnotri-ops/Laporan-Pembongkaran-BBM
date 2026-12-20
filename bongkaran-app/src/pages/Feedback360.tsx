@@ -16,6 +16,7 @@ import type { Member } from '@/lib/backend/types'
 import { todayIso } from '@/lib/date'
 import { roleLabel } from '@/lib/roles'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -81,8 +82,11 @@ export default function Feedback360Page() {
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-tag uppercase text-primary">Operation · Personil</span>
             <span className="text-headline-md font-bold text-on-surface">360 Feedback</span>
-            <span className="text-body-sm text-on-surface-variant">Saling menilai rekan, atasan, dan bawahan tiap bulan. Nama penilai dirahasiakan.</span>
           </span>
+          <InfoPop judul="360 Feedback">
+            <p>Saling menilai rekan, atasan, dan bawahan tiap bulan.</p>
+            <p>Nama penilai dirahasiakan.</p>
+          </InfoPop>
         </div>
         <ErrorBox text={err} />
       </GlassCard>

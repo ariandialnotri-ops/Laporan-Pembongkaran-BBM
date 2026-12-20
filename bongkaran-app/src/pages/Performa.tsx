@@ -14,6 +14,7 @@ import { hitungPerforma, type HariAbsen, type Performa, type SumberPerforma } fr
 import { JABATAN } from '@/lib/personil'
 import { useJadwal } from '@/lib/use-jadwal'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -119,14 +120,23 @@ export default function PerformaPage() {
         </GlassCard>
       ) : abh ? (
         <section aria-labelledby="performa-daftar" className="animate-entrance-2 flex flex-col gap-space-sm">
-          <SectionHeader id="performa-daftar" title={`${labelBulan(bulan)} · ${semua.length} personil`} />
+          <SectionHeader
+            id="performa-daftar"
+            title={`${labelBulan(bulan)} · ${semua.length} personil`}
+            action={
+              <InfoPop judul="Performa personil">
+                <p><b>Kehadiran</b> = hari terjadwal yang ada absen masuk.</p>
+                <p><b>Input</b> = data yang dibuat dari akun personil.</p>
+                <p><b>Kategori masuk</b>: Excellent ≥ 15 mnt sebelum shift (ikut briefing) · Good 5–14 · Cukup 0–4 · Late lewat jam shift. Security: 06:00 / 18:00.</p>
+              </InfoPop>
+            }
+          />
           <RingkasTim data={semua} />
           <GlassCard level={2} className="flex flex-col divide-y divide-outline-variant/40 overflow-hidden">
             {semua.map((x) => (
               <BarisPersonil key={x.p.id} x={x} onClick={() => setPilih(x.p.id)} />
             ))}
           </GlassCard>
-          <span className="text-body-sm text-on-surface-variant">Kehadiran = hari terjadwal yang ada absen masuk. Input = data yang dibuat dari akun personil.</span>
         </section>
       ) : (
         <div className="animate-entrance-2 flex flex-col gap-space-md">
@@ -247,7 +257,6 @@ function Detail({ x, bulan, ringkas }: { x: Performa; bulan: string; ringkas?: b
             </span>
           ))}
         </div>
-        <span className="text-[12px] text-on-surface-variant">Excellent ≥ 15 mnt sebelum shift (ikut briefing) · Good 5–14 · Cukup 0–4 · Late lewat jam shift. Security: 06:00 / 18:00.</span>
       </GlassCard>
       <GlassCard level={2} className="flex flex-col gap-space-xs p-space-md">
         <span className="text-body-sm font-semibold text-on-surface-variant uppercase">Istirahat</span>

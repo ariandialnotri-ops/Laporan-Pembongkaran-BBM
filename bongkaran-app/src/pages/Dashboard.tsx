@@ -59,6 +59,7 @@ import { formatDurasi, rataRata, slaOf } from '@/lib/sla'
 import { PRODUK_OPTIONS, STEPS, type ReportSummary } from '@/lib/sop'
 import { barisPumpTest, LABEL_PUMP_TEST } from '@/lib/pumptest'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 /** Status LO yang diringkas di kartu Status Alur LO; Alih Supply & Deleted ada di riwayat. */
 const LO_DASH: { key: LoDisplayStatus; sub: string; tile: string; teks: string }[] = [
@@ -575,7 +576,7 @@ function DashboardUtama({ periode: periodeDash }: { periode: PeriodeDashboard })
         id="kualitas-harian"
         icon={FlaskConical}
         title="Kualitas Harian (Density std. 15 °C)"
-        sub="Uji density terakhir tiap produk, dibanding Density std. 15 °C uji pasca penerimaan terbaru."
+        bantuan={<p>Uji density terakhir tiap produk, dibanding Density std. 15 °C dari uji pasca penerimaan terbaru. Angka ± di kanan = toleransi.</p>}
         className="animate-entrance-3 lg:order-3"
         action={<span className="tabular whitespace-nowrap rounded-full bg-tertiary-fixed/60 px-2 py-0.5 text-xs font-bold text-tertiary">±{formatDensity(app.rules.densityTolerance)}</span>}
       >
@@ -938,7 +939,7 @@ function HariTile({ day, plan, future, onOpen }: { day: CalendarDay & { iso: str
 }
 
 /** Kartu putih bergaya referensi: ikon + judul di dalam kartu. */
-function Kartu({ id, icon: Icon, title, sub, action, className, children }: { id: string; icon: typeof Truck; title: string; sub?: string; action?: ReactNode; className?: string; children: ReactNode }) {
+function Kartu({ id, icon: Icon, title, sub, bantuan, action, className, children }: { id: string; icon: typeof Truck; title: string; sub?: string; bantuan?: ReactNode; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className={cn('flex flex-col gap-3 rounded-md bg-surface-container-lowest p-4 shadow-sm', className)}>
       <div className="flex items-center justify-between gap-2">
@@ -950,6 +951,7 @@ function Kartu({ id, icon: Icon, title, sub, action, className, children }: { id
             </h2>
             {sub && <span className="text-xs text-on-surface-variant">{sub}</span>}
           </span>
+          {bantuan && <InfoPop judul={title}>{bantuan}</InfoPop>}
         </div>
         {action}
       </div>
@@ -1029,74 +1031,104 @@ function KartuTakaran({ hariIni }: { hariIni: string }) {
     perNozzle.set(k, { ...cur, produk: r.data.produk, [r.data.opsi]: r })
   }
   const nozzles = [...perNozzle.values()].sort((a, b) => a.nozzle.localeCompare(b.nozzle, 'id', { numeric: true }))
-  const nilai = (r?: TakarRecord) =>
-    r ? <span className={cn('tabular font-bold', takarStatus(r.data.hasilMl) === 'lewat' ? 'text-error' : 'text-on-surface')}>{formatMl(r.data.hasilMl)}</span> : <span className="text-outline">-</span>
+  const bolehUji = app.can('/takaran')
+  const persen = totalNozzle ? Math.round((nozzleBulan.size / totalNozzle) * 100) : 0
+  const nilai = (r?: TakarRecord) => {
+    if (!r) return <span className="text-outline">–</span>
+    const v = parseAngka(r.data.hasilMl)
+    const lewat = takarStatus(r.data.hasilMl) === 'lewat'
+    return <span className={cn('tabular', lewat ? 'font-bold text-error' : 'text-on-surface')}>{v === null ? '–' : formatSigned(v, 0).replace('-', '−')}</span>
+  }
+  // Status hari ini: satu kalimat dengan ikon, bukan tiga kotak warna.
+  const status = !hari.length
+    ? { ikon: Clock, kelas: 'bg-amber-50 text-amber-800', teks: 'Belum ada uji hari ini' }
+    : lewatHari
+      ? { ikon: TriangleAlert, kelas: 'bg-error-container/60 text-error', teks: `${lewatHari} dari ${hari.length} uji hari ini lewat batas` }
+      : { ikon: CircleCheck, kelas: 'bg-emerald-50 text-emerald-800', teks: `${hari.length} uji hari ini, semua dalam batas` }
+  const IkonStatus = status.ikon
   return (
     <Kartu
       id="uji-takaran"
       icon={Beaker}
       title="Uji Takaran"
-      sub="Bejana ukur 20 L, batas -60 ml"
       className="animate-entrance-5"
+      bantuan={
+        <>
+          <p>Uji dengan bejana ukur 20 L. Hasil tidak boleh kurang dari −60 ml; angka merah berarti lewat batas.</p>
+          <p>Tabel menampilkan hasil terakhir tiap nozzle untuk opsi Preset dan Manual, dalam ml.</p>
+        </>
+      }
       action={
         <Link to={app.can('/laporan/takaran') ? '/laporan/takaran' : '/takaran'} className="touch-44 flex items-center gap-0.5 whitespace-nowrap text-xs font-bold text-primary">
           Arsip <ChevronRight aria-hidden="true" className="size-4" />
         </Link>
       }
     >
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div className={cn('flex flex-col rounded-md p-2.5', hari.length ? 'bg-emerald-50' : 'bg-amber-50')}>
-          <span className={cn('text-xs font-semibold', hari.length ? 'text-emerald-700' : 'text-amber-700')}>Hari ini</span>
-          <span className={cn('tabular text-numeric-lg font-bold', hari.length ? 'text-emerald-700' : 'text-amber-700')}>{hari.length}</span>
-          <span className={cn('text-xs', lewatHari ? 'font-semibold text-error' : hari.length ? 'text-emerald-700' : 'text-amber-700')}>{lewatHari ? `${lewatHari} lewat toleransi` : hari.length ? 'hasil uji' : 'belum ada uji'}</span>
-        </div>
-        <div className={cn('flex flex-col rounded-md p-2.5', lewatBulan ? 'bg-error-container/60' : 'bg-surface-container-low')}>
-          <span className={cn('text-xs font-semibold', lewatBulan ? 'text-error' : 'text-on-surface-variant')}>Lewat toleransi</span>
-          <span className={cn('tabular text-numeric-lg font-bold', lewatBulan ? 'text-error' : 'text-on-surface')}>{lewatBulan}</span>
-          <span className="text-xs text-on-surface-variant">bulan ini</span>
-        </div>
-        <div className="flex flex-col rounded-md bg-surface-container-low p-2.5">
-          <span className="text-xs font-semibold text-on-surface-variant">Nozzle diuji</span>
-          <span className="tabular text-numeric-lg font-bold text-on-surface">
-            {nozzleBulan.size}
-            <span className="text-body-sm font-semibold text-outline">/{totalNozzle}</span>
-          </span>
-          <span className="text-xs text-on-surface-variant">bulan ini</span>
-        </div>
-        <div className="flex flex-col rounded-md bg-surface-container-low p-2.5">
-          <span className="text-xs font-semibold text-on-surface-variant">Uji terakhir</span>
-          <span className="tabular truncate text-body-md font-bold text-on-surface">{terakhir ? formatTanggalIso(terakhir.tanggal) : '-'}</span>
-          <span className="truncate text-xs text-on-surface-variant">{terakhir ? `${terakhir.data.jam}, Nozzle ${terakhir.data.nozzle}` : 'belum ada'}</span>
-        </div>
+      <div className={cn('flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-body-sm font-semibold', status.kelas)}>
+        <IkonStatus aria-hidden="true" className="size-4 shrink-0" />
+        <span className="min-w-0 flex-1">{status.teks}</span>
+        {!hari.length && bolehUji && (
+          <Link to="/takaran" className="touch-44 whitespace-nowrap font-bold text-primary">
+            Mulai uji
+          </Link>
+        )}
       </div>
-      {nozzles.length > 0 ? (
-        <div className="flex flex-col gap-1">
-          <span className="text-body-sm font-semibold text-on-surface-variant">Hasil terakhir per nozzle</span>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-            {nozzles.map((n) => {
-              const lewat = [n.P, n.M].some((r) => r && takarStatus(r.data.hasilMl) === 'lewat')
-              return (
-                <div key={n.nozzle} className={cn('flex items-center gap-2 rounded-md px-2.5 py-1.5 text-body-sm', lewat ? 'bg-error-container/50' : 'bg-surface-container-low')}>
-                  <span className="tabular w-16 shrink-0 font-bold text-on-surface">Nozzle {n.nozzle}</span>
-                  <span className="min-w-0 flex-1 truncate text-on-surface-variant">{n.produk}</span>
-                  <span className="text-xs font-bold text-on-surface-variant">P</span>
-                  {nilai(n.P)}
-                  <span className="text-xs font-bold text-on-surface-variant">M</span>
-                  {nilai(n.M)}
-                </div>
-              )
-            })}
-          </div>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-baseline justify-between gap-2 text-body-sm">
+          <span className="text-on-surface-variant">Nozzle diuji bulan ini</span>
+          <span className="tabular font-bold text-on-surface">
+            {nozzleBulan.size}
+            <span className="font-normal text-on-surface-variant">/{totalNozzle}</span>
+          </span>
         </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-container-low p-2.5 text-body-sm text-on-surface-variant">
-          Belum ada hasil uji takaran.
-          {app.can('/takaran') && (
-            <Link to="/takaran" className="font-bold text-primary">
-              Mulai uji takaran
-            </Link>
+        <div role="progressbar" aria-label="Nozzle diuji bulan ini" aria-valuenow={nozzleBulan.size} aria-valuemin={0} aria-valuemax={totalNozzle} className="h-2 overflow-hidden rounded-full bg-surface-container-high">
+          <div className="h-full rounded-full bg-primary" style={{ width: `${persen}%` }} />
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-on-surface-variant">
+          <span className={cn(lewatBulan > 0 && 'font-semibold text-error')}>
+            {lewatBulan ? `${lewatBulan} lewat batas bulan ini` : 'Tidak ada yang lewat batas bulan ini'}
+          </span>
+          {terakhir && (
+            <span className="tabular">
+              Terakhir {formatTanggalIso(terakhir.tanggal)}, {terakhir.data.jam} · N{terakhir.data.nozzle}
+            </span>
           )}
         </div>
+      </div>
+
+      {nozzles.length > 0 ? (
+        <table className="w-full text-body-sm">
+          <caption className="sr-only">Hasil uji takaran terakhir per nozzle, dalam ml</caption>
+          <thead>
+            <tr className="text-xs text-on-surface-variant">
+              <th scope="col" className="pb-1 text-left font-semibold">Hasil terakhir (ml)</th>
+              <th scope="col" className="w-16 pb-1 text-right font-semibold">Preset</th>
+              <th scope="col" className="w-16 pb-1 text-right font-semibold">Manual</th>
+            </tr>
+          </thead>
+          <tbody>
+            {nozzles.map((n, i) => {
+              const lewat = [n.P, n.M].some((r) => r && takarStatus(r.data.hasilMl) === 'lewat')
+              return (
+                <tr key={n.nozzle} className={cn('border-t border-outline-variant/40', lewat && 'bg-error-container/40')}>
+                  <th scope="row" className="py-1.5 pr-2 text-left font-normal">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: warnaProduk(n.produk, i) }} />
+                      <b className="tabular w-5 shrink-0 text-on-surface">{n.nozzle}</b>
+                      <span className="min-w-0 truncate text-on-surface-variant">{n.produk}</span>
+                      {lewat && <TriangleAlert aria-label="Lewat batas" className="size-3.5 shrink-0 text-error" />}
+                    </span>
+                  </th>
+                  <td className="py-1.5 text-right">{nilai(n.P)}</td>
+                  <td className="py-1.5 text-right">{nilai(n.M)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <span className="text-body-sm text-on-surface-variant">Belum ada hasil uji takaran.</span>
       )}
     </Kartu>
   )

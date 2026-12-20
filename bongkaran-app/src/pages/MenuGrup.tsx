@@ -139,7 +139,9 @@ export function MenuPatrol() {
   const items = patrolItems(app.can)
   return (
     <div className="flex flex-col gap-space-md">
-      <p className="animate-entrance-1 px-space-xs text-body-md text-on-surface-variant">Pengawasan penyaluran BBM subsidi oleh security dan pelaporan pelanggaran secara rahasia.</p>
+      <InfoHalaman judul="Guard Patrol System">
+        <p>Pengawasan penyaluran BBM subsidi oleh security dan pelaporan pelanggaran secara rahasia.</p>
+      </InfoHalaman>
       {items.length ? <Grid items={items} label="Menu Guard Patrol System" /> : <Kosong />}
     </div>
   )

@@ -4,6 +4,7 @@ import { SignaturePad } from '@/components/bongkaran/signature-pad'
 import { Input } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
 import { cekTtdUji, type TtdUjiForm } from '@/lib/ttd-uji'
+import { InfoPop } from '@/components/ui/info-pop'
 
 /**
  * Tanda tangan di akhir uji: petugas uji dan security SPBU sebagai saksi bahwa BBM pump test
@@ -18,9 +19,13 @@ export function TtdUjiFields({ value, onChange, petugas, disabled, idPrefix }: {
           <ShieldCheck aria-hidden="true" className="size-4" />
           Tanda tangan BA (wajib)
         </span>
+        <span className="ml-auto" />
         {lengkap ? <Pill tone="success">Lengkap</Pill> : <Pill tone="error">Belum</Pill>}
+        <InfoPop judul="Tanda tangan BA">
+          <p>Security menyaksikan BBM pump test dituang kembali ke tangki, lalu tanda tangan di sini.</p>
+          <p>Tanda tangan petugas dan security tercetak di Berita Acara.</p>
+        </InfoPop>
       </div>
-      <span className="text-body-sm text-on-surface-variant">Security menyaksikan BBM pump test dituang kembali ke tangki, lalu tanda tangan di sini.</span>
       <Field label={`Petugas uji · ${petugas.trim() || '-'}`}>
         <SignaturePad label="petugas uji" value={value.petugasImg} disabled={disabled} onChange={(img) => onChange({ ...value, petugasImg: img })} />
       </Field>

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { useToast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -139,7 +140,12 @@ export function LayarKirimWa({
           <Copy aria-hidden="true" />
           Salin teks laporan
         </Button>
-        <span className="text-body-sm text-on-surface-variant">Pilih WhatsApp lalu grup laporan di lembar berbagi. Bila teks tidak ikut, tempel dari salinan sebagai keterangan foto.</span>
+        <div className="flex justify-end">
+          <InfoPop judul="Kirim ke WhatsApp">
+            <p>Pilih WhatsApp lalu grup laporan di lembar berbagi.</p>
+            <p>Bila teks tidak ikut, ketuk Salin teks laporan lalu tempel sebagai keterangan foto.</p>
+          </InfoPop>
+        </div>
       </GlassCard>
 
       {children && <div className="flex flex-col gap-space-xs">{children}</div>}

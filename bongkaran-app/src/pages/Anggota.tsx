@@ -293,7 +293,7 @@ export function AnggotaDaftar() {
   }
   return (
     <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
-      <span className="text-body-sm text-on-surface-variant">Untuk akun yang sudah dibuat sebelumnya (mis. pindah dari SPBU lain yang Anda kendalikan).</span>
+      <span className="text-body-sm text-on-surface-variant">Untuk akun yang sudah ada.</span>
       <Field label="Email akun" htmlFor="ang-lama-email">
         <Input id="ang-lama-email" type="email" autoComplete="off" value={lama.email} onChange={(e) => set({ email: e.target.value })} />
       </Field>

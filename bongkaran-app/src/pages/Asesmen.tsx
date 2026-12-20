@@ -78,7 +78,7 @@ export default function AsesmenPage() {
                   <span className="text-body-md text-on-surface">
                     Anda belum mengerjakan asesmen {labelBulan(bulan)}. Soal untuk jabatan <b>{roleLabel(app.role)}</b>, {JUMLAH_SOAL} soal pilihan ganda.
                   </span>
-                  <span className="text-body-sm text-on-surface-variant">Hanya bisa dikerjakan sekali bulan ini. Nilai yang pertama dikirim yang berlaku. Kerjakan sendiri tanpa bantuan.</span>
+                  <span className="text-body-sm text-on-surface-variant">Sekali per bulan, kerjakan sendiri.</span>
                   <Button size="lg" onClick={() => setUjian(true)}>
                     Mulai asesmen
                   </Button>

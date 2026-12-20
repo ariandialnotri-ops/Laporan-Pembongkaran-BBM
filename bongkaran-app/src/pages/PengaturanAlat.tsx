@@ -21,6 +21,7 @@ import { genId } from '@/lib/image'
 import { PRODUK_OPTIONS, type Dispenser, type Nozzle } from '@/lib/sop'
 import { useKeTerkirim } from '@/lib/terkirim'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 const TANPA = '__tanpa__'
 
@@ -49,8 +50,12 @@ export function DataDispenser() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <span className="tabular text-body-md font-semibold text-on-surface">{list.length} unit dispenser</span>
-        <span className="text-body-sm text-on-surface-variant">Nozzle dihubungkan ke unit dispenser di menu Nozzle & Tera Metrologi.</span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="tabular text-body-md font-semibold text-on-surface">{list.length} unit dispenser</span>
+          <InfoPop judul="Data dispenser">
+            <p>Nozzle dihubungkan ke unit dispenser di menu Nozzle & Tera Metrologi.</p>
+          </InfoPop>
+        </div>
         {ubah ? (
           <Link to="/pengaturan/dispenser/baru" className={buttonVariants({ size: 'lg' })}>
             <Plus aria-hidden="true" />
@@ -393,8 +398,12 @@ function SoldShipToForm() {
           </Field>
         </GlassCard>
         <GlassCard level={2} className="animate-entrance-2 flex flex-col gap-space-sm p-space-md">
-          <span className="text-tag uppercase text-primary">No. Ship To per produk</span>
-          <span className="text-body-sm text-on-surface-variant">Terisi otomatis di form bongkaran setelah LO dipilih, dan di permintaan MS2.</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-tag uppercase text-primary">No. Ship To per produk</span>
+            <InfoPop judul="No. Ship To">
+              <p>Terisi otomatis di form bongkaran setelah LO dipilih, dan di permintaan MS2.</p>
+            </InfoPop>
+          </div>
           {PRODUK_OPTIONS.map((p) => (
             <div key={p} className="grid grid-cols-[8.5rem_1fr] items-center gap-space-sm">
               <ProdukChip produk={p} />

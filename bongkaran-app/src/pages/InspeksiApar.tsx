@@ -14,6 +14,7 @@ import type { AparRecord } from '@/lib/daily'
 import { formatBulanTahun, formatTanggalIso, todayIso } from '@/lib/date'
 import { cn } from '@/lib/utils'
 import type { StatusIsi } from '@/lib/status-isi'
+import { InfoPop } from '@/components/ui/info-pop'
 
 type Saring = 'belum' | 'sudah' | 'semua'
 
@@ -133,6 +134,12 @@ export function InspeksiApar() {
         </GlassCard>
       ) : (
         <section aria-label="Daftar unit" className="animate-entrance-2 flex flex-col gap-space-sm">
+          <div className="-mb-space-xs flex justify-end">
+            <InfoPop judul="Inspeksi APAR & APAB">
+              <p>Inspeksi dibuka dari label QR atau kode unit, agar dilakukan di lokasi unit.</p>
+              <p>Ketuk kartu untuk melihat data & arsip unit.</p>
+            </InfoPop>
+          </div>
           <ChipFilter
             label="Saring unit"
             value={saring}
@@ -149,7 +156,6 @@ export function InspeksiApar() {
               <KartuUnit key={k.unit.id} k={k} today={today} ke={app.can('/apar/unit/') ? `/apar/unit/${encodeURIComponent(k.unit.id)}` : undefined} />
             ))}
           </div>
-          <span className="text-center text-body-sm text-on-surface-variant">Inspeksi dibuka dari label QR atau kode unit, agar dilakukan di lokasi unit. Ketuk kartu untuk data & arsip unit.</span>
         </section>
       )}
 

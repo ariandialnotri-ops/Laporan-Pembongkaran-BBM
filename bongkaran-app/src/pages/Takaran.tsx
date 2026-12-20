@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
 import { Sheet } from '@/components/ui/sheet'
 import { useToast } from '@/components/ui/toast'
-import { InfoHalaman } from '@/components/ui/info-pop'
+import { InfoHalaman, InfoPop } from '@/components/ui/info-pop'
 import { ekspor, muatFoto } from '@/lib/ekspor'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
 import type { TakarRecord } from '@/lib/daily'
@@ -566,10 +566,11 @@ function CetakBaTakar({ semua }: { semua: TakarRecord[] }) {
         <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-fixed text-primary">
           <FileText className="size-5" />
         </span>
-        <div className="flex min-w-0 flex-col">
-          <span className="text-body-md font-bold text-on-surface">Berita Acara Uji Takar</span>
-          <span className="text-body-sm text-on-surface-variant">PDF per tanggal uji: info SPBU, hasil per nozzle, ringkasan, tanda tangan petugas, security & pengawas. Lampiran berisi semua evidence foto.</span>
-        </div>
+        <span className="min-w-0 flex-1 self-center text-body-md font-bold text-on-surface">Berita Acara Uji Takar</span>
+        <InfoPop judul="Berita Acara Uji Takar">
+          <p>PDF per tanggal uji: info SPBU, hasil per nozzle, ringkasan, serta tanda tangan petugas, security, dan pengawas.</p>
+          <p>Pilih &quot;BA + Lampiran&quot; untuk menyertakan semua evidence foto.</p>
+        </InfoPop>
       </div>
       <div className="grid grid-cols-[1fr_auto] items-end gap-space-sm">
         <Field label="Tanggal uji" htmlFor="ba-takar-tgl">

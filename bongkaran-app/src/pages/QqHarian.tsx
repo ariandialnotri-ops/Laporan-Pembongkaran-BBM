@@ -438,7 +438,7 @@ export function QqHarian() {
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-body-md font-semibold text-on-surface">Tera takaran bejana 20 L</span>
-            <span className="text-body-sm text-on-surface-variant">Menu Operation &gt; Uji Takaran (per nozzle, opsi Preset & Manual, foto)</span>
+            <span className="text-body-sm text-on-surface-variant">Buka di Operation › Uji Takaran</span>
           </span>
           <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
         </Link>

@@ -18,6 +18,7 @@ import { genId } from '@/lib/image'
 import { JENIS_IZIN, kondisiIzin, labelStatus, STATUS_PENGAJUAN, type Izin, type IzinData, type JenisIzin, type StatusPengajuan } from '@/lib/nfr'
 import { useCatatan } from '@/lib/use-catatan'
 import { cn } from '@/lib/utils'
+import { InfoHalaman } from '@/components/ui/info-pop'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const NADA = { berakhir: 'error', segera: 'primary', berlaku: 'success' } as const
@@ -37,6 +38,9 @@ export default function IzinTenant() {
   const tabs = ['semua', 'izin_prinsip', 'bak'] as const
   return (
     <div className="flex flex-col gap-space-md">
+      <InfoHalaman judul="Izin Tenant & BAK">
+        <p>Email pengingat dikirim otomatis ke ABH & Admin 90, 60, dan 30 hari sebelum berakhir, kecuali perpanjangannya sudah disetujui.</p>
+      </InfoHalaman>
       <GlassCard className="grid grid-cols-3 gap-space-sm p-space-md text-center">
         {(
           [
@@ -51,7 +55,6 @@ export default function IzinTenant() {
           </div>
         ))}
       </GlassCard>
-      <p className="px-space-xs text-body-sm text-on-surface-variant">Email pengingat dikirim otomatis ke ABH & Admin 90, 60, dan 30 hari sebelum berakhir, kecuali perpanjangannya sudah disetujui.</p>
       <Button size="lg" onClick={() => setBuka('baru')}>
         <Plus aria-hidden="true" />
         Tambah izin / BAK

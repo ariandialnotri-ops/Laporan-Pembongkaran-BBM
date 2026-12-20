@@ -20,6 +20,7 @@ import { genId } from '@/lib/image'
 import { angka, awalHitung, hitungStok, jamKini, KATEGORI_NFR, labelKategori, muatRentang, rupiah, type ItemNfr, type KategoriNfr, type Produk, type ProdukNfr, type Stok, type StokNfr, type Trx, type TrxNfr } from '@/lib/nfr'
 import { currentShift } from '@/lib/shift'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const bolehStok = (r: string) => ['abh', 'pengawas', 'kashift', 'admin'].includes(r)
@@ -256,7 +257,16 @@ function StokTab({ data, stok, onUbah }: { data: { produk: Produk[]; stok: Stok[
         )}
       </div>
       <section aria-labelledby="stok-h" className="flex flex-col gap-space-sm">
-        <SectionHeader id="stok-h" title="Stok sistem" />
+        <SectionHeader
+          id="stok-h"
+          title="Stok sistem"
+          action={
+            <InfoPop judul="Stok sistem">
+              <p>Stok = hasil opname terakhir + penerimaan − penjualan sesudahnya.</p>
+              <p>Lakukan stock opname rutin agar stok sistem sesuai fisik.</p>
+            </InfoPop>
+          }
+        />
         {!aktif.length && <p className="px-space-xs text-body-sm text-on-surface-variant">Belum ada produk aktif.</p>}
         <ul className="flex flex-col divide-y divide-outline-variant/50 rounded-md border border-outline-variant/60 bg-surface-container-lowest">
           {aktif.map((p) => {
@@ -275,7 +285,6 @@ function StokTab({ data, stok, onUbah }: { data: { produk: Produk[]; stok: Stok[
             )
           })}
         </ul>
-        <p className="px-space-xs text-body-sm text-on-surface-variant">Stok = hasil opname terakhir + penerimaan − penjualan sesudahnya. Lakukan stock opname rutin agar stok sistem sesuai fisik.</p>
       </section>
       <section aria-labelledby="mutasi-h" className="flex flex-col gap-space-sm">
         <SectionHeader id="mutasi-h" title="Penerimaan & opname terakhir" />

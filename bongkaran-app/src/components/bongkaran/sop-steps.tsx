@@ -46,6 +46,7 @@ import {
 } from '@/lib/sop'
 import { TANKS, tankForProduk, type VolumeResult } from '@/lib/tank'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 export interface StepProps {
   step: StepDef
@@ -195,7 +196,13 @@ export function StepContent(props: StepProps) {
         <>
           <StepPhotos {...props} />
           <Section>
-            <span className="text-body-sm text-on-surface-variant">Salin tinggi T2, kapasitas, dan kepekaan sesuai buku tera MT. Selisih liter = kepekaan x selisih mm deepstick (contoh 0,3 L/mm x -5 mm = -1,5 L).</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-body-sm font-semibold text-on-surface-variant">Sesuai buku tera MT</span>
+              <InfoPop judul="Tera kompartemen">
+                <p>Salin tinggi T2, kapasitas, dan kepekaan sesuai buku tera MT.</p>
+                <p>Selisih liter = kepekaan × selisih mm deepstick (contoh 0,3 L/mm × −5 mm = −1,5 L).</p>
+              </InfoPop>
+            </div>
             {d.compartments.map((c) => (
               <div key={c.id} className="flex flex-col gap-space-xs">
                 <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Kompartemen {c.no || '-'}</span>
@@ -265,9 +272,12 @@ export function StepContent(props: StepProps) {
           )}
           {step.id === 'atg_after' && (
             <Section>
-              <div className="flex flex-col">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-body-lg font-bold text-on-surface">Tank Delivery Report</h3>
-                <span className="text-body-sm text-on-surface-variant">Salin volume stok awal (start) dan stok akhir (end) dari Tank Delivery Report. Acuan discharge loss & Berita Acara.</span>
+                <InfoPop judul="Tank Delivery Report">
+                  <p>Salin volume stok awal (start) dan stok akhir (end) dari Tank Delivery Report.</p>
+                  <p>Angka ini jadi acuan discharge loss & Berita Acara.</p>
+                </InfoPop>
               </div>
               <div className="flex flex-col gap-space-md">
                 <Field label="Stok awal" htmlFor="pinsyst-awal-v">
@@ -342,9 +352,12 @@ export function StepContent(props: StepProps) {
           )}
           {step.id === 'atg_after' && (
             <Section>
-              <div className="flex flex-col">
+              <div className="flex items-center justify-between gap-2">
                 <h3 className="text-body-lg font-bold text-on-surface">Penerimaan Tank Delivery Report</h3>
-                <span className="text-body-sm text-on-surface-variant">Salin angka penerimaan (delivery) dari Tank Delivery Report, dibandingkan dengan stok akhir − stok awal + penjualan.</span>
+                <InfoPop judul="Penerimaan Tank Delivery Report">
+                  <p>Salin angka penerimaan (delivery) dari Tank Delivery Report.</p>
+                  <p>Angka ini dibandingkan dengan stok akhir − stok awal + penjualan.</p>
+                </InfoPop>
               </div>
               <div className="flex flex-col gap-space-md">
                 <Field label="Penerimaan" htmlFor="pinsyst">
@@ -714,7 +727,7 @@ function LoStep(props: StepProps) {
             {loDiPlan.length > 0 && (
               <StatusBanner tone="warn" title={`LO ${loDiPlan.join(', ')} ada di Plan Pengiriman`} detail="Sebaiknya pilih dari Plan agar status Tracking LO ikut diperbarui." />
             )}
-            <span className="text-body-sm text-on-surface-variant">Input manual tidak mengubah status di Tracking LO. Volume DO diisi di bawah sesuai dokumen.</span>
+            <span className="text-body-sm text-on-surface-variant">Input manual tidak mengubah Tracking LO.</span>
           </>
         ) : plans.length === 0 ? (
           <StatusBanner tone="warn" title="Belum ada SO siap dibongkar" detail="Pilih Input manual, atau isi dulu di menu Input, Plan Pengiriman." />

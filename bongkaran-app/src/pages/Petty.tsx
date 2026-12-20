@@ -394,7 +394,6 @@ export function PengajuanPettyForm() {
           <span className="text-body-sm text-on-surface-variant">{reimburse ? 'Total reimburse' : 'Total pengajuan'}</span>
           <span className="tabular text-headline-md font-bold text-on-surface">{rupiah(total)}</span>
         </div>
-        <span className="text-body-sm text-on-surface-variant">Persetujuan 1 oleh Admin/Cashier, persetujuan akhir oleh ABH.</span>
         <Field label="Vendor / toko (opsional)" htmlFor="pp-vendor">
           <Input id="pp-vendor" autoComplete="off" value={vendor} onChange={(e) => setVendor(e.target.value)} />
         </Field>

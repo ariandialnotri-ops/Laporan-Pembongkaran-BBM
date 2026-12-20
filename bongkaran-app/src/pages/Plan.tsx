@@ -19,6 +19,7 @@ import { belumTerbit, LO_MAX_LITER, LO_STATUS, loStatus, loStatusMeta, pecahVolu
 import { PRODUK_OPTIONS, SUPPLY_POINTS, type Plan as PlanT, type PlanLo } from '@/lib/sop'
 import { useKeTerkirim } from '@/lib/terkirim'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 type Row = { id: string; produk: string; volume: string; shift: '' | '1' | '2' | '3' }
 const blankRow = (shift: Row['shift'] = '', produk = PRODUK_OPTIONS[0]): Row => ({ id: genId('lo'), produk, volume: '8000', shift })
@@ -350,7 +351,11 @@ export function PlanBaru() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
-        <span className="text-body-sm text-on-surface-variant">Nomor SO dan LO diisi dari daftar plan setelah terbit dari depot.</span>
+        <div className="-mb-space-sm flex justify-end">
+          <InfoPop judul="Plan pengiriman">
+            <p>Nomor SO dan LO diisi dari daftar plan setelah terbit dari depot.</p>
+          </InfoPop>
+        </div>
         <PlanFields idp="plan" form={form} set={(p) => setForm({ ...form, ...p })} />
         <div className="flex flex-col gap-space-xs">
           <span className="text-tag uppercase text-on-surface-variant">Produk yang diminta</span>

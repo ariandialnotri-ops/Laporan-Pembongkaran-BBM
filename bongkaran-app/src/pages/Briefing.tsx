@@ -91,7 +91,7 @@ export function BriefingMenu() {
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-tag uppercase text-primary">Operation · Kepala Shift</span>
             <span className="text-headline-md font-bold text-on-surface">Briefing Pergantian Shift</span>
-            <span className="text-body-sm text-on-surface-variant">Mulai 15 menit sebelum pergantian shift: 05:45 · 13:45 · 21:45</span>
+            <span className="text-body-sm text-on-surface-variant">Mulai 05:45 · 13:45 · 21:45</span>
           </span>
         </div>
         {bolehIsi(app.role) && (
@@ -480,7 +480,7 @@ export function BriefingForm() {
               </Button>
             </div>
           </div>
-          <span className="text-body-sm text-on-surface-variant">Kepala shift, operator, CS, dan security terisi otomatis dari jadwal shift masing-masing; centang awal dari absensi QR. Ketuk nama untuk paraf.</span>
+          <span className="text-body-sm text-on-surface-variant">Ketuk nama untuk paraf.</span>
         </section>
 
         <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">

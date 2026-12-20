@@ -5,7 +5,7 @@ import { DateFilter, inRange, useDateRange } from '@/components/bongkaran/date-f
 import { Loading } from '@/components/bongkaran/load-state'
 import { RecordTable, type Col } from '@/components/bongkaran/record-table'
 import { GlassCard } from '@/components/ui/glass-card'
-import { InfoHalaman } from '@/components/ui/info-pop'
+import { InfoHalaman, InfoPop } from '@/components/ui/info-pop'
 import { useApp } from '@/lib/app-state'
 import { formatTanggalIso } from '@/lib/date'
 import { DivergingBars, TrendChart } from '@/components/dashboard/charts'
@@ -124,11 +124,14 @@ export function DashboardLosses() {
 
       {trips.length > 0 && (
         <GlassCard level={2} className="animate-entrance-3 flex flex-col gap-space-sm p-space-md">
-          <div className="flex flex-col">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-body-lg font-bold text-on-surface">
               Tren {namaJenis.toLowerCase()} per {jumlahHari(periodeTren) > HARIAN_MAKS ? 'pekan' : 'hari'}
             </h2>
-            <span className="text-body-sm text-on-surface-variant">Di bawah garis nol = loss, di atas = gain. Titik kosong: tidak ada bongkaran.</span>
+            <InfoPop judul="Membaca grafik tren">
+              <p>Di bawah garis nol = loss, di atas = gain.</p>
+              <p>Titik kosong: tidak ada bongkaran pada hari/pekan itu.</p>
+            </InfoPop>
           </div>
           <TrendChart data={tren} label={`Tren ${namaJenis.toLowerCase()}`} format={liter} warna="#2a78d6" warnaNegatif="#d03b3b" />
         </GlassCard>

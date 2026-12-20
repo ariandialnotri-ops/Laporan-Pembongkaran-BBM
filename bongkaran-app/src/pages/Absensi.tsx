@@ -47,6 +47,7 @@ import type { Personil } from '@/lib/sop'
 import { useCatatan } from '@/lib/use-catatan'
 import { useJadwal } from '@/lib/use-jadwal'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const KUNCI_PERSONIL = 'floq-absen-personil'
@@ -705,8 +706,13 @@ export function AbsensiPengaturan() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <span className="text-tag uppercase text-primary">Titik lokasi absensi</span>
-        <span className="text-body-sm text-on-surface-variant">Berdiri di tengah area SPBU (mis. kantor / pulau pompa), ketuk Pakai lokasi saya, lalu Simpan. Absen hanya diterima di dalam radius ini.</span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-tag uppercase text-primary">Titik lokasi absensi</span>
+          <InfoPop judul="Titik lokasi absensi">
+            <p>Berdiri di tengah area SPBU (mis. kantor / pulau pompa), ketuk Pakai lokasi saya, lalu Simpan.</p>
+            <p>Absen hanya diterima di dalam radius ini. Lingkaran hijau di pratinjau = area absensi; personil tidak perlu QR.</p>
+          </InfoPop>
+        </div>
         <Button variant="glass" disabled={busy !== null} onClick={() => void pakaiLokasi()}>
           {busy === 'gps' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Crosshair aria-hidden="true" />}
           Pakai lokasi saya sekarang
@@ -740,7 +746,6 @@ export function AbsensiPengaturan() {
         <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
           <span className="text-tag uppercase text-primary">Pratinjau area absensi</span>
           <PetaAbsen titik={{ lat: angka(isi.lat)!, lng: angka(isi.lng)! }} radius={angka(isi.radius) ?? RADIUS_BAWAAN} posisi={null} dalam={null} />
-          <span className="text-body-sm text-on-surface-variant">Lingkaran hijau = area absensi. Personil hanya dapat absen bila GPS HP berada di dalam lingkaran ini; tidak perlu QR.</span>
         </GlassCard>
       )}
     </div>

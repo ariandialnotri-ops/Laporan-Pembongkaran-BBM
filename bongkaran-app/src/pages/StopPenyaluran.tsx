@@ -27,6 +27,7 @@ import type { Photo } from '@/lib/sop'
 import { useKeTerkirim } from '@/lib/terkirim'
 import { usePhotoSrc } from '@/lib/use-photo-src'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -45,7 +46,12 @@ export function StopPenyaluranMenu() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className={cn('animate-entrance-1 flex flex-col gap-space-sm p-space-md', r.aktif.length > 0 && 'ring-1 ring-error/40')}>
-        <span className="text-tag uppercase text-primary">Status penyaluran sekarang</span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-tag uppercase text-primary">Status penyaluran sekarang</span>
+          <InfoPop judul="Status penyaluran">
+            <p>Ketuk stop penyaluran yang masih berjalan untuk mengisi tindak lanjut dan jam penyaluran kembali.</p>
+          </InfoPop>
+        </div>
         {r.aktif.length ? (
           r.aktif.map((x) => (
             <Link key={x.id} to={x.ke ?? `/laporan/insiden/${encodeURIComponent(x.id)}`}>
@@ -55,7 +61,6 @@ export function StopPenyaluranMenu() {
         ) : (
           <span className="text-headline-md font-bold text-emerald-700">Semua produk tersalurkan normal</span>
         )}
-        <span className="text-body-sm text-on-surface-variant">Ketuk stop penyaluran yang masih berjalan untuk mengisi tindak lanjut dan jam penyaluran kembali.</span>
         <div className="grid grid-cols-2 gap-space-sm">
           <Link to="/stop-penyaluran/baru" className={buttonVariants({ size: 'lg' })}>
             <Plus aria-hidden="true" />
@@ -261,8 +266,10 @@ export function StopPenyaluranBaru() {
         <IkonIlustrasi nama="stop" className="size-14" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-headline-md font-bold leading-tight text-on-surface">Lapor stop penyaluran</span>
-          <span className="text-body-sm text-on-surface-variant">Penyaluran dibuka kembali lewat tindak lanjut, dengan jam penyaluran kembali.</span>
         </span>
+        <InfoPop judul="Lapor stop penyaluran">
+          <p>Penyaluran dibuka kembali lewat tindak lanjut, dengan mengisi jam penyaluran kembali.</p>
+        </InfoPop>
       </div>
 
       <Bagian no={1} judul="Produk apa yang berhenti?" className="animate-entrance-2">

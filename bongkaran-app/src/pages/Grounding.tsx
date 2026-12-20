@@ -26,6 +26,7 @@ import { useKeTerkirim } from '@/lib/terkirim'
 import { useCatatan } from '@/lib/use-catatan'
 import { usePhotoSrc } from '@/lib/use-photo-src'
 import { cn } from '@/lib/utils'
+import { InfoPop } from '@/components/ui/info-pop'
 
 type GroundingRecord = Catatan<GroundingData>
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -259,9 +260,17 @@ export function GroundingForm() {
         </GlassCard>
 
         <section aria-labelledby="gr-area" className="flex flex-col gap-space-xs">
-          <SectionHeader id="gr-area" title={`Area pengukuran (${pilih.length} dipilih)`} />
+          <SectionHeader
+            id="gr-area"
+            title={`Area pengukuran (${pilih.length} dipilih)`}
+            action={
+              <InfoPop judul="Area pengukuran">
+                <p>Pilih area yang diukur pada tanggal ini.</p>
+                <p>Area diambil dari data SPBU (tangki, dispenser, panel, penangkal petir, fasilitas, area APAR) dan area tambahan.</p>
+              </InfoPop>
+            }
+          />
           <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-            <span className="text-body-sm text-on-surface-variant">Pilih area yang diukur pada tanggal ini. Area diambil dari data SPBU (tangki, dispenser, panel, penangkal petir, fasilitas, area APAR) dan area tambahan.</span>
             {kelompok.map((k) => {
               const ids = pilihan.filter((t) => t.kelompok === k).map((t) => t.id)
               const semuaPilih = ids.every((id) => pilih.includes(id))

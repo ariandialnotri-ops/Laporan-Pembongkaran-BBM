@@ -20,6 +20,7 @@ import { FASILITAS_GROUNDING } from '@/lib/grounding'
 import type { Rules } from '@/lib/sop'
 import { cn } from '@/lib/utils'
 import { TANKS } from '@/lib/tank'
+import { InfoPop } from '@/components/ui/info-pop'
 
 /** Profil > Pengaturan SPBU: menu ke tiap bagian data SPBU (halaman terpisah). */
 export function Pengaturan() {
@@ -93,6 +94,11 @@ export function IdentitasSpbu() {
       {dasarReadOnly && <HanyaAbh />}
       <fieldset disabled={dasarReadOnly} className="flex min-w-0 flex-col gap-space-md">
         <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
+          <div className="-mb-space-md flex justify-end">
+            <InfoPop judul="Data SPBU">
+              <p>Pulau pompa otomatis menjadi lokasi APAR di data utama APAR & APAB.</p>
+            </InfoPop>
+          </div>
           <Field label="Nama SPBU" htmlFor="set-nama">
             <Input id="set-nama" value={s.namaSpbu} onChange={(e) => app.updateSettings({ namaSpbu: e.target.value })} />
           </Field>
@@ -112,7 +118,6 @@ export function IdentitasSpbu() {
               </Link>
             </div>
           </div>
-          <span className="text-body-sm text-on-surface-variant">Pulau pompa otomatis menjadi lokasi APAR di data utama APAR & APAB.</span>
           <fieldset disabled={readOnly} className="flex min-w-0 items-center gap-space-sm">
             {s.logoDataUrl ? (
               <span className="glass-1 flex h-12 items-center rounded-md px-space-sm">
