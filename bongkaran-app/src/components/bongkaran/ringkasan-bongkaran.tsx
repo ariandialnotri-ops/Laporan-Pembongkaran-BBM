@@ -100,11 +100,13 @@ export function RingkasanBongkaran({
           nilai={x.transportLoss !== null ? formatSigned(x.transportLoss, 1, ' L') : '-'}
           ket={x.transportLossLimit !== null ? `Batas ${formatSigned(x.transportLossLimit, 1, ' L')}` : undefined}
           merah={lossMerah}
+          sorot
         />
         <Hasil
           label="Discharge gain/loss"
           nilai={x.gainLoss !== null ? formatSigned(x.gainLoss, 0, ' L') : '-'}
           ket={x.gainLossPct !== null ? `${formatSigned(x.gainLossPct, 2, '%')} dari volume DO` : undefined}
+          sorot
         />
         <Hasil
           label="Kualitas (density)"
@@ -307,9 +309,9 @@ function Kartu({ judul, children }: { judul: string; children: ReactNode }) {
   )
 }
 
-function Hasil({ label, nilai, ket, merah }: { label: string; nilai: ReactNode; ket?: string; merah?: boolean }) {
+function Hasil({ label, nilai, ket, merah, sorot }: { label: string; nilai: ReactNode; ket?: string; merah?: boolean; sorot?: boolean }) {
   return (
-    <div className={cn('flex items-center gap-space-sm rounded-lg bg-surface-container-lowest p-space-sm ring-1 ring-outline-variant/50', merah && 'bg-error-container/50 ring-error')}>
+    <div className={cn('flex items-center gap-space-sm rounded-lg bg-surface-container-lowest p-space-sm ring-1 ring-outline-variant/50', sorot && 'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b] ring-amber-300', merah && 'bg-error-container/50 ring-error')}>
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="text-body-sm text-on-surface-variant">{label}</span>
         {ket && <span className="text-xs text-on-surface-variant">{ket}</span>}

@@ -142,7 +142,7 @@ export const KOLOM_BOS: { key: KolomBos; label: string; wajib: boolean }[] = [
 
 const POLA: Record<KolomBos, RegExp> = {
   tanggal: /^(tgl|tanggal|date|trans.*date|posting|tanggal transaksi)/i,
-  kode: /(kode|sku|code|material|plu|item\s*no|article)/i,
+  kode: /(kode|sku|code|material|plu|item\s*no|item\s*id|article)/i,
   nama: /(nama|produk|product|barang|item|description|deskripsi|material desc)/i,
   kategori: /(kategori|category|group|grup|jenis|divisi|department|dept)/i,
   qty: /(qty|jumlah|kuantitas|quantity|vol|terjual|pcs|unit)/i,

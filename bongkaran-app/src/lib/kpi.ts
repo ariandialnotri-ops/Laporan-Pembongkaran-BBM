@@ -319,7 +319,7 @@ export function kpiOperation(d: DataOperation): Kpi[] {
         rincian: `${k.hariLengkap} dari ${k.hariDinilai} hari lengkap`,
         target: '≥ 95%',
         status: k.hariDinilai ? statusMin(k.persen, 95, 15) : 'kosong',
-        definisi: `Persentase form ${id === 'hk' ? 'checklist housekeeping' : 'kartu perawatan'} harian yang terisi lengkap pada periode ini.`,
+        definisi: `Persentase form ${id === 'hk' ? 'checklist housekeeping' : 'kartu perawatan'} harian yang terisi lengkap pada periode ini. Form untuk fasilitas yang tidak dimiliki SPBU (mis. outlet Bright Oli Mart / Enduro / Brightstore) berstatus N/A dan tidak dihitung.`,
         rumus: 'form harian lengkap ÷ (jumlah form × hari dinilai) × 100%',
         sumber: id === 'hk' ? 'Operation › Housekeeping' : 'Operation › Perawatan',
         ke,

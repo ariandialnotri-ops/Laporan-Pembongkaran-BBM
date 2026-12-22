@@ -309,6 +309,9 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
       }))
     )
       return
+    // Cek ulang hasil utama: Transport Loss (deepstick MT) dan Discharge Loss/Gain (Tank Delivery Report akhir).
+    const cek = stepState.id === 'dip_mt' ? { nama: 'Transport Loss', nilai: evaluation.derived.transportLoss, rumus: 'Liter kompartemen dari deepstick − volume buku tera' } : stepState.id === 'atg_after' ? { nama: 'Discharge Loss/Gain', nilai: evaluation.derived.gainLoss, rumus: 'Stok akhir Tank Delivery Report − stok akhir teoritis' } : null
+    if (cek && cek.nilai !== null && !(await konfirmasi({ jenis: 'ubah', judul: `Cek ulang hasil ${cek.nama}`, pesan: <CekHasil {...cek} nilai={cek.nilai} />, ya: 'Angka sudah benar', tidak: 'Periksa lagi' }))) return
     // Waktu tiap tahap dicatat otomatis saat pertama kali di-submit (lama pengerjaan per tahap);
     // jam selesai bongkar tercatat saat tahap P-Insyst akhir di-submit.
     const sid = stepState.id
@@ -820,3 +823,28 @@ function WaktuTahap({ report, id }: { report: Report; id: StepId }) {
   ) : null
 }
 
+
+/** Rentang wajar hasil Transport Loss & Discharge Loss/Gain yang ditampilkan saat cek ulang (liter). */
+const BATAS_CEK_LOSS = 50
+
+function CekHasil({ nama, nilai, rumus }: { nama: string; nilai: number; rumus: string }) {
+  const lewat = Math.abs(nilai) > BATAS_CEK_LOSS
+  const tanda = nilai > 0 ? 'Gain (lebih)' : nilai < 0 ? 'Loss (kurang)' : 'Tidak ada selisih'
+  return (
+    <span className="flex flex-col gap-space-sm text-left">
+      <span className={cn('flex flex-col items-center rounded-md px-space-sm py-space-sm', lewat ? 'bg-error-container text-on-error-container' : 'bg-primary-fixed/60 text-on-surface')}>
+        <span className="text-body-sm">{nama}</span>
+        <b className="tabular text-headline-lg leading-tight">
+          {nilai > 0 ? '+' : nilai < 0 ? '−' : ''}
+          {Math.abs(nilai).toLocaleString('id-ID', { maximumFractionDigits: 1 })} L
+        </b>
+        <span className="text-body-sm font-semibold">{tanda}</span>
+      </span>
+      <span className="text-body-sm text-on-surface-variant">{rumus}.</span>
+      <span className={cn('text-body-sm', lewat ? 'font-semibold text-error' : 'text-on-surface-variant')}>
+        {lewat ? `Di luar rentang −${BATAS_CEK_LOSS} s.d. +${BATAS_CEK_LOSS} L. Periksa lagi angka yang diisi sebelum lanjut.` : `Dalam rentang −${BATAS_CEK_LOSS} s.d. +${BATAS_CEK_LOSS} L.`}
+      </span>
+      <span className="text-body-sm text-on-surface-variant">Pastikan tanda minus/plus dan angkanya sesuai dokumen.</span>
+    </span>
+  )
+}

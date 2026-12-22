@@ -319,7 +319,7 @@ export function FasilitasSpbu() {
           {ada.length} dari {FASILITAS.length} fasilitas ada
         </span>
         <span className="text-body-sm text-on-surface-variant">
-          Fasilitas menentukan kartu perawatan & checklist housekeeping di Operasional SPBU, serta titik ukur di Pengukuran Grounding. Matikan fasilitas yang tidak dimiliki SPBU ini.
+          Fasilitas menentukan kartu perawatan & checklist housekeeping di Operasional SPBU, serta titik ukur di Pengukuran Grounding. Matikan fasilitas yang tidak dimiliki SPBU ini: form-nya otomatis N/A dan tidak masuk KPI.
         </span>
       </GlassCard>
       <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-space-md">
@@ -337,6 +337,7 @@ export function FasilitasSpbu() {
                       <span className={cn('text-body-md font-semibold', on ? 'text-on-surface' : 'text-on-surface-variant line-through')}>{f.label}</span>
                       <span className="text-body-sm text-on-surface-variant">
                         {[...form, ...(grounding ? ['Titik grounding'] : [])].join(' · ') || 'Data SPBU'}
+                        {!on && form.length > 0 ? ' · N/A, tidak masuk KPI' : ''}
                       </span>
                     </span>
                     <span className={cn('shrink-0 text-body-sm font-semibold', on ? 'text-emerald-700' : 'text-on-surface-variant')}>{on ? 'Ada' : 'Tidak ada'}</span>

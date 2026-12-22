@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Ban, Minus, PackagePlus, Pencil, Plus, ReceiptText, ShoppingCart, Trash2 } from 'lucide-react'
+import { Ban, FileUp, Minus, PackagePlus, Pencil, Plus, ReceiptText, ShoppingCart, Trash2 } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
@@ -17,8 +17,9 @@ import { useApp } from '@/lib/app-state'
 import { formatTanggalIso, todayIso } from '@/lib/date'
 import { parseAngka } from '@/lib/format'
 import { genId } from '@/lib/image'
-import { angka, awalHitung, hitungStok, jamKini, KATEGORI_NFR, labelKategori, muatRentang, rupiah, type ItemNfr, type KategoriNfr, type Produk, type ProdukNfr, type Stok, type StokNfr, type Trx, type TrxNfr } from '@/lib/nfr'
+import { angka, awalHitung, bacaSoh, hitungStok, tebakKategori, type BarisBos, type BarisSoh, type BosHari, jamKini, KATEGORI_NFR, labelKategori, muatRentang, rupiah, type ItemNfr, type KategoriNfr, type Produk, type ProdukNfr, type Stok, type StokNfr, type Trx, type TrxNfr } from '@/lib/nfr'
 import { currentShift } from '@/lib/shift'
+import { bacaFileTabel } from '@/lib/tabel-impor'
 import { cn } from '@/lib/utils'
 import { InfoPop } from '@/components/ui/info-pop'
 
@@ -232,7 +233,7 @@ function Baris({ label, nilai, tebal }: { label: string; nilai: string; tebal?: 
 
 function StokTab({ data, stok, onUbah }: { data: { produk: Produk[]; stok: Stok[] }; stok: Map<string, { stok: number; opname: string | null; terima: number; jual: number }>; onUbah: () => Promise<void> }) {
   const app = useApp()
-  const [lembar, setLembar] = useState<'terima' | 'opname' | 'produk' | null>(null)
+  const [lembar, setLembar] = useState<'terima' | 'opname' | 'produk' | 'soh' | null>(null)
   const aktif = data.produk.filter((p) => p.data.aktif)
   const riwayat = [...data.stok].sort((a, b) => b.createdAt - a.createdAt).slice(0, 15)
   return (
@@ -253,6 +254,12 @@ function StokTab({ data, stok, onUbah }: { data: { produk: Produk[]; stok: Stok[
           <Button variant="soft" className="col-span-2" onClick={() => setLembar('produk')}>
             <Pencil aria-hidden="true" />
             Kelola produk & harga
+          </Button>
+        )}
+        {bolehProduk(app.role) && (
+          <Button variant="soft" className="col-span-2" onClick={() => setLembar('soh')}>
+            <FileUp aria-hidden="true" />
+            Impor produk & stok dari BOS
           </Button>
         )}
       </div>
@@ -305,6 +312,7 @@ function StokTab({ data, stok, onUbah }: { data: { produk: Produk[]; stok: Stok[
         </ul>
       </section>
       {lembar === 'produk' && <LembarProduk produk={data.produk} onTutup={() => setLembar(null)} onUbah={onUbah} />}
+      {lembar === 'soh' && <LembarImporSoh produk={data.produk} onTutup={() => setLembar(null)} onUbah={onUbah} />}
       {(lembar === 'terima' || lembar === 'opname') && <LembarStok jenis={lembar} produk={aktif} stok={stok} onTutup={() => setLembar(null)} onUbah={onUbah} />}
     </div>
   )
@@ -480,7 +488,8 @@ function LembarProduk({ produk, onTutup, onUbah }: { produk: Produk[]; onTutup: 
               <button type="button" className="flex min-w-0 flex-1 flex-col text-left" onClick={() => setEdit({ id: p.id, d: { ...produkKosong(), ...p.data }, harga: String(p.data.harga) })}>
                 <span className={cn('text-body-md font-semibold', !p.data.aktif && 'text-on-surface-variant line-through')}>{p.data.nama}</span>
                 <span className="text-body-sm text-on-surface-variant">
-                  {labelKategori(p.data.kategori)} · {rupiah(p.data.harga)} / {p.data.satuan}
+                  {labelKategori(p.data.kategori)} · {p.data.harga ? `${rupiah(p.data.harga)} / ${p.data.satuan}` : 'harga jual belum diisi'}
+                  {p.data.hpp ? ` · HPP ${rupiah(p.data.hpp)}` : ''}
                   {p.data.aktif ? '' : ' · nonaktif'}
                 </span>
               </button>
@@ -601,5 +610,148 @@ function Riwayat({ onUbah }: { onUbah: () => Promise<void> }) {
         </Sheet>
       )}
     </div>
+  )
+}
+
+const kunciProduk = (kode: string, nama: string) => (kode ? `k:${kode.toUpperCase()}` : `n:${nama.trim().toUpperCase()}`)
+
+/** Impor daftar barang + stok dari laporan Stock On Hand (SOH) BOS: tambah/perbarui produk, opsional jadi stock opname. */
+function LembarImporSoh({ produk, onTutup, onUbah }: { produk: Produk[]; onTutup: () => void; onUbah: () => Promise<void> }) {
+  const app = useApp()
+  const toast = useToast()
+  const [file, setFile] = useState('')
+  const [baris, setBaris] = useState<BarisSoh[]>([])
+  const [opname, setOpname] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+
+  const peta = useMemo(() => {
+    const m = new Map<string, Produk>()
+    for (const p of produk) {
+      if (p.data.kode) m.set(kunciProduk(p.data.kode, ''), p)
+      m.set(kunciProduk('', p.data.nama), p)
+    }
+    return m
+  }, [produk])
+  const cocok = (b: BarisSoh) => (b.kode ? peta.get(kunciProduk(b.kode, '')) : undefined) ?? peta.get(kunciProduk('', b.nama))
+  const baru = baris.filter((b) => !cocok(b)).length
+  const totalStok = baris.reduce((s, b) => s + b.stok, 0)
+  const nilai = baris.reduce((s, b) => s + b.stok * b.hpp, 0)
+
+  async function pilih(f: File | undefined) {
+    if (!f) return
+    setErr(null)
+    try {
+      const ls = await bacaFileTabel(f)
+      const hasil = ls.map((l) => {
+        try {
+          return bacaSoh(l.baris)
+        } catch {
+          return []
+        }
+      }).find((x) => x.length)
+      if (!hasil) throw new Error('Kolom "Item Name" dan "Stock" tidak ditemukan. Pastikan file adalah laporan Stock On Hand dari BOS.')
+      setFile(f.name)
+      setBaris(hasil)
+    } catch (e) {
+      setErr(pesan(e))
+      setBaris([])
+    }
+  }
+
+  async function simpan() {
+    if (!baris.length) return
+    setBusy(true)
+    setErr(null)
+    try {
+      // Harga jual produk baru: ambil dari sales BOS 120 hari terakhir (nilai ÷ qty) bila ada.
+      const d = new Date()
+      d.setDate(d.getDate() - 120)
+      const bos = await muatRentang<BosHari>(app.backend, 'nfr_bos', todayIso(d), todayIso())
+      const hargaBos = new Map<string, number>()
+      for (const h of [...bos].sort((a, b) => a.tanggal.localeCompare(b.tanggal))) for (const x of h.data.baris as BarisBos[]) if (x.qty > 0) hargaBos.set(kunciProduk(x.kode, x.nama), Math.round(x.nilai / x.qty))
+      const items: ItemNfr[] = []
+      for (const b of baris) {
+        const lama = cocok(b)
+        const harga = lama?.data.harga || hargaBos.get(kunciProduk(b.kode, '')) || hargaBos.get(kunciProduk('', b.nama)) || 0
+        const kat = (lama?.data.kategori ?? tebakKategori(b.nama, b.kategoriFile)) as KategoriNfr
+        const data: ProdukNfr = lama
+          ? { ...lama.data, kode: lama.data.kode || b.kode, satuan: lama.data.satuan || b.satuan, hpp: b.hpp || lama.data.hpp, harga }
+          : { nama: b.nama, kategori: kat, kode: b.kode, satuan: b.satuan, harga, aktif: b.stok > 0, hpp: b.hpp }
+        const id = lama?.id ?? genId('prd')
+        await app.backend.saveCatatan<ProdukNfr>('nfr_produk', { id, tanggal: lama?.tanggal ?? todayIso(), shift: 0, data, createdAt: lama?.createdAt ?? Date.now(), updatedAt: Date.now(), createdBy: null })
+        items.push({ produkId: id, nama: data.nama, kategori: data.kategori, qty: Math.max(0, b.stok), harga: 0 })
+      }
+      if (opname) {
+        const k = currentShift()
+        await app.backend.saveCatatan<StokNfr>('nfr_stok', { id: genId('opn'), tanggal: k.tanggal, shift: k.shift, data: { jenis: 'opname', items, noDok: file, pemasok: 'BOS (Stock On Hand)', petugas: app.displayName, jam: jamKini(), catatan: `Impor SOH BOS: ${items.length} barang` }, createdAt: Date.now(), updatedAt: Date.now(), createdBy: null })
+      }
+      toast(`${baris.length} barang diimpor`)
+      await onUbah()
+      onTutup()
+    } catch (e) {
+      setErr(pesan(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet
+      open
+      onOpenChange={(o) => !o && onTutup()}
+      title="Impor produk & stok dari BOS"
+      footer={
+        <Button size="lg" className="flex-1" disabled={busy || !baris.length} onClick={() => void simpan()}>
+          {busy ? 'Mengimpor…' : baris.length ? `Impor ${baris.length} barang` : 'Pilih file dulu'}
+        </Button>
+      }
+    >
+      <Field label="File Stock On Hand (SOH) dari BOS" htmlFor="fsoh" hint="Excel .xlsx berisi kolom Item ID, Item Name, CategoryName, Stock, Base UOM, COGS/HPP.">
+        <input id="fsoh" type="file" accept=".xlsx,.xlsm,.csv" onChange={(e) => void pilih(e.target.files?.[0])} className="block w-full text-body-md file:mr-3 file:h-11 file:rounded-md file:border-0 file:bg-primary file:px-4 file:font-semibold file:text-on-primary" />
+      </Field>
+      {baris.length > 0 && (
+        <>
+          <GlassCard className="grid grid-cols-2 gap-space-sm p-space-md text-body-sm">
+            <div className="flex flex-col">
+              <span className="text-on-surface-variant">Barang terbaca</span>
+              <b className="text-body-lg tabular-nums">{baris.length}</b>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-on-surface-variant">Baru / diperbarui</span>
+              <b className="text-body-lg tabular-nums">
+                {baru} / {baris.length - baru}
+              </b>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-on-surface-variant">Total stok</span>
+              <b className="text-body-lg tabular-nums">{angka(totalStok)}</b>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-on-surface-variant">Nilai persediaan (HPP)</span>
+              <b className="text-body-lg tabular-nums">{rupiah(nilai)}</b>
+            </div>
+          </GlassCard>
+          <label className="flex min-h-12 items-start gap-space-sm text-body-md">
+            <input type="checkbox" className="mt-1 size-5" checked={opname} onChange={(e) => setOpname(e.target.checked)} />
+            <span>
+              Jadikan stok file ini sebagai stock opname hari ini
+              <span className="block text-body-sm text-on-surface-variant">Stok sistem diganti angka Stock dari BOS.</span>
+            </span>
+          </label>
+          <p className="text-body-sm text-on-surface-variant">Produk baru dengan stok 0 disimpan nonaktif. Harga jual diambil dari data sales BOS bila ada; sisanya isi di Kelola produk & harga.</p>
+          <ul className="flex max-h-72 flex-col divide-y divide-outline-variant/50 overflow-y-auto rounded-md border border-outline-variant/60">
+            {baris.map((b, i) => (
+              <li key={`${b.kode}-${i}`} className="flex items-center gap-2 px-space-sm py-1.5 text-body-sm">
+                <span className="min-w-0 flex-1 truncate">{b.nama}</span>
+                {!cocok(b) && <Pill tone="primary">baru</Pill>}
+                <span className="w-12 text-right tabular-nums">{angka(b.stok)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <ErrorBox text={err} />
+    </Sheet>
   )
 }

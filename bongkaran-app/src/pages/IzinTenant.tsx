@@ -14,8 +14,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { useApp } from '@/lib/app-state'
 import { formatTanggalIso, todayIso } from '@/lib/date'
+import { parseAngka } from '@/lib/format'
 import { genId } from '@/lib/image'
-import { JENIS_IZIN, kondisiIzin, labelStatus, STATUS_PENGAJUAN, type Izin, type IzinData, type JenisIzin, type StatusPengajuan } from '@/lib/nfr'
+import { JENIS_IZIN, JENIS_TENANT_SARAN, kondisiIzin, lamaSewaBulan, rupiah, sisaHari, teksLama, TIPE_BRAND, labelStatus, STATUS_PENGAJUAN, type Izin, type IzinData, type JenisIzin, type StatusPengajuan } from '@/lib/nfr'
 import { useCatatan } from '@/lib/use-catatan'
 import { cn } from '@/lib/utils'
 import { InfoHalaman } from '@/components/ui/info-pop'
@@ -77,17 +78,33 @@ export default function IzinTenant() {
               <button type="button" onClick={() => setBuka(r)} className={cn('flex w-full flex-col gap-1 rounded-md border bg-surface-container-lowest p-space-sm text-left', k.kode === 'berakhir' ? 'border-error/60' : k.kode === 'segera' ? 'border-amber-400' : 'border-outline-variant/60')}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-col">
-                    <span className="text-body-md font-semibold text-on-surface">{r.data.tenant}</span>
+                    <span className="text-body-md font-semibold text-on-surface">
+                      {r.data.tenant}
+                      {r.data.brand ? <span className="font-normal text-on-surface-variant"> · {r.data.brand}</span> : null}
+                    </span>
                     <span className="text-body-sm text-on-surface-variant">
                       {JENIS_IZIN.find((j) => j.key === r.data.jenis)?.pendek}
-                      {r.data.usaha ? ` · ${r.data.usaha}` : ''}
+                      {r.data.jenisTenant ? ` · ${r.data.jenisTenant}` : r.data.usaha ? ` · ${r.data.usaha}` : ''}
+                      {r.data.tipeBrand ? ` · ${TIPE_BRAND.find((t) => t.key === r.data.tipeBrand)?.label}` : ''}
                       {r.data.nomor ? ` · No. ${r.data.nomor}` : ''}
                     </span>
                   </div>
                   <Pill tone={NADA[k.kode]}>{k.teks}</Pill>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-body-sm">
-                  <span className="text-on-surface-variant">Berakhir {formatTanggalIso(r.data.berakhir)}</span>
+                  <span className="text-on-surface-variant">
+                    {r.data.jenis === 'bak' ? 'BAK' : 'Izin prinsip'} berakhir {formatTanggalIso(r.data.berakhir)}
+                  </span>
+                  {r.data.berakhirLain && (
+                    <span className={cn('text-on-surface-variant', sisaHari(r.data.berakhirLain, hari) < 0 && 'font-semibold text-error')}>
+                      · {r.data.jenis === 'bak' ? 'Izin prinsip' : 'BAK'} {formatTanggalIso(r.data.berakhirLain)}
+                    </span>
+                  )}
+                  {!!r.data.hargaSewa && (
+                    <span className="text-on-surface-variant">
+                      · Sewa {rupiah(r.data.hargaSewa)}/{r.data.satuanSewa ?? 'bulan'}
+                    </span>
+                  )}
                   <Pill tone={nadaStatus(r.data.status)}>{labelStatus(r.data.status)}</Pill>
                 </div>
                 {akhir && (
@@ -112,6 +129,7 @@ function LembarIzin({ izin, onTutup, onUbah }: { izin: Izin | null; onTutup: () 
   const toast = useToast()
   const konfirmasi = useKonfirmasi()
   const [d, setD] = useState<IzinData>(() => ({ ...kosong(), ...izin?.data }))
+  const [harga, setHarga] = useState(izin?.data.hargaSewa ? String(izin.data.hargaSewa) : '')
   const [prog, setProg] = useState<{ status: StatusPengajuan; catatan: string; tanggal: string }>({ status: izin?.data.status ?? 'belum', catatan: '', tanggal: todayIso() })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -122,7 +140,10 @@ function LembarIzin({ izin, onTutup, onUbah }: { izin: Izin | null; onTutup: () 
     if (!d.tenant.trim()) return setErr('Nama tenant / pihak wajib diisi.')
     if (!d.berakhir) return setErr('Tanggal berakhir wajib diisi.')
     if (d.mulai && d.mulai > d.berakhir) return setErr('Tanggal mulai melewati tanggal berakhir.')
-    let data: IzinData = { ...d, tenant: d.tenant.trim(), usaha: d.usaha.trim(), nomor: d.nomor.trim(), penerbit: d.penerbit.trim(), pic: d.pic.trim(), catatan: d.catatan.trim() }
+    if (d.sewaMulai && d.sewaAkhir && d.sewaMulai > d.sewaAkhir) return setErr('Periode sewa: tanggal mulai melewati tanggal akhir.')
+    const nHarga = harga.trim() ? parseAngka(harga) : null
+    if (harga.trim() && (nHarga === null || nHarga < 0)) return setErr('Harga sewa tidak valid.')
+    let data: IzinData = { ...d, hargaSewa: nHarga ?? undefined, satuanSewa: d.satuanSewa ?? 'bulan', brand: d.brand?.trim(), jenisTenant: d.jenisTenant?.trim(), kepemilikan: d.kepemilikan?.trim(), tenant: d.tenant.trim(), usaha: d.usaha.trim(), nomor: d.nomor.trim(), penerbit: d.penerbit.trim(), pic: d.pic.trim(), catatan: d.catatan.trim() }
     // Progres baru dicatat bila status berubah atau ada catatan.
     if (prog.catatan.trim() || prog.status !== (izin?.data.status ?? 'belum')) {
       data = { ...data, status: prog.status, progres: [...data.progres, { tanggal: prog.tanggal, status: prog.status, catatan: prog.catatan.trim(), oleh: app.displayName }] }
@@ -177,11 +198,63 @@ function LembarIzin({ izin, onTutup, onUbah }: { izin: Izin | null; onTutup: () 
           ))}
         </div>
       </Field>
-      <Field label={d.jenis === 'bak' ? 'Pihak yang bersepakat' : 'Nama tenant'} htmlFor="tenant">
-        <Input id="tenant" value={d.tenant} onChange={(e) => set({ tenant: e.target.value })} />
+      <Field label="Nama tenant *" htmlFor="tenant">
+        <Input id="tenant" value={d.tenant} onChange={(e) => set({ tenant: e.target.value })} placeholder="Nama usaha / pihak penyewa" />
       </Field>
-      <Field label="Jenis usaha / perihal" htmlFor="usaha">
-        <Input id="usaha" value={d.usaha} onChange={(e) => set({ usaha: e.target.value })} placeholder="Mis. minimarket, ATM, kafe, sewa lahan" />
+      <Field label="Nama brand" htmlFor="brand">
+        <Input id="brand" value={d.brand ?? ''} onChange={(e) => set({ brand: e.target.value })} placeholder="Mis. nama merek yang dipasang di SPBU" />
+      </Field>
+      <Field label="Tipe brand">
+        <div className="grid grid-cols-4 gap-2">
+          {TIPE_BRAND.map((t) => (
+            <button key={t.key} type="button" onClick={() => set({ tipeBrand: d.tipeBrand === t.key ? undefined : t.key })} className={cn('min-h-11 rounded-md border px-1 text-body-sm font-semibold', d.tipeBrand === t.key ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant')}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <div className="grid grid-cols-2 gap-space-sm">
+        <Field label="Jenis tenant" htmlFor="jtenant">
+          <Input id="jtenant" list="jtenant-list" value={d.jenisTenant ?? ''} onChange={(e) => set({ jenisTenant: e.target.value })} placeholder="Pilih / ketik" />
+          <datalist id="jtenant-list">
+            {JENIS_TENANT_SARAN.map((x) => (
+              <option key={x} value={x} />
+            ))}
+          </datalist>
+        </Field>
+        <Field label="Kepemilikan tenant" htmlFor="milik">
+          <Input id="milik" value={d.kepemilikan ?? ''} onChange={(e) => set({ kepemilikan: e.target.value })} placeholder="Nama pemilik / badan usaha" />
+        </Field>
+      </div>
+      <div className="flex flex-col gap-space-sm rounded-md border border-outline-variant/60 p-space-sm">
+        <span className="text-body-md font-bold text-on-surface">Sewa</span>
+        <div className="grid grid-cols-[3fr_2fr] gap-space-sm">
+          <Field label="Harga sewa (Rp)" htmlFor="hsewa">
+            <Input id="hsewa" numeric inputMode="numeric" value={harga} onChange={(e) => setHarga(e.target.value)} />
+          </Field>
+          <Field label="Per">
+            <div className="grid grid-cols-2 gap-1">
+              {(['bulan', 'tahun'] as const).map((x) => (
+                <button key={x} type="button" onClick={() => set({ satuanSewa: x })} className={cn('h-12 rounded-md border text-body-sm font-semibold', (d.satuanSewa ?? 'bulan') === x ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant')}>
+                  {x === 'bulan' ? 'Bulan' : 'Tahun'}
+                </button>
+              ))}
+            </div>
+          </Field>
+          <Field label="Sewa mulai" htmlFor="smulai">
+            <Input id="smulai" type="date" value={d.sewaMulai ?? ''} onChange={(e) => set({ sewaMulai: e.target.value || undefined })} />
+          </Field>
+          <Field label="Sewa berakhir" htmlFor="sakhir">
+            <Input id="sakhir" type="date" value={d.sewaAkhir ?? ''} onChange={(e) => set({ sewaAkhir: e.target.value || undefined })} />
+          </Field>
+        </div>
+        {(() => {
+          const bln = lamaSewaBulan(d.sewaMulai, d.sewaAkhir)
+          return bln ? <span className="text-body-sm text-on-surface-variant">Periode sewa {teksLama(bln)}</span> : null
+        })()}
+      </div>
+      <Field label="Perihal (opsional)" htmlFor="usaha">
+        <Input id="usaha" value={d.usaha} onChange={(e) => set({ usaha: e.target.value })} placeholder="Mis. sewa lahan kios depan" />
       </Field>
       <div className="grid grid-cols-2 gap-space-sm">
         <Field label="Nomor dokumen" htmlFor="nomor">
@@ -193,8 +266,11 @@ function LembarIzin({ izin, onTutup, onUbah }: { izin: Izin | null; onTutup: () 
         <Field label="Berlaku mulai" htmlFor="mulai">
           <Input id="mulai" type="date" value={d.mulai} onChange={(e) => set({ mulai: e.target.value })} />
         </Field>
-        <Field label="Berakhir *" htmlFor="berakhir">
+        <Field label={d.jenis === 'bak' ? 'BAK berakhir *' : 'Izin prinsip berakhir *'} htmlFor="berakhir">
           <Input id="berakhir" type="date" value={d.berakhir} onChange={(e) => set({ berakhir: e.target.value })} />
+        </Field>
+        <Field label={d.jenis === 'bak' ? 'Izin prinsip berakhir' : 'BAK berakhir'} htmlFor="berakhir2" className="col-span-2">
+          <Input id="berakhir2" type="date" value={d.berakhirLain ?? ''} onChange={(e) => set({ berakhirLain: e.target.value || undefined })} />
         </Field>
       </div>
       <Field label="PIC" htmlFor="pic">

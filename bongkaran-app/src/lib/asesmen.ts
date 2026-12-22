@@ -104,7 +104,7 @@ const CS: Soal[] = [
 ]
 
 const ADMIN: Soal[] = [
-  { id: 'ad1', q: 'Alur persetujuan petty cash yang benar…', o: ['Pengaju → Admin → ABH → realisasi oleh Admin', 'Pengaju langsung belanja', 'ABH → Pengaju', 'Kasir menyetujui sendiri tanpa ABH'], a: 0, p: 'Menunggu Admin → Menunggu ABH → Disetujui → realisasi oleh Admin/Cashier.' },
+  { id: 'ad1', q: 'Alur persetujuan petty cash yang benar…', o: ['Pengaju → Admin → ABH (bila di atas Rp200.000) → realisasi oleh Admin', 'Pengaju langsung belanja', 'ABH → Pengaju', 'Kasir menyetujui sendiri tanpa ABH'], a: 0, p: 'Menunggu Admin → (di atas Rp200.000: Menunggu ABH) → Disetujui → realisasi oleh Admin/Cashier.' },
   { id: 'ad2', q: 'Target settlement petty cash adalah…', o: ['Kurang dari 1 hari', '1 bulan', 'Akhir tahun', 'Tidak ada target'], a: 0, p: 'Settlement ≤ 1 hari.' },
   { id: 'ad3', q: 'Realisasi petty cash wajib dilampiri…', o: ['Nota/bukti pembayaran dan akun COA', 'Foto selfie', 'Tanda tangan pelanggan', 'Tidak perlu lampiran'], a: 0, p: 'Nota dan akun COA wajib untuk pertanggungjawaban.' },
   { id: 'ad4', q: 'Cara mengecek keaslian uang kertas…', o: ['Dilihat, diraba, diterawang (3D)', 'Dicium', 'Ditimbang', 'Dilipat'], a: 0, p: 'Metode 3D: dilihat, diraba, diterawang.' },

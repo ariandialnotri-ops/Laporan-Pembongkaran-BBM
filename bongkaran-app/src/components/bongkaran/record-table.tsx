@@ -20,7 +20,12 @@ export type Col<T> = {
   /** false: hanya untuk kartu HP (mis. gabungan beberapa kolom). */
   desktop?: boolean
   className?: string
+  /** Kolom data utama: diberi latar sorot di judul & sel (mis. Transport Loss, Discharge Loss). */
+  sorot?: boolean
 }
+
+const SOROT_TH = 'bg-amber-100 text-amber-950'
+const SOROT_TD = 'bg-amber-50 font-bold'
 
 /**
  * Arsip dalam bentuk tabel rekap (layar lebar) atau kartu (HP), dari definisi kolom yang sama.
@@ -125,7 +130,7 @@ export function RecordTable<T>({
                 <thead className={tabelDiHp ? '' : 'bg-surface-container-low/70'}>
                   <tr className={tabelDiHp ? 'text-body-sm font-bold text-on-surface' : 'text-tag uppercase text-on-surface-variant'}>
                     {tableCols.map((c) => (
-                      <th key={c.header} scope="col" className={cn('whitespace-nowrap px-space-sm py-space-sm font-semibold first:pl-space-md', c.align === 'right' && 'text-right')}>
+                      <th key={c.header} scope="col" className={cn('whitespace-nowrap px-space-sm py-space-sm font-semibold first:pl-space-md', c.align === 'right' && 'text-right', c.sorot && SOROT_TH)}>
                         {c.header}
                       </th>
                     ))}
@@ -144,7 +149,7 @@ export function RecordTable<T>({
                       className={cn((to || onRow) && 'cursor-pointer transition-colors hover:bg-primary-fixed/30', rowClass?.(row))}
                     >
                       {tableCols.map((c, i) => (
-                        <td key={c.header} className={cn('px-space-sm py-space-sm text-on-surface first:pl-space-md', c.align === 'right' && 'tabular text-right', c.className)}>
+                        <td key={c.header} className={cn('px-space-sm py-space-sm text-on-surface first:pl-space-md', c.align === 'right' && 'tabular text-right', c.sorot && SOROT_TD, c.className)}>
                           {c.cell(row)}
                           {i === 0 && <TandaRevisi dari={revisi(row)} ringkas className="mt-1 flex w-max" />}
                         </td>
@@ -187,7 +192,7 @@ export function RecordTable<T>({
                 <thead className={tabelDiHp ? '' : 'bg-surface-container-low/70'}>
                   <tr className={tabelDiHp ? 'text-body-sm font-bold text-on-surface' : 'text-tag uppercase text-on-surface-variant'}>
                     {tableCols.map((c) => (
-                      <th key={c.header} scope="col" className={cn('whitespace-nowrap px-space-sm py-space-sm font-semibold first:pl-space-md', c.align === 'right' && 'text-right')}>
+                      <th key={c.header} scope="col" className={cn('whitespace-nowrap px-space-sm py-space-sm font-semibold first:pl-space-md', c.align === 'right' && 'text-right', c.sorot && SOROT_TH)}>
                         {c.header}
                       </th>
                     ))}
@@ -206,7 +211,7 @@ export function RecordTable<T>({
                       className={cn((to || onRow) && 'cursor-pointer transition-colors hover:bg-primary-fixed/30', rowClass?.(row))}
                     >
                       {tableCols.map((c, i) => (
-                        <td key={c.header} className={cn('px-space-sm py-space-sm text-on-surface first:pl-space-md', c.align === 'right' && 'tabular text-right', c.className)}>
+                        <td key={c.header} className={cn('px-space-sm py-space-sm text-on-surface first:pl-space-md', c.align === 'right' && 'tabular text-right', c.sorot && SOROT_TD, c.className)}>
                           {c.cell(row)}
                           {i === 0 && <TandaRevisi dari={revisi(row)} ringkas className="mt-1 flex w-max" />}
                         </td>

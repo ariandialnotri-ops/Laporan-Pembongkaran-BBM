@@ -24,6 +24,8 @@ export interface ProdukNfr {
   /** Harga jual per satuan (Rp). */
   harga: number
   aktif: boolean
+  /** HPP/COGS per satuan dari BOS (Rp), opsional. */
+  hpp?: number
 }
 
 export interface ItemNfr {
@@ -240,6 +242,38 @@ export function tebakKategori(nama: string, kategoriFile = ''): string {
   return 'lainnya'
 }
 
+/** Satu baris daftar barang + stok (Stock On Hand) dari BOS. */
+export interface BarisSoh {
+  kode: string
+  nama: string
+  kategoriFile: string
+  stok: number
+  satuan: string
+  hpp: number
+}
+
+/**
+ * Baca file SOH BOS (kolom Item ID, Item Name, CategoryName, Stock, Base UOM, COGS/HPP).
+ * Baris judul dicari otomatis; baris total/nama SPBU dilewati.
+ */
+export function bacaSoh(baris: (string | number | null)[][]): BarisSoh[] {
+  const teks = (x: unknown) => String(x ?? '').trim()
+  const j = baris.slice(0, 15).findIndex((r) => r.some((x) => /item\s*name|nama\s*barang/i.test(teks(x))) && r.some((x) => /^(stock|stok)/i.test(teks(x))))
+  if (j < 0) throw new Error('Kolom "Item Name" dan "Stock" tidak ditemukan. Pastikan file adalah laporan Stock On Hand dari BOS.')
+  const kepala = baris[j].map(teks)
+  const cari = (re: RegExp) => kepala.findIndex((x) => re.test(x))
+  const k = { kode: cari(/item\s*id|kode|sku/i), nama: cari(/item\s*name|nama\s*barang/i), kat: cari(/categ|kategori/i), stok: cari(/^(stock|stok)/i), sat: cari(/uom|satuan/i), hpp: cari(/cogs|hpp/i) }
+  const angkaSel = (x: unknown) => (typeof x === 'number' ? x : Number(teks(x).replace(/\./g, '').replace(',', '.')) || 0)
+  const out: BarisSoh[] = []
+  for (const r of baris.slice(j + 1)) {
+    const nama = teks(r[k.nama])
+    const kode = k.kode >= 0 ? teks(r[k.kode]) : ''
+    if (!nama || /^(grand\s*)?total$/i.test(nama)) continue
+    out.push({ kode, nama, kategoriFile: k.kat >= 0 ? teks(r[k.kat]) : '', stok: angkaSel(r[k.stok]), satuan: (k.sat >= 0 ? teks(r[k.sat]) : '').toLowerCase() || 'pcs', hpp: k.hpp >= 0 ? angkaSel(r[k.hpp]) : 0 })
+  }
+  return out
+}
+
 // ---------- Izin prinsip tenant NFR & BAK ----------
 
 export type JenisIzin = 'izin_prinsip' | 'bak'
@@ -280,7 +314,36 @@ export interface IzinData {
   status: StatusPengajuan
   progres: ProgresIzin[]
   catatan: string
+  /** Data tenant (opsional, data lama tanpa kolom ini). */
+  brand?: string
+  hargaSewa?: number
+  satuanSewa?: 'bulan' | 'tahun'
+  sewaMulai?: string
+  sewaAkhir?: string
+  jenisTenant?: string
+  tipeBrand?: TipeBrand
+  kepemilikan?: string
+  /** Tanggal berakhir dokumen pasangan: BAK (pada izin prinsip) atau izin prinsip (pada BAK). */
+  berakhirLain?: string
 }
+
+export type TipeBrand = 'umkm' | 'lokal' | 'nasional' | 'internasional'
+export const TIPE_BRAND: { key: TipeBrand; label: string }[] = [
+  { key: 'umkm', label: 'UMKM' },
+  { key: 'lokal', label: 'Lokal' },
+  { key: 'nasional', label: 'Nasional' },
+  { key: 'internasional', label: 'Internasional' },
+]
+export const JENIS_TENANT_SARAN = ['Minimarket', 'F&B / kafe / resto', 'ATM / perbankan', 'Bengkel / ganti oli', 'Cuci kendaraan', 'Toko retail', 'Laundry', 'Lainnya']
+
+/** Lama sewa dalam bulan dari tanggal mulai–akhir (dibulatkan). */
+export function lamaSewaBulan(mulai?: string, akhir?: string) {
+  if (!mulai || !akhir || akhir < mulai) return null
+  const a = new Date(`${mulai}T00:00:00`)
+  const b = new Date(`${akhir}T00:00:00`)
+  return Math.max(1, Math.round((b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) + (b.getDate() - a.getDate()) / 30))
+}
+export const teksLama = (bln: number) => (bln % 12 === 0 ? `${bln / 12} tahun` : bln > 12 ? `${Math.floor(bln / 12)} tahun ${bln % 12} bulan` : `${bln} bulan`)
 
 export type Izin = Catatan<IzinData>
 

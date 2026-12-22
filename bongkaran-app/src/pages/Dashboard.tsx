@@ -34,6 +34,7 @@ import { DateFilter, inRange, presetLabel, useDateRange } from '@/components/bon
 import { KalengSample } from '@/components/bongkaran/kaleng-sample'
 import { KualitasHighlight, kunciHarian } from '@/components/bongkaran/kualitas-highlight'
 import { TangkiBelumAda } from '@/components/bongkaran/stok-gate'
+import { KartuStokBbm } from '@/components/dashboard/stok-bbm'
 import { KartuStopPenyaluran } from '@/components/insiden/henti'
 import { Loading } from '@/components/bongkaran/load-state'
 import { QQPill } from '@/components/bongkaran/qq-pill'
@@ -350,6 +351,7 @@ function DashboardUtama({ periode: periodeDash }: { periode: PeriodeDashboard })
       <TangkiBelumAda className="animate-entrance-1" />
       {/* Highlight KPI bulan berjalan (lib/kpi.ts, docs/KPI.md). */}
       <KpiOperation periode={periodeDash} className="animate-entrance-1" />
+      <KartuStokBbm className="animate-entrance-1" />
       <GrafikOperation periode={periodeDash} />
       <KartuPumpTest periode={periodeDash} />
       <PengingatPlan />

@@ -96,7 +96,29 @@ export interface Settlement {
   at: string
 }
 
+/** Batas nominal: pengajuan di atas ini wajib persetujuan akhir ABH; s.d. batas cukup Admin/Cashier. */
+export const BATAS_ABH = 200_000
+export const perluAbh = (total: number) => total > BATAS_ABH
+
+/** Satu baris item pengajuan (multi transaksi). */
+export interface ItemPetty {
+  uraian: string
+  qty: number
+  satuan: string
+  harga: number
+}
+/** Item pengajuan: dari daftar items (baru) atau satu baris dari kolom lama. */
+export const itemPetty = (d: Pick<PettyData, 'items' | 'uraian' | 'qty' | 'satuan' | 'harga'>): ItemPetty[] => (d.items?.length ? d.items : [{ uraian: d.uraian, qty: d.qty, satuan: d.satuan, harga: d.harga }])
+/** Ringkasan uraian untuk judul & voucher: "A, B dan 2 item lain". */
+export function ringkasItem(items: ItemPetty[]) {
+  const n = items.map((i) => i.uraian.trim()).filter(Boolean)
+  if (n.length <= 2) return n.join(', ')
+  return `${n.slice(0, 2).join(', ')} dan ${n.length - 2} item lain`
+}
+
 export interface PettyData {
+  /** Daftar item (multi transaksi). Kolom uraian/qty/satuan/harga tetap diisi sebagai ringkasan. */
+  items?: ItemPetty[]
   /** Bawaan pengadaan (pengajuan lama). */
   jenis?: JenisPetty
   /** Pengajuan lama: COA dipilih saat pengajuan. Sekarang COA dipilih saat realisasi. */

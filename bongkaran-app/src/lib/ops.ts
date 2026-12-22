@@ -56,7 +56,7 @@ export const FASILITAS: { key: string; label: string; kelompok: KelompokFasilita
   { key: 'kantor', label: 'Kantor', kelompok: 'Bangunan & ruang' },
   { key: 'toilet', label: 'Toilet', kelompok: 'Bangunan & ruang' },
   { key: 'mushola', label: 'Mushola & tempat wudhu', kelompok: 'Bangunan & ruang' },
-  { key: 'enduro', label: 'Enduro Express', kelompok: 'Bangunan & ruang' },
+  { key: 'enduro', label: 'Outlet Bright Oli Mart / Enduro Express / Brightstore', kelompok: 'Bangunan & ruang' },
   { key: 'gudang', label: 'Gudang & peralatan', kelompok: 'Bangunan & ruang' },
   { key: 'ruangBuh', label: 'Ruang BUH', kelompok: 'Bangunan & ruang' },
   { key: 'ruangIstirahat', label: 'Ruang istirahat', kelompok: 'Bangunan & ruang' },
@@ -396,6 +396,11 @@ export function jatuhTempoAktivitas(forms: string[], recs: OpsRecord[], tanggal:
     })
   }
   return out
+}
+
+/** Form housekeeping/perawatan yang N/A karena fasilitasnya tidak dimiliki SPBU (tidak tampil & tidak masuk KPI). */
+export function formNa(s: Pick<Settings, 'fasilitas'>, k?: OpsForm['kategori'] | null) {
+  return OPS_FORMS.filter((f) => (!k || f.kategori === k) && f.fasilitas && !punyaFasilitas(s, f.fasilitas)).map((f) => ({ id: f.id, judul: f.judul, fasilitas: FASILITAS.find((x) => x.key === f.fasilitas)?.label ?? f.fasilitas! }))
 }
 
 /** Form per kategori (housekeeping / perawatan) yang tampil untuk peran ini (fasilitas & database tangki). */

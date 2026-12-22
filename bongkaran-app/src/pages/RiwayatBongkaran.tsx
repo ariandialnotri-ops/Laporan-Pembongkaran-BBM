@@ -77,12 +77,14 @@ const COLS: Col<Row>[] = [
   { header: 'Volume (L)', cell: (r) => <span className="font-semibold">{r.volumeDO ? formatNumber(r.volumeDO) : '-'}</span>, align: 'right', mobile: 'hide' },
   {
     header: 'Transport loss (L)',
+    sorot: true,
     cell: (r) => <span className={cn((r.transportLoss ?? 0) < 0 && 'text-error')}>{r.transportLoss !== null && r.transportLoss !== undefined ? formatSigned(r.transportLoss, 0) : '-'}</span>,
     align: 'right',
     mobile: 'hide',
   },
   {
     header: 'Discharge loss',
+    sorot: true,
     cell: (r) => (
       <span className={cn('flex flex-col items-end', (r.gainLoss ?? 0) < 0 && 'text-error')}>
         <span>{r.gainLoss !== null ? `${formatSigned(r.gainLoss, 0)} L` : '-'}</span>

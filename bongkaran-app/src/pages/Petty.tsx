@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { TandaRevisi } from '@/components/ui/tanda-revisi'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Check, ChevronRight, ClipboardList, FilePlus2, FileSpreadsheet, FileText, HandCoins, LoaderCircle, PackageCheck, ReceiptText, Send, Trash2, X } from 'lucide-react'
+import { Check, ChevronRight, Plus, ClipboardList, FilePlus2, FileSpreadsheet, FileText, HandCoins, LoaderCircle, PackageCheck, ReceiptText, Send, Trash2, X } from 'lucide-react'
 import { ChipFilter } from '@/components/bongkaran/chip-filter'
 import { Choice, Field } from '@/components/bongkaran/form-bits'
 import { FotoWajib, type FotoLokal } from '@/components/bongkaran/foto-lokal'
@@ -28,7 +28,7 @@ import { COA, coaByNo } from '@/lib/coa'
 import { formatBulanTahun, formatTanggalIso, todayIso } from '@/lib/date'
 import { parseAngka } from '@/lib/format'
 import { compressImage, genId } from '@/lib/image'
-import { KATEGORI_PETTY, kategoriPetty, bolehLihatAnggaran, bolehLihatNominal, bolehLihatPetty, bolehRealisasi, coaPetty, JENIS_PETTY, jenisPetty, labelStatus, namaModulPetty, nomorPetty, PERAN_PENGAJU, perluSettlement, pettyId, rekapCoa, rupiah, voucherBulan, voucherRentang, type JenisPetty, type PettyRecord, type Settlement, type StatusPetty, type Tanda } from '@/lib/petty'
+import { BATAS_ABH, itemPetty, perluAbh, ringkasItem, type ItemPetty, KATEGORI_PETTY, kategoriPetty, bolehLihatAnggaran, bolehLihatNominal, bolehLihatPetty, bolehRealisasi, coaPetty, JENIS_PETTY, jenisPetty, labelStatus, namaModulPetty, nomorPetty, PERAN_PENGAJU, perluSettlement, pettyId, rekapCoa, rupiah, voucherBulan, voucherRentang, type JenisPetty, type PettyRecord, type Settlement, type StatusPetty, type Tanda } from '@/lib/petty'
 import type { Photo } from '@/lib/sop'
 import { useKeTerkirim } from '@/lib/terkirim'
 import { usePhotoSrc } from '@/lib/use-photo-src'
@@ -112,7 +112,7 @@ export function PettyMenu() {
             {namaModulPetty(app.role)} · {formatBulanTahun(new Date(`${bulan}-01T00:00:00`))}
           </span>
           <InfoPop judul={namaModulPetty(app.role)}>
-            <p>Pengajuan pengadaan atau reimburse oleh seluruh personil SPBU (kecuali ABH), persetujuan 1 Admin/Cashier, persetujuan akhir ABH.</p>
+            <p>Pengajuan pengadaan atau reimburse oleh seluruh personil SPBU (kecuali ABH), persetujuan Admin/Cashier; pengajuan di atas Rp200.000 juga disetujui ABH.</p>
             <p>Setelah disetujui, pengaju membuat Settlement: foto struk pembelian dan foto barang yang dibeli. Admin/Cashier lalu merealisasi dengan akun COA dan mencetak voucher petty cash beserta lampirannya.</p>
           </InfoPop>
         </div>
@@ -228,7 +228,7 @@ export function PengajuanPetty() {
             {app.role === 'admin' ? 'Ajukan pengadaan / reimburse' : 'Ajukan anggaran'}
           </Link>
         ) : (
-          <span className="text-body-sm text-on-surface-variant">ABH memberi persetujuan akhir; pengajuan dibuat oleh seluruh personil SPBU.</span>
+          <span className="text-body-sm text-on-surface-variant">Admin/Cashier menyetujui s.d. Rp200.000; di atasnya ABH memberi persetujuan akhir.</span>
         )}
         <Field label="Bulan" htmlFor="pp-bulan">
           <Input id="pp-bulan" type="month" max={todayIso().slice(0, 7)} value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
@@ -264,16 +264,22 @@ export function PengajuanPetty() {
   )
 }
 
+interface BarisItem {
+  id: string
+  uraian: string
+  qty: string
+  satuan: string
+  harga: string
+}
+const barisKosong = (): BarisItem => ({ id: genId('it'), uraian: '', qty: '1', satuan: 'pcs', harga: '' })
+
 /** Form pengajuan pengadaan barang/jasa (halaman tersendiri). */
 export function PengajuanPettyForm() {
   const app = useApp()
   const keTerkirim = useKeTerkirim()
   const [jenis, setJenis] = useState<JenisPetty>('pengadaan')
   const [kategori, setKategori] = useState('')
-  const [uraian, setUraian] = useState('')
-  const [qty, setQty] = useState('1')
-  const [satuan, setSatuan] = useState('pcs')
-  const [harga, setHarga] = useState('')
+  const [baris, setBaris] = useState<BarisItem[]>(() => [barisKosong()])
   const [vendor, setVendor] = useState('')
   const [alasan, setAlasan] = useState('')
   const [lampiran, setLampiran] = useState<FotoLokal[]>([])
@@ -283,9 +289,9 @@ export function PengajuanPettyForm() {
   if (!app.loaded) return <Loading />
   if (!PERAN_PENGAJU.includes(app.role)) return <GlassCard className="p-space-md">Pengajuan anggaran dibuat oleh seluruh personil SPBU. ABH memberi persetujuan akhir.</GlassCard>
   const reimburse = jenis === 'reimburse'
-  const nQty = parseAngka(qty) ?? 0
-  const nHarga = parseAngka(harga) ?? 0
-  const total = Math.round(nQty * nHarga)
+  const items: ItemPetty[] = baris.map((b) => ({ uraian: b.uraian.trim(), qty: parseAngka(b.qty) ?? 0, satuan: b.satuan.trim() || 'pcs', harga: parseAngka(b.harga) ?? 0 }))
+  const total = Math.round(items.reduce((a, i) => a + i.qty * i.harga, 0))
+  const ubahBaris = (id: string, patch: Partial<BarisItem>) => (setError(null), setBaris((xs) => xs.map((x) => (x.id === id ? { ...x, ...patch } : x))))
   const set = (f: (v: string) => void) => (v: string) => {
     setError(null)
     f(v)
@@ -293,9 +299,12 @@ export function PengajuanPettyForm() {
 
   const kirim = async () => {
     if (!kategori) return setError('Pilih kategori pengajuan.')
-    if (uraian.trim().length < 3) return setError('Isi barang/jasa yang diadakan.')
-    if (nQty <= 0) return setError('Isi jumlah.')
-    if (nHarga <= 0) return setError('Isi harga satuan.')
+    for (const [i, it] of items.entries()) {
+      const no = items.length > 1 ? ` item ${i + 1}` : ''
+      if (it.uraian.length < 3) return setError(`Isi barang/jasa${no}.`)
+      if (it.qty <= 0) return setError(`Isi jumlah${no}.`)
+      if (it.harga <= 0) return setError(`Isi harga satuan${no}.`)
+    }
     if (alasan.trim().length < 5) return setError(reimburse ? 'Isi keperluan pembelian yang di-reimburse.' : 'Isi keperluan / alasan pengadaan.')
     if (reimburse && !lampiran.length) return setError('Reimburse wajib melampirkan foto nota / kuitansi pembayaran.')
     setBusy('kirim')
@@ -316,10 +325,11 @@ export function PengajuanPettyForm() {
         data: {
           jenis,
           kategori,
-          uraian: uraian.trim(),
-          qty: nQty,
-          satuan: satuan.trim() || 'pcs',
-          harga: nHarga,
+          items,
+          uraian: ringkasItem(items),
+          qty: items.length === 1 ? items[0].qty : 1,
+          satuan: items.length === 1 ? items[0].satuan : 'paket',
+          harga: items.length === 1 ? items[0].harga : total,
           total,
           vendor: vendor.trim(),
           alasan: alasan.trim(),
@@ -344,7 +354,7 @@ export function PengajuanPettyForm() {
         baris: [
           ['Jenis', reimburse ? 'Reimburse' : 'Pengadaan'],
           ['Kategori', kategoriPetty(kategori)?.label ?? '-'],
-          ['Barang/jasa', `${uraian.trim()} (${nQty} ${satuan})`],
+          ['Barang/jasa', items.length === 1 ? `${items[0].uraian} (${items[0].qty} ${items[0].satuan})` : `${items.length} item: ${ringkasItem(items)}`],
           ['Total', rupiah(total)],
         ],
         aksi: [
@@ -376,23 +386,50 @@ export function PengajuanPettyForm() {
             options={KATEGORI_PETTY.map((k) => ({ value: k.value, label: k.label, sub: k.desc }))}
           />
         </Field>
-        <Field label="Barang / jasa" htmlFor="pp-uraian">
-          <Input id="pp-uraian" autoComplete="off" placeholder="Mis. Pasta air 2 tube, servis dispenser 2" value={uraian} onChange={(e) => set(setUraian)(e.target.value)} />
-        </Field>
-        <div className="grid grid-cols-3 gap-space-sm">
-          <Field label="Jumlah" htmlFor="pp-qty">
-            <Input id="pp-qty" numeric inputMode="decimal" value={qty} onChange={(e) => set(setQty)(e.target.value)} />
-          </Field>
-          <Field label="Satuan" htmlFor="pp-satuan">
-            <Input id="pp-satuan" autoComplete="off" value={satuan} onChange={(e) => set(setSatuan)(e.target.value)} />
-          </Field>
-          <Field label="Harga satuan (Rp)" htmlFor="pp-harga">
-            <Input id="pp-harga" numeric inputMode="numeric" value={harga} onChange={(e) => set(setHarga)(e.target.value)} />
-          </Field>
+        <div className="flex flex-col gap-space-sm">
+          <span className="text-body-md font-semibold text-on-surface">Barang / jasa</span>
+          {baris.map((b, i) => {
+            const sub = (parseAngka(b.qty) ?? 0) * (parseAngka(b.harga) ?? 0)
+            return (
+              <div key={b.id} className="flex flex-col gap-space-xs rounded-md border border-outline-variant/60 p-space-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-tag uppercase text-on-surface-variant">Item {i + 1}</span>
+                  {baris.length > 1 && (
+                    <button type="button" aria-label={`Hapus item ${i + 1}`} onClick={() => setBaris((xs) => xs.filter((x) => x.id !== b.id))} className="flex size-9 items-center justify-center rounded-md text-error">
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    </button>
+                  )}
+                </div>
+                <Input id={`pp-uraian-${i}`} aria-label={`Barang/jasa item ${i + 1}`} autoComplete="off" placeholder="Mis. Pasta air, servis dispenser 2" value={b.uraian} onChange={(e) => ubahBaris(b.id, { uraian: e.target.value })} />
+                <div className="grid grid-cols-3 gap-space-xs">
+                  <Field label="Jumlah" htmlFor={`pp-qty-${i}`}>
+                    <Input id={`pp-qty-${i}`} numeric inputMode="decimal" value={b.qty} onChange={(e) => ubahBaris(b.id, { qty: e.target.value })} />
+                  </Field>
+                  <Field label="Satuan" htmlFor={`pp-satuan-${i}`}>
+                    <Input id={`pp-satuan-${i}`} autoComplete="off" value={b.satuan} onChange={(e) => ubahBaris(b.id, { satuan: e.target.value })} />
+                  </Field>
+                  <Field label="Harga (Rp)" htmlFor={`pp-harga-${i}`}>
+                    <Input id={`pp-harga-${i}`} numeric inputMode="numeric" value={b.harga} onChange={(e) => ubahBaris(b.id, { harga: e.target.value })} />
+                  </Field>
+                </div>
+                {sub > 0 && <span className="self-end text-body-sm tabular text-on-surface-variant">Subtotal {rupiah(sub)}</span>}
+              </div>
+            )
+          })}
+          <Button variant="soft" disabled={baris.length >= 20} onClick={() => setBaris((xs) => [...xs, barisKosong()])}>
+            <Plus aria-hidden="true" />
+            Tambah item
+          </Button>
         </div>
-        <div className="flex items-center justify-between rounded-md bg-primary-fixed/50 px-space-sm py-space-xs">
-          <span className="text-body-sm text-on-surface-variant">{reimburse ? 'Total reimburse' : 'Total pengajuan'}</span>
-          <span className="tabular text-headline-md font-bold text-on-surface">{rupiah(total)}</span>
+        <div className="flex flex-col gap-1 rounded-md bg-primary-fixed/50 px-space-sm py-space-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-body-sm text-on-surface-variant">
+              {reimburse ? 'Total reimburse' : 'Total pengajuan'}
+              {baris.length > 1 ? ` · ${baris.length} item` : ''}
+            </span>
+            <span className="tabular text-headline-md font-bold text-on-surface">{rupiah(total)}</span>
+          </div>
+          {total > 0 && <span className="text-body-sm text-on-surface-variant">{perluAbh(total) ? `Di atas ${rupiah(BATAS_ABH)}: disetujui Admin/Cashier lalu ABH.` : `S.d. ${rupiah(BATAS_ABH)}: cukup disetujui Admin/Cashier.`}</span>}
         </div>
         <Field label="Vendor / toko (opsional)" htmlFor="pp-vendor">
           <Input id="pp-vendor" autoComplete="off" value={vendor} onChange={(e) => setVendor(e.target.value)} />
@@ -499,6 +536,8 @@ export function PengajuanPettyDetail() {
   const st = labelStatus(rec)
   const bisaPeriksa = rec.status === 'Menunggu Admin' && (app.role === 'abh' || (app.role === 'admin' && !milikSendiri(rec, uid)))
   const bisaPutus = rec.status === 'Menunggu ABH' && app.role === 'abh'
+  // Admin/Cashier: s.d. Rp200 rb langsung disetujui; di atasnya diteruskan ke ABH.
+  const keAbh = app.role === 'admin' && perluAbh(rec.total)
   const bisaHapus = app.role === 'abh' || (rec.status === 'Menunggu Admin' && rec.createdBy === uid)
   const lihatNominal = bolehLihatNominal(rec, app.role, uid)
   const tanda = (): Tanda => ({ by: uid, nama: app.displayName, at: new Date().toISOString(), catatan: catatan.trim() })
@@ -561,7 +600,9 @@ export function PengajuanPettyDetail() {
       aksi: bisaPeriksa ? aksiSetuju : undefined,
     },
   ]
-  if (!tolakAdmin)
+  // Pengajuan s.d. Rp200 rb yang disetujui Admin/Cashier tidak melewati ABH.
+  const tanpaAbh = !d.keputusan && rec.status !== 'Menunggu ABH' && (tolakAdmin || (!!d.review && rec.status === 'Disetujui') || (rec.status === 'Menunggu Admin' && !perluAbh(rec.total)))
+  if (!tanpaAbh)
     langkah.push({
       key: 'p2',
       judul: 'Persetujuan akhir ABH',
@@ -661,7 +702,22 @@ export function PengajuanPettyDetail() {
           {d.kategori && <Baris k="Kategori" v={kategoriPetty(d.kategori)?.label ?? d.kategori} />}
           <Baris k="Akun COA" v={coaPetty(rec) ? `${coaPetty(rec)!.accountNo} · ${coaPetty(rec)!.activity}` : 'Dipilih Admin/Cashier saat realisasi'} />
           {coaPetty(rec) && <Baris k="Akun SAP / COA ID" v={`${coaPetty(rec)!.sapAccount} · ${coaPetty(rec)!.coaId}`} />}
-          <Baris k="Jumlah" v={lihatNominal ? `${d.qty} ${d.satuan} × ${rupiah(d.harga)}` : `${d.qty} ${d.satuan}`} />
+          {d.items && d.items.length > 1 ? (
+            <div className="flex flex-col py-1 text-body-sm">
+              <span className="text-on-surface-variant">Item ({d.items.length})</span>
+              {d.items.map((it, i) => (
+                <div key={i} className="flex justify-between gap-space-sm py-0.5">
+                  <span className="text-on-surface">
+                    {i + 1}. {it.uraian} · {it.qty} {it.satuan}
+                    {lihatNominal ? ` × ${rupiah(it.harga)}` : ''}
+                  </span>
+                  {lihatNominal && <span className="tabular font-semibold text-on-surface">{rupiah(it.qty * it.harga)}</span>}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Baris k="Jumlah" v={lihatNominal ? `${itemPetty(d)[0].qty} ${itemPetty(d)[0].satuan} × ${rupiah(itemPetty(d)[0].harga)}` : `${itemPetty(d)[0].qty} ${itemPetty(d)[0].satuan}`} />
+          )}
           {d.vendor && <Baris k="Vendor" v={d.vendor} />}
           <Baris k="Keperluan" v={d.alasan} />
           <Baris k="Diajukan" v={d.diajukanNama} />
@@ -677,13 +733,13 @@ export function PengajuanPettyDetail() {
       <Sheet
         open={bukaSetuju}
         onOpenChange={setBukaSetuju}
-        title={bisaPutus || app.role === 'abh' ? 'Persetujuan akhir ABH' : 'Persetujuan 1 Admin/Cashier'}
+        title={bisaPutus || app.role === 'abh' ? 'Persetujuan akhir ABH' : keAbh ? 'Persetujuan 1 Admin/Cashier' : 'Persetujuan Admin/Cashier'}
         description={`${rec.no} · ${d.uraian}${lihatNominal ? ` · ${rupiah(rec.total)}` : ''}`}
         footer={
           <div className="flex flex-col gap-space-xs">
             <ErrorBox text={err} />
             <div className="grid grid-cols-2 gap-space-xs">
-              <Button disabled={!!busy} onClick={() => void putuskan(app.role === 'admin' ? 'Menunggu ABH' : 'Disetujui')}>
+              <Button disabled={!!busy} onClick={() => void putuskan(keAbh ? 'Menunggu ABH' : 'Disetujui')}>
                 <Check aria-hidden="true" />
                 Setujui
               </Button>
@@ -699,7 +755,7 @@ export function PengajuanPettyDetail() {
           <Field label="Catatan (wajib bila ditolak)" htmlFor="pp-catatan">
             <Input id="pp-catatan" autoComplete="off" value={catatan} onChange={(e) => setCatatan(e.target.value)} />
           </Field>
-          {app.role === 'admin' && <span className="text-body-sm text-on-surface-variant">Setelah disetujui, pengajuan diteruskan ke ABH untuk persetujuan akhir.</span>}
+          {app.role === 'admin' && <span className="text-body-sm text-on-surface-variant">{keAbh ? `Total di atas ${rupiah(BATAS_ABH)}: setelah disetujui, pengajuan diteruskan ke ABH untuk persetujuan akhir.` : `Total s.d. ${rupiah(BATAS_ABH)}: persetujuan Anda adalah persetujuan akhir.`}</span>}
         </div>
       </Sheet>
 

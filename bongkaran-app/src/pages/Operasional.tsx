@@ -34,6 +34,7 @@ import {
   FORM_OIL,
   FORM_SUMUR,
   formById,
+  formNa,
   formTampil,
   fotoOps,
   jadwal,
@@ -196,6 +197,22 @@ export function OpsMenu() {
           </div>
         </section>
       ))}
+      {filter !== 'lingkungan' && formNa(app.settings, kategori === 'rawat' || kategori === 'hk' ? kategori : null).length > 0 && (
+        <section aria-labelledby="ops-na" className="flex flex-col gap-space-sm">
+          <SectionHeader id="ops-na" title="Tidak dinilai (N/A)" />
+          <div className="flex flex-col gap-space-xs">
+            {formNa(app.settings, kategori === 'rawat' || kategori === 'hk' ? kategori : null).map((f) => (
+              <div key={f.id} className="flex items-center gap-space-sm rounded-lg border border-dashed border-outline-variant bg-surface-container-low/60 px-space-sm py-space-sm">
+                <span className="rounded-full bg-surface-container-high px-2 py-0.5 text-tag font-bold text-on-surface-variant">N/A</span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-body-md font-semibold text-on-surface-variant">{f.judul}</span>
+                  <span className="text-body-sm text-on-surface-variant">SPBU tidak memiliki {f.fasilitas}. Tidak masuk KPI.</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {grup.length > 0 && <LegendaStatus />}
     </div>
   )
