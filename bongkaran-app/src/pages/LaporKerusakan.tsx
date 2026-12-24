@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, CircleAlert, CircleCheck, Eye, Info, LoaderCircle, Send, TriangleAlert, UserRound, Wrench } from 'lucide-react'
+import { ChevronLeft, CircleAlert, CircleCheck, Eye, Info, LoaderCircle, Send, TriangleAlert, Wrench } from 'lucide-react'
 import { kenaNozzle, PilihNozzle, PilihNozzleRusak, PilihProduk, ringkasNozzle } from '@/components/insiden/henti'
 import { Pelapor, PilihRisiko, PilihYaTidak, Tanya } from '@/components/insiden/form-ui'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
@@ -308,8 +308,6 @@ export function LaporKerusakan() {
         foto,
         ...(video.length ? { video } : {}),
         status: 'terbuka',
-        pic: '',
-        targetSelesai: '',
         ...(henti ? { henti: { produk: hentiProduk, nozzle: hentiNama, mulai } } : {}),
         riwayat: [{ at: new Date().toISOString(), oleh: pelapor.trim(), status: 'terbuka', catatan: `Laporan dibuat${catatanHenti}` }],
       }
@@ -578,9 +576,8 @@ function Terkirim({ id, info }: { id: string; info: { waktu: string; aset: strin
   const IkonRisiko = info.risiko === 'rendah' ? CircleCheck : CircleAlert
   const alur: { judul: string; sub: string; ikon: typeof Wrench; status: 'selesai' | 'sekarang' | 'nanti' }[] = [
     { judul: 'Dilaporkan', sub: `${info.waktu} · Anda`, ikon: CircleCheck, status: 'selesai' },
-    { judul: 'PIC ditetapkan ABH', sub: 'Menunggu. ABH sudah diberi notifikasi.', ikon: UserRound, status: 'sekarang' },
-    { judul: 'Diperbaiki', sub: 'PIC mengunggah foto sesudah perbaikan', ikon: Wrench, status: 'nanti' },
-    { judul: 'Dicek & ditutup', sub: 'Laporan Closed setelah perbaikan terbukti', ikon: Eye, status: 'nanti' },
+    { judul: 'Ditindaklanjuti', sub: 'Menunggu security, kepala shift, pengawas, atau ABH', ikon: Wrench, status: 'sekarang' },
+    { judul: 'Closed', sub: 'Ditutup dengan foto sesudah perbaikan atau berita acara', ikon: Eye, status: 'nanti' },
   ]
   return (
     <div className="flex flex-col gap-space-md">

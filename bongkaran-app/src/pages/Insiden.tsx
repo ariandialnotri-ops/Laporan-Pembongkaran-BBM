@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { FileText, LoaderCircle, Paperclip, Plus, Send, UserCheck, X } from 'lucide-react'
+import { CircleCheck, FileText, LoaderCircle, Paperclip, Plus, Send, X } from 'lucide-react'
 import { BannerTerkirim } from '@/components/bongkaran/banner-terkirim'
 import { ChipFilter } from '@/components/bongkaran/chip-filter'
 import { DateFilter, inRange, useDateRange } from '@/components/bongkaran/date-filter'
@@ -24,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { InfoPop } from '@/components/ui/info-pop'
-import { IkonIlustrasi, type NamaIlustrasi } from '@/components/ui/ikon-ilustrasi'
+import { IkonIlustrasi } from '@/components/ui/ikon-ilustrasi'
 import { DEFAULT_AREAS, lokasiOptions } from '@/lib/apar'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
 import type { InsidenRecord } from '@/lib/daily'
@@ -33,6 +33,7 @@ import { compressImage, genId } from '@/lib/image'
 import { ambilMedia } from '@/lib/lapor-media'
 import {
   durasiHenti,
+  ILUS_JENIS,
   JENIS_HENTI,
   JENIS_INSIDEN,
   jenisLabel,
@@ -42,7 +43,8 @@ import {
   KATEGORI_INSIDEN,
   STATUS_INSIDEN,
   statusMeta,
-  statusSetelahTindakLanjut,
+  bolehTindakLanjut,
+  periksaTindakLanjut,
   type HentiPenyaluran,
   type InsidenData,
   type InsidenLangkah,
@@ -50,7 +52,6 @@ import {
   type StatusInsiden,
   type TingkatInsiden,
 } from '@/lib/insiden'
-import { personilAktif } from '@/lib/personil'
 import { shiftKey } from '@/lib/shift'
 import type { Photo } from '@/lib/sop'
 import { usePhotoSrc } from '@/lib/use-photo-src'
@@ -74,7 +75,6 @@ function StatusPill({ s }: { s: StatusInsiden }) {
   return <Pill tone={m.tone}>{m.label}</Pill>
 }
 
-const ILUS_JENIS: Record<JenisInsiden, NamaIlustrasi> = { insiden: 'insiden', nearmiss: 'kejadian', temuan: 'temuan', kerusakan: 'kerusakan', henti: 'stop' }
 /** Keterangan singkat untuk tile pilihan (penjelasan lengkap ada di JENIS_INSIDEN). */
 const SINGKAT: Record<JenisInsiden, string> = {
   insiden: 'Ada cedera, api, tumpahan, atau kerugian',
@@ -88,12 +88,12 @@ const tingkatTone = (t: TingkatInsiden) => (t === 'tinggi' ? 'text-error' : t ==
 
 const ENTRANCE = ['animate-entrance-2', 'animate-entrance-2', 'animate-entrance-3', 'animate-entrance-3']
 
-/** HSSE > Lapor Kejadian: pilih jenis kejadian, lalu isi form di halaman berikutnya. */
+/** HSSE > Lapor Kejadian: pilih jenis kejadian untuk membuka daftar laporannya dan melapor. */
 export function PilihJenisInsiden() {
   const app = useApp()
   if (!app.loaded) return <Loading />
   const semua = app.daily.filter((x): x is InsidenRecord => x.kind === 'insiden')
-  const terbuka = (j: JenisInsiden) => semua.filter((x) => x.data.jenis === j && x.data.status !== 'selesai').length
+  const jumlah = (j: JenisInsiden, closed: boolean) => semua.filter((x) => x.data.jenis === j && (x.data.status === 'selesai') === closed).length
   const henti = semua.filter((x) => !!x.data.henti && !x.data.henti.selesai)
   return (
     <div className="flex flex-col gap-space-md">
@@ -106,17 +106,23 @@ export function PilihJenisInsiden() {
 
       <nav aria-label="Jenis laporan" className="grid grid-cols-2 gap-space-sm">
         {JENIS_INSIDEN.map((j, i) => {
-          const n = terbuka(j.value)
+          const n = jumlah(j.value, false)
+          const closed = jumlah(j.value, true)
           return (
             <div key={j.value} className={cn('relative', ENTRANCE[i])}>
               <Link
-                to={`/insiden/baru/${j.value}`}
+                to={`/insiden/daftar/${j.value}`}
                 className="glass-2 rim-light flex h-full min-h-40 flex-col gap-space-xs rounded-lg p-space-md transition-transform duration-200 active:scale-[0.98]"
               >
                 <IkonIlustrasi nama={ILUS_JENIS[j.value]} className="-ml-1 -mt-1 size-14" />
                 <span className="text-body-lg font-bold leading-tight text-on-surface">{j.label}</span>
                 <span className="flex-1 text-body-sm leading-snug text-on-surface-variant">{SINGKAT[j.value]}</span>
-                {n > 0 && <span className="self-start rounded-full bg-amber-100 px-2.5 py-0.5 text-body-sm font-semibold text-amber-900">{n} belum closed</span>}
+                {n + closed > 0 && (
+                  <span className="flex flex-wrap gap-1">
+                    {n > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-body-sm font-semibold text-amber-900">{n} belum closed</span>}
+                    {closed > 0 && <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-body-sm font-semibold text-emerald-800">{closed} closed</span>}
+                  </span>
+                )}
               </Link>
               <InfoPop judul={j.label} className="absolute right-space-sm top-space-sm">
                 <p>{j.desc}.</p>
@@ -151,8 +157,6 @@ export function InsidenBaru() {
     pelapor: app.displayName === 'Mode lokal' ? app.settings.namaPetugasDefault : app.displayName,
     foto: [],
     status: 'terbuka',
-    pic: '',
-    targetSelesai: '',
     riwayat: [],
   }))
   // Apakah penyaluran BBM ikut berhenti (null = belum dijawab); bila ya: produk, nozzle, dan jam mulai berhenti.
@@ -504,7 +508,7 @@ export function RiwayatInsiden() {
 
   return (
     <div className="flex flex-col gap-space-md">
-      {baru && <BannerTerkirim teks="Laporan terkirim dan disorot di bawah. Pengawas/ABH akan menindaklanjuti." />}
+      {baru && <BannerTerkirim teks="Laporan terkirim dan disorot di bawah. Security, kepala shift, pengawas, atau ABH akan menindaklanjuti." />}
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <div className="flex items-center gap-space-sm">
           <span className="flex min-w-0 flex-1 flex-col">
@@ -549,7 +553,7 @@ export function RiwayatInsiden() {
   )
 }
 
-/** Detail satu laporan kejadian + tindak lanjut (status, PIC, target, catatan). */
+/** Detail satu laporan kejadian; ABH, pengawas, kepala shift, dan security menindaklanjuti atau menutupnya. */
 export function InsidenDetail() {
   const app = useApp()
   const toast = useToast()
@@ -563,17 +567,14 @@ export function InsidenDetail() {
   const [tlBa, setTlBa] = useState<(FotoLokal & { nama: string; pdf: boolean })[]>([])
   const [olahFoto, setOlahFoto] = useState(false)
   const baRef = useRef<HTMLInputElement>(null)
-  // Penetapan PIC oleh ABH (pop up tersendiri).
-  const [bukaPic, setBukaPic] = useState(false)
-  const [picId, setPicId] = useState('')
-  const [target, setTarget] = useState('')
   const [catatan, setCatatan] = useState('')
   // Jam penyaluran dibuka kembali (wajib saat stop penyaluran ditutup).
   const [jamKembali, setJamKembali] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  // Form tindak lanjut sebagai pop up dari tahap terbaru stepper.
+  // Form pop up: 'proses' = tambah tindak lanjut, 'selesai' = close laporan.
   const [buka, setBuka] = useState(false)
+  const [mode, setMode] = useState<'proses' | 'selesai'>('proses')
   if (!app.loaded) return <Loading />
   if (!rec)
     return (
@@ -585,23 +586,14 @@ export function InsidenDetail() {
       </GlassCard>
     )
   const d = rec.data
-  // Semua anggota SPBU (termasuk security, cleaning service, Admin/Cashier) dapat menindaklanjuti dan menutup laporan.
-  const bolehTL = !!app.role
+  const tutup = mode === 'selesai'
   const hentiAktif = !!d.henti && !d.henti.selesai
-  // Penyaluran dibuka kembali bila jam kembali diisi.
-  const bukaKembali = hentiAktif && !!jamKembali
-  const kembali = jamKembali || waktuLokal()
-  // Status otomatis dari isi tindak lanjut (bukan dipilih pengguna).
-  const statusBaru = statusSetelahTindakLanjut({ hentiAktif, penyaluranKembali: bukaKembali, adaBukti: tlFoto.length + tlBa.length > 0 })
-  // Hanya ABH yang menetapkan PIC tindak lanjut, dari daftar personil SPBU aktif.
-  const bolehPic = app.role === 'abh'
-  const daftarPic = personilAktif(app.settings)
+  // Jam penyaluran kembali hanya diisi saat menutup laporan stop penyaluran.
+  const bukaKembali = tutup && hentiAktif
 
   const simpanTL = async () => {
-    if (!catatan.trim()) return setError('Tulis catatan tindak lanjut.')
-    if (statusBaru === 'selesai' && d.status !== 'selesai' && catatan.trim().length < 10) return setError('Jelaskan penyelesaiannya (minimal 10 karakter).')
-    if (bukaKembali && kembali < d.henti!.mulai) return setError('Jam penyaluran kembali tidak boleh sebelum penyaluran dihentikan.')
-    if (bukaKembali && kembali > waktuLokal()) return setError('Jam penyaluran kembali tidak boleh di masa depan.')
+    const kurang = periksaTindakLanjut({ tutup, catatan, henti: d.henti, jamKembali, adaBukti: tlFoto.length + tlBa.length > 0 })
+    if (kurang) return setError(kurang)
     setBusy(true)
     try {
       const oleh = app.displayName === 'Mode lokal' ? app.settings.namaPengawasDefault || 'Pengawas' : app.displayName
@@ -611,19 +603,19 @@ export function InsidenDetail() {
       for (const f of tlBa) ba.push(await app.backend.uploadPhoto(`daily-${rec.id}`, f.blob, f.nama))
       const data: InsidenData = {
         ...d,
-        status: statusBaru,
+        status: mode,
         riwayat: [
           ...d.riwayat,
           {
             at: isoNow(),
             oleh,
-            status: statusBaru,
-            catatan: `${catatan.trim()}${bukaKembali ? ` (penyaluran ${d.henti!.produk.join(', ')} kembali ${labelWaktu(kembali, formatTanggalIso)}, berhenti ${durasiHenti({ ...d.henti!, selesai: kembali })})` : ''}`,
+            status: mode,
+            catatan: `${catatan.trim()}${bukaKembali ? ` (penyaluran ${d.henti!.produk.join(', ')} kembali ${labelWaktu(jamKembali, formatTanggalIso)}, berhenti ${durasiHenti({ ...d.henti!, selesai: jamKembali })})` : ''}`,
             ...(foto.length ? { foto } : {}),
             ...(ba.length ? { ba } : {}),
           },
         ],
-        ...(bukaKembali ? { henti: { ...d.henti!, selesai: kembali } } : {}),
+        ...(bukaKembali ? { henti: { ...d.henti!, selesai: jamKembali } } : {}),
       }
       await app.saveDaily({ ...rec, data, updatedAt: stamp() })
       setCatatan('')
@@ -633,7 +625,7 @@ export function InsidenDetail() {
       setTlBa([])
       setError(null)
       setBuka(false)
-      toast(statusBaru === 'selesai' ? 'Tindak lanjut tersimpan, laporan Closed' : 'Tindak lanjut tersimpan, status Ditindaklanjuti')
+      toast(tutup ? 'Laporan Closed' : 'Tindak lanjut tersimpan')
     } catch (e) {
       setError(pesan(e))
     } finally {
@@ -641,42 +633,13 @@ export function InsidenDetail() {
     }
   }
 
-  const simpanPic = async () => {
-    const p = daftarPic.find((x) => x.id === picId)
-    if (!p) return setError('Pilih PIC dari daftar personil.')
-    setBusy(true)
-    try {
-      const oleh = app.displayName === 'Mode lokal' ? app.settings.namaAbhDefault || 'ABH' : app.displayName
-      const tgt = target || d.targetSelesai
-      const data: InsidenData = {
-        ...d,
-        pic: p.nama,
-        picId: p.id,
-        targetSelesai: tgt,
-        riwayat: [
-          ...d.riwayat,
-          { jenis: 'pic', at: isoNow(), oleh, status: d.status, catatan: `PIC ${d.pic ? 'diganti' : 'ditetapkan'}: ${p.nama} (${p.jabatan})${tgt ? `, target selesai ${formatTanggalIso(tgt)}` : ''}` },
-        ],
-      }
-      await app.saveDaily({ ...rec, data, updatedAt: stamp() })
-      setError(null)
-      setBukaPic(false)
-      toast(`PIC ditetapkan: ${p.nama}`)
-    } catch (e) {
-      setError(pesan(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const bukaFormPic = () => {
+  const terbuka = d.status !== 'selesai'
+  const bisaTL = bolehTindakLanjut(app.role, d.jenis) && terbuka
+  const bukaForm = (m: 'proses' | 'selesai') => {
     setError(null)
-    setPicId(d.picId && daftarPic.some((x) => x.id === d.picId) ? d.picId : '')
-    setTarget(d.targetSelesai)
-    setBukaPic(true)
+    setMode(m)
+    setBuka(true)
   }
-
-  const bisaTL = bolehTL && d.status !== 'selesai'
-  const aksiTL = { label: 'Tambah tindak lanjut', icon: Send, onClick: () => (setError(null), setBuka(true)) }
   const lampiran = (l: InsidenLangkah) =>
     !!(l.foto?.length || l.ba?.length) && (
       <div className="mt-1 flex flex-wrap gap-space-xs">
@@ -703,7 +666,7 @@ export function InsidenDetail() {
   const langkah: Langkah[] = [
     ...riwayat.map((l, i): Langkah => ({
       key: `${l.at}_${i}`,
-      judul: i === 0 ? (d.jenis === 'henti' ? 'Stop penyaluran dilaporkan' : `${jenisLabel(d.jenis)} dilaporkan`) : l.jenis === 'pic' ? 'PIC ditetapkan ABH' : l.status === 'selesai' ? 'Closed' : l.status === 'terbuka' ? 'Dibuka kembali' : 'Tindak lanjut',
+      judul: i === 0 ? (d.jenis === 'henti' ? 'Stop penyaluran dilaporkan' : `${jenisLabel(d.jenis)} dilaporkan`) : l.jenis === 'pic' ? 'Catatan PIC (lama)' : l.status === 'selesai' ? 'Closed' : l.status === 'terbuka' ? 'Dibuka kembali' : 'Tindak lanjut',
       waktu: l.at,
       oleh: l.oleh || '-',
       tag: statusMeta(l.status).label,
@@ -714,16 +677,14 @@ export function InsidenDetail() {
           {lampiran(l)}
         </>
       ),
-      aksi: i === akhir && bisaTL ? aksiTL : undefined,
     })),
-    ...(d.status !== 'selesai'
+    ...(terbuka
       ? [
           {
             key: 'selesai',
             judul: 'Closed',
             nada: 'nanti' as const,
-            kosong: d.targetSelesai ? `Target ${formatTanggalIso(d.targetSelesai)}` : 'Belum',
-            isi: d.pic ? <span>PIC {d.pic}</span> : <span className="text-on-surface-variant">PIC belum ditetapkan ABH</span>,
+            kosong: 'Belum',
           },
         ]
       : []),
@@ -752,14 +713,7 @@ export function InsidenDetail() {
           {d.penyebab && <Item label="Dugaan penyebab" value={d.penyebab} />}
           <Item label="Tindakan yang sudah dilakukan" value={d.tindakanSegera} />
           <Item label="Pelapor" value={d.pelapor} />
-          <Item label="PIC tindak lanjut" value={`${d.pic || 'Belum ditetapkan'}${d.targetSelesai ? `, target ${formatTanggalIso(d.targetSelesai)}` : ''}`} />
         </dl>
-        {bolehPic && d.status !== 'selesai' && (
-          <Button variant="soft" size="sm" className="self-start" onClick={bukaFormPic}>
-            <UserCheck aria-hidden="true" />
-            {d.pic ? 'Ganti PIC tindak lanjut' : 'Tetapkan PIC tindak lanjut'}
-          </Button>
-        )}
         {d.foto.length > 0 && (
           <div className="flex gap-space-xs overflow-x-auto">
             {d.foto.map((p) => {
@@ -779,7 +733,23 @@ export function InsidenDetail() {
       {(d.video ?? []).map((v) =>
         srcOf(v) ? <video key={v.id} src={srcOf(v)} controls playsInline aria-label="Video kejadian" className="animate-entrance-1 max-h-80 w-full rounded-md bg-black" /> : null,
       )}
-      {/* Pelaporan & tindak lanjut sebagai stepper; tahap terbaru diketuk untuk membuka form tindak lanjut. */}
+      {terbuka &&
+        (bisaTL ? (
+          <div className="animate-entrance-2 grid grid-cols-2 gap-space-sm">
+            <Button variant="glass" size="lg" className="px-2" onClick={() => bukaForm('proses')}>
+              <Send aria-hidden="true" />
+              Tindak lanjut
+            </Button>
+            <Button size="lg" className="px-2" onClick={() => bukaForm('selesai')}>
+              <CircleCheck aria-hidden="true" />
+              Close laporan
+            </Button>
+          </div>
+        ) : (
+          <span className="animate-entrance-2 rounded-md bg-surface-container-low p-space-sm text-body-sm text-on-surface-variant">
+            Laporan ini ditindaklanjuti dan ditutup oleh security, kepala shift, pengawas, atau ABH.
+          </span>
+        ))}
       <GlassCard level={2} className="animate-entrance-2 flex flex-col p-space-md">
         <Stepper judul="Pelaporan & tindak lanjut" langkah={langkah} />
       </GlassCard>
@@ -787,38 +757,26 @@ export function InsidenDetail() {
       <Sheet
         open={buka}
         onOpenChange={setBuka}
-        title="Tambah tindak lanjut"
+        title={tutup ? 'Close laporan' : 'Tambah tindak lanjut'}
         description={`Status saat ini: ${statusMeta(d.status).label}`}
         footer={
           <div className="flex flex-col gap-space-xs">
             <ErrorBox text={error} />
             <Button size="lg" disabled={busy} onClick={simpanTL}>
-              {busy ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
-              Simpan tindak lanjut
+              {busy ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : tutup ? <CircleCheck aria-hidden="true" /> : <Send aria-hidden="true" />}
+              {tutup ? 'Close laporan' : 'Simpan tindak lanjut'}
             </Button>
           </div>
         }
       >
         <div className="flex flex-col gap-space-sm pb-space-sm">
-            <div className="flex items-start gap-space-sm rounded-md bg-surface-container-low p-space-sm">
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-tag uppercase text-on-surface-variant">Status setelah disimpan (otomatis)</span>
-                <span className="text-body-sm text-on-surface-variant">
-                  {hentiAktif
-                    ? 'Isi jam penyaluran kembali untuk menutup laporan; tanpa itu status Ditindaklanjuti.'
-                    : 'Lampirkan foto kondisi setelah ditangani atau berita acara untuk menutup laporan; tanpa lampiran status Ditindaklanjuti.'}
-                </span>
-              </span>
-              <StatusPill s={statusBaru} />
-            </div>
-            {d.pic && <span className="text-body-sm text-on-surface-variant">PIC: <b className="text-on-surface">{d.pic}</b>{d.targetSelesai ? `, target ${formatTanggalIso(d.targetSelesai)}` : ''}</span>}
-            <Field label="Catatan" htmlFor="ins-catatan">
+            <Field label={tutup ? 'Penyelesaian (wajib)' : 'Catatan tindak lanjut (wajib)'} htmlFor="ins-catatan">
               <Textarea id="ins-catatan" className="min-h-[64px]" value={catatan} onChange={(e) => (setError(null), setCatatan(e.target.value))} />
             </Field>
             <FotoWajib
-              label="Foto bukti penyelesaian"
-              hint="Kondisi setelah ditangani, perbaikan, atau penggantian komponen (maks. 4). Melampirkan foto menandai laporan Closed."
-              wajib={false}
+              label={tutup ? 'Foto bukti penyelesaian' : 'Foto tindak lanjut'}
+              hint={tutup && !d.henti ? 'Kondisi setelah ditangani (maks. 4). Boleh diganti berita acara di bawah.' : 'Pekerjaan perbaikan atau kondisi terbaru (maks. 4).'}
+              wajib={tutup && !d.henti && !tlBa.length}
               kamera={false}
               fotos={tlFoto}
               busy={olahFoto}
@@ -883,13 +841,13 @@ export function InsidenDetail() {
                 Lampirkan berita acara
               </Button>
             </div>
-            {hentiAktif && (
+            {bukaKembali && (
               <div className={cn('flex flex-col gap-space-sm rounded-md p-space-sm', jamKembali ? 'bg-emerald-50 ring-1 ring-emerald-300' : 'bg-error-container/50')}>
                 <span className="text-body-sm font-semibold text-on-surface">
                   Penyaluran {d.henti!.produk.join(', ')} masih berhenti sejak {labelWaktu(d.henti!.mulai, formatTanggalIso)}
                 </span>
                 <Field
-                  label={statusBaru === 'selesai' ? 'Jam penyaluran kembali (wajib)' : 'Jam penyaluran kembali (isi bila sudah disalurkan lagi)'}
+                  label="Jam penyaluran kembali (wajib)"
                   htmlFor="ins-kembali"
                 >
                   <Input id="ins-kembali" type="datetime-local" min={d.henti!.mulai} max={waktuLokal()} value={jamKembali} onChange={(e) => (setError(null), setJamKembali(e.target.value))} />
@@ -907,58 +865,12 @@ export function InsidenDetail() {
                 <span className="tabular text-body-sm text-on-surface-variant">
                   {jamKembali && jamKembali >= d.henti!.mulai
                     ? `Penyaluran kembali ${labelWaktu(jamKembali, formatTanggalIso)} · lama berhenti ${durasiHenti({ ...d.henti!, selesai: jamKembali })}`
-                    : statusBaru === 'selesai'
-                      ? 'Laporan closed: isi jam penyaluran kembali.'
-                      : 'Biarkan kosong bila penyaluran masih berhenti; laporan tetap dapat ditindaklanjuti.'}
+                    : 'Bila penyaluran masih berhenti, gunakan Tindak lanjut.'}
                 </span>
               </div>
             )}
         </div>
       </Sheet>
-
-      {bolehPic && (
-        <Sheet
-          open={bukaPic}
-          onOpenChange={setBukaPic}
-          title={d.pic ? 'Ganti PIC tindak lanjut' : 'Tetapkan PIC tindak lanjut'}
-          description="Pilih personil SPBU yang bertanggung jawab menindaklanjuti laporan ini."
-          footer={
-            <div className="flex flex-col gap-space-xs">
-              <ErrorBox text={error} />
-              <Button size="lg" disabled={busy || !daftarPic.length} onClick={simpanPic}>
-                {busy ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <UserCheck aria-hidden="true" />}
-                Simpan PIC
-              </Button>
-            </div>
-          }
-        >
-          <div className="flex flex-col gap-space-sm pb-space-sm">
-            {daftarPic.length ? (
-              <Field label="PIC (daftar personil SPBU)" htmlFor="ins-pic">
-                <Select value={picId} onValueChange={(v) => (setError(null), setPicId(v))}>
-                  <SelectTrigger id="ins-pic">
-                    <SelectValue placeholder="Pilih personil" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {daftarPic.map((x) => (
-                      <SelectItem key={x.id} value={x.id}>
-                        {x.nama} · {x.jabatan}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-            ) : (
-              <span className="rounded-md bg-amber-50 p-space-sm text-body-sm text-amber-900">
-                Daftar personil SPBU masih kosong. Isi dulu di <Link to="/personil" className="font-semibold underline">Personil & Jadwal Shift</Link>.
-              </span>
-            )}
-            <Field label="Target selesai (opsional)" htmlFor="ins-target">
-              <Input id="ins-target" type="date" min={todayIso()} value={target} onChange={(e) => setTarget(e.target.value)} />
-            </Field>
-          </div>
-        </Sheet>
-      )}
     </div>
   )
 }

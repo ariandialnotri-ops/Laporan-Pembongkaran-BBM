@@ -27,7 +27,7 @@ export function DockNav() {
   // Lapor selalu tepat di tengah layar: grup dibagi dua sisi yang lebarnya sama.
   const tengah = lapor ? Math.ceil(grup.length / 2) : grup.length
   const sisi = [grup.slice(0, tengah), grup.slice(tengah)]
-  const laporAktif = pathname === '/lapor' || pathname.startsWith('/insiden/baru')
+  const laporAktif = pathname === '/lapor' || pathname.startsWith('/insiden/')
   // Layar kamera Lapor penuh tanpa bar bawah (tombol rana & Lanjut tidak tertutup).
   if (pathname === '/lapor') return null
 

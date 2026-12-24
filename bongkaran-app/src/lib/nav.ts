@@ -92,6 +92,7 @@ const PAGES: { href: string; title: string; parent: string }[] = [
   { href: '/laporan/ops', title: 'Laporan Operasional SPBU', parent: '/laporan/export' },
   { href: '/insiden/baru', title: 'Lapor Kejadian', parent: '/hsse' },
   { href: '/insiden/baru/', title: 'Lapor Kejadian', parent: '/insiden/baru' },
+  { href: '/insiden/daftar/', title: 'Lapor Kejadian', parent: '/insiden/baru' },
   { href: '/laporan/insiden', title: 'Arsip Lapor Kejadian', parent: '/laporan/riwayat' },
   { href: '/lapor', title: 'Lapor Kejadian', parent: '/hsse' },
   { href: '/laporan/henti', title: 'Arsip Stop Penyaluran', parent: '/laporan/riwayat' },

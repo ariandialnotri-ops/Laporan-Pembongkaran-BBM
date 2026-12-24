@@ -199,10 +199,6 @@ function itemPeran(m: Anggota, d: Awaited<ReturnType<typeof muatSpbu>>, label: s
   // Stop penyaluran manual yang masih berjalan.
   const henti = d.insiden.filter((x) => x.data.henti && !(x.data.henti as { selesai?: string }).selesai)
   if (henti.length && r !== 'admin') out.push({ judul: `${label}Stop penyaluran masih berjalan (${henti.length})`, detail: henti.map((x) => ((x.data.henti as { produk?: string[] }).produk ?? []).join(', ')).join('; '), ke: '/stop-penyaluran', penting: true })
-  // Tindak lanjut lapor kejadian sebagai PIC.
-  const pic = d.insiden.filter((x) => x.data.picId === m.user_id && x.data.status !== 'selesai')
-  if (pic.length) out.push({ judul: `${label}Tindak lanjut lapor kejadian sebagai PIC (${pic.length})`, detail: pic.slice(0, 3).map((x) => String(x.data.kategori ?? '-')).join('; '), ke: '/laporan/insiden', penting: true })
-
   if (r === 'kashift' || r === 'pengawas' || r === 'abh') {
     const draf = d.reports.filter((x) => x.status === 'draft' && Date.now() - Date.parse(x.created_at) < 3 * 86400_000)
     if (draf.length) out.push({ judul: `${label}Form bongkaran belum ditutup (${draf.length})`, detail: draf.slice(0, 3).map((x) => `${x.summary?.produk ?? '-'} ${x.summary?.nopol ?? ''}`).join('; '), ke: '/input/bongkar' })
@@ -210,8 +206,8 @@ function itemPeran(m: Anggota, d: Awaited<ReturnType<typeof muatSpbu>>, label: s
     if (kurang.length) out.push({ judul: `${label}Stok awal shift kemarin belum diisi`, detail: `${tgl(kemarin)}: shift ${kurang.join(', ')}`, ke: '/stok' })
   }
   if (r === 'pengawas' || r === 'abh') {
-    const tanpaPic = d.insiden.filter((x) => !x.data.henti && !x.data.picId && x.data.status !== 'selesai')
-    if (tanpaPic.length) out.push({ judul: `${label}Lapor kejadian belum punya PIC (${tanpaPic.length})`, ke: '/laporan/insiden' })
+    const kejadian = d.insiden.filter((x) => !x.data.henti && x.data.status !== 'selesai')
+    if (kejadian.length) out.push({ judul: `${label}Lapor kejadian menunggu tindak lanjut (${kejadian.length})`, detail: kejadian.slice(0, 3).map((x) => String(x.data.kategori ?? '-')).join('; '), ke: '/laporan/insiden' })
     const temuan = d.reports.filter((x) => x.status === 'anomali' && Date.now() - Date.parse(x.created_at) < 2 * 86400_000)
     if (temuan.length) out.push({ judul: `${label}Bongkaran ditutup dengan temuan (${temuan.length})`, detail: temuan.map((x) => `${x.summary?.produk ?? '-'} ${x.summary?.nopol ?? ''}`).join('; '), ke: '/laporan/bongkaran', penting: true })
     const batas = new Date(Date.now() + 30 * 86400_000).toISOString().slice(0, 10)

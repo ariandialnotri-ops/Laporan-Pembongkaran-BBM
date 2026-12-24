@@ -44,6 +44,7 @@ const DataUtamaApar = lazy(() => import('@/pages/DataUtamaApar').then((m) => ({ 
 const TambahAreaApar = lazy(() => import('@/pages/DataUtamaApar').then((m) => ({ default: m.TambahAreaApar })))
 const InspeksiUnit = lazy(() => import('@/pages/InspeksiUnit').then((m) => ({ default: m.InspeksiUnit })))
 const InspeksiApar = lazy(() => import('@/pages/InspeksiApar').then((m) => ({ default: m.InspeksiApar })))
+const InsidenDaftar = lazy(() => import('@/pages/InsidenDaftar').then((m) => ({ default: m.InsidenDaftar })))
 const InsidenBaru = lazy(() => import('@/pages/Insiden').then((m) => ({ default: m.InsidenBaru })))
 const PilihJenisInsiden = lazy(() => import('@/pages/Insiden').then((m) => ({ default: m.PilihJenisInsiden })))
 const StopPenyaluranMenu = lazy(() => import('@/pages/StopPenyaluran').then((m) => ({ default: m.StopPenyaluranMenu })))
@@ -273,6 +274,7 @@ function Gate() {
           <Route path="/insiden/baru" element={<PilihJenisInsiden />} />
           <Route path="/stop-penyaluran" element={<StopPenyaluranMenu />} />
           <Route path="/stop-penyaluran/baru" element={<StopPenyaluranBaru />} />
+          <Route path="/insiden/daftar/:jenis" element={<InsidenDaftar />} />
           <Route path="/insiden/baru/kerusakan" element={<LaporKerusakan />} />
           <Route path="/insiden/baru/:jenis" element={<InsidenBaru />} />
           <Route path="/laporan/insiden" element={<RiwayatInsiden />} />

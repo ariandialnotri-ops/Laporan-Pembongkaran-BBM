@@ -158,8 +158,6 @@ export function StopPenyaluranBaru() {
     pelapor: app.displayName === 'Mode lokal' ? app.settings.namaPetugasDefault : app.displayName,
     foto: [],
     status: 'terbuka',
-    pic: '',
-    targetSelesai: '',
     riwayat: [],
   }))
   const [error, setError] = useState<string | null>(null)

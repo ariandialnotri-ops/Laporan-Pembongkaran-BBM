@@ -3,6 +3,9 @@
  * satu record per laporan; tindak lanjut ditambahkan ke riwayat laporan yang sama.
  */
 import type { DailyRecord, InsidenRecord } from '@/lib/daily'
+import type { Role } from '@/lib/roles'
+import type { NamaIlustrasi } from '@/components/ui/ikon-ilustrasi'
+import { todayIso } from '@/lib/date'
 import { PRODUK_OPTIONS, type Photo, type Settings } from '@/lib/sop'
 
 /** 'henti' = laporan stop penyaluran (menu tersendiri, bukan bagian laporan kerusakan). */
@@ -41,7 +44,7 @@ export const STATUS_INSIDEN: { value: StatusInsiden; label: string; tone: 'error
 ]
 
 export interface InsidenLangkah {
-  /** 'pic' = penetapan PIC oleh ABH (tidak mengubah status). */
+  /** Catatan lama: penetapan PIC (fitur sudah dihapus), hanya untuk menampilkan riwayat laporan lama. */
   jenis?: 'pic'
   at: string
   oleh: string
@@ -88,24 +91,65 @@ export interface InsidenData {
   /** Video bercap waktu dari kamera Lapor (maks. 1, 30 detik). */
   video?: Photo[]
   status: StatusInsiden
-  /** PIC tindak lanjut (nama), ditetapkan ABH dari daftar personil SPBU. */
-  pic: string
-  /** id personil PIC (settings.personil); kosong untuk laporan lama yang PIC-nya diketik. */
+  /** Data laporan lama (fitur pilih PIC sudah dihapus); tidak diisi lagi. */
+  pic?: string
   picId?: string
-  targetSelesai: string
+  targetSelesai?: string
   riwayat: InsidenLangkah[]
   /** Laporan stop penyaluran (jenis 'henti'); laporan kerusakan lama juga dapat memuatnya. */
   henti?: HentiPenyaluran
 }
 
-/**
- * Status otomatis setelah sebuah tindak lanjut disimpan (bukan dipilih pengguna):
- * stop penyaluran selesai bila jam penyaluran kembali diisi; laporan lain selesai bila tindak lanjut
- * melampirkan bukti penyelesaian (foto kondisi setelah ditangani atau berita acara); selain itu Ditindaklanjuti.
- */
-export function statusSetelahTindakLanjut(o: { hentiAktif: boolean; penyaluranKembali: boolean; adaBukti: boolean }): StatusInsiden {
-  if (o.hentiAktif) return o.penyaluranKembali ? 'selesai' : 'proses'
-  return o.adaBukti ? 'selesai' : 'proses'
+/** Peran yang menindaklanjuti dan menutup lapor kejadian; aturan yang sama dijaga database (bbm_jaga_insiden). */
+export const PERAN_TINDAK_LANJUT: Role[] = ['abh', 'pengawas', 'kashift', 'security']
+/** Stop penyaluran tetap dapat ditutup semua anggota (mis. operator saat BBM mengalir lagi). */
+export const bolehTindakLanjut = (r: Role | null | undefined, jenis?: JenisInsiden) => !!r && (jenis === 'henti' || PERAN_TINDAK_LANJUT.includes(r))
+
+export const ILUS_JENIS: Record<JenisInsiden, NamaIlustrasi> = { insiden: 'insiden', nearmiss: 'kejadian', temuan: 'temuan', kerusakan: 'kerusakan', henti: 'stop' }
+
+/** Saringan daftar per jenis: 'belum' = Terbuka + Ditindaklanjuti. */
+export type SaringanStatus = 'belum' | StatusInsiden
+export const SARINGAN_STATUS: { value: SaringanStatus; label: string }[] = [
+  { value: 'belum', label: 'Belum closed' },
+  { value: 'selesai', label: 'Closed' },
+  { value: 'terbuka', label: 'Terbuka' },
+  { value: 'proses', label: 'Ditindaklanjuti' },
+]
+
+const tanggalLokal = (at: string) => {
+  const d = new Date(at)
+  return Number.isNaN(d.getTime()) ? at.slice(0, 10) : waktuLokal(d).slice(0, 10)
+}
+
+/** Tanggal & nama yang menutup laporan (langkah Closed terakhir). */
+export function waktuClosed(d: Pick<InsidenData, 'riwayat'>) {
+  const l = d.riwayat.findLast((x) => x.status === 'selesai')
+  return l ? { at: l.at, tanggal: tanggalLokal(l.at), oleh: l.oleh } : null
+}
+
+/** Umur laporan dalam hari sejak tanggal kejadian. */
+export const umurLaporan = (r: Pick<InsidenRecord, 'tanggal'>, hariIni = todayIso()) => Math.max(0, Math.round((Date.parse(hariIni) - Date.parse(r.tanggal)) / 86400_000))
+
+/** Laporan sesuai saringan, terbaru dulu (Closed: yang terakhir ditutup dulu). */
+export function saringStatus(recs: InsidenRecord[], s: SaringanStatus) {
+  const urut = (r: InsidenRecord) => (s === 'selesai' ? (waktuClosed(r.data)?.at ?? '') : r.tanggal + r.data.jam)
+  return recs.filter((r) => (s === 'belum' ? r.data.status !== 'selesai' : r.data.status === s)).sort((a, b) => urut(b).localeCompare(urut(a)))
+}
+
+/** Nama yang terakhir menindaklanjuti laporan; kosong = belum ada tindak lanjut. */
+export const penindakTerakhir = (d: Pick<InsidenData, 'riwayat'>) => d.riwayat.slice(1).findLast((l) => l.jenis !== 'pic')?.oleh ?? ''
+
+/** Kekurangan isian sebelum tindak lanjut disimpan atau laporan ditutup; null = boleh disimpan. */
+export function periksaTindakLanjut(o: { tutup: boolean; catatan: string; henti?: HentiPenyaluran; jamKembali: string; adaBukti: boolean; sekarang?: string }): string | null {
+  const catatan = o.catatan.trim()
+  if (!o.tutup) return catatan ? null : 'Tulis catatan tindak lanjut.'
+  if (catatan.length < 10) return 'Jelaskan penyelesaiannya (minimal 10 karakter).'
+  if (!o.henti) return o.adaBukti ? null : 'Lampirkan foto kondisi setelah ditangani atau berita acara untuk menutup laporan.'
+  if (o.henti.selesai) return null
+  if (!o.jamKembali) return 'Isi jam penyaluran kembali untuk menutup laporan.'
+  if (o.jamKembali < o.henti.mulai) return 'Jam penyaluran kembali tidak boleh sebelum penyaluran dihentikan.'
+  if (o.jamKembali > (o.sekarang ?? waktuLokal())) return 'Jam penyaluran kembali tidak boleh di masa depan.'
+  return null
 }
 
 export const jenisLabel = (j: JenisInsiden) => (j === 'henti' ? JENIS_HENTI.label : (JENIS_INSIDEN.find((x) => x.value === j)?.label ?? j))

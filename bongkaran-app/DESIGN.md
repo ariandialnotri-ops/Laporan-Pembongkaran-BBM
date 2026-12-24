@@ -583,9 +583,11 @@ Semua laporan yang punya alur pengajuan/tindak lanjut memakai stepper vertikal y
 - Menu **Kualitas Harian**: dropdown "Kirim laporan ke grup WA" berisi **Lapor Kualitas Harian**, **Lapor Water Content**, **Lapor Semua** (`/kualitas/kirim?jenis=density|air|semua`). Pilihan yang datanya belum di-submit terkunci dengan alasannya.
 - **Peringatan memori HP** (`peringatan-ruang.tsx`, di atas setiap halaman): dicek tiap pindah halaman lewat `navigator.storage.estimate()`; sisa < 300 MB oranye "Memori HP menipis", < 100 MB merah "Memori HP hampir habis". Bisa ditutup sampai aplikasi dibuka ulang (muncul lagi bila memburuk ke kritis).
 
-### 9.14u PIC oleh ABH & status otomatis Lapor Kejadian
-- **PIC tindak lanjut** hanya ditetapkan **ABH** (tombol "Tetapkan / Ganti PIC tindak lanjut" di detail laporan): pilih dari daftar personil SPBU aktif (`settings.personil`, nama · jabatan) + target selesai opsional. Tersimpan `pic` (nama) & `picId`; riwayat mencatat langkah "PIC ditetapkan ABH" (status tidak berubah). Inbox ABH: "Tetapkan PIC lapor kejadian (n)".
-- **Status otomatis** (`statusSetelahTindakLanjut`), tidak ada pilihan status di form tindak lanjut: laporan baru = Terbuka; tindak lanjut tanpa lampiran = Ditindaklanjuti; tindak lanjut dengan foto bukti penyelesaian atau berita acara = **Closed**; stop penyaluran Closed saat jam penyaluran kembali diisi. Form menampilkan pratinjau "Status setelah disimpan (otomatis)".
+### 9.14u Tindak lanjut & close Lapor Kejadian
+- **ABH, pengawas, kepala shift, dan security** menindaklanjuti dan menutup laporan (`PERAN_TINDAK_LANJUT`; dijaga juga oleh trigger `bbm_jaga_insiden`). Peran lain melapor dan memantau saja; stop penyaluran tetap dapat ditutup semua anggota. Fitur pilih PIC & target selesai dihapus; catatan PIC laporan lama tetap tampil di riwayat.
+- Dua tombol di detail laporan yang belum Closed: **Tindak lanjut** (catatan wajib, lampiran opsional, status Ditindaklanjuti) dan **Close laporan** (penyelesaian minimal 10 karakter + foto bukti atau berita acara; stop penyaluran: jam penyaluran kembali).
+- Inbox: laporan yang belum closed tampil lewat pengingat menu "Lapor Kejadian" (item PIC dihapus).
+- Tile Insiden / Near miss / Temuan / Kerusakan membuka **daftar laporan jenis itu** (`/insiden/daftar/:jenis`), bukan langsung form: tombol "Lapor … baru", chip Belum closed / Closed / Terbuka / Ditindaklanjuti beserta jumlahnya, dan kartu laporan (umur laporan atau tanggal & penutup). Kamera Lapor tetap langsung ke form.
 - Label status "Selesai" diganti **Closed** (pill, filter riwayat, stepper).
 
 ### 9.14v Bongkaran paralel (1 MT, beberapa produk)

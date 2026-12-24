@@ -5,6 +5,7 @@
  * BBM tidak disertakan karena sudah diunduh dari modul masing-masing.
  */
 import type { InsidenRecord } from '@/lib/daily'
+import { penindakTerakhir } from '@/lib/insiden'
 import { FORM_OIL, FORM_SUMUR, formTangki, OPS_FORMS, OPS_KEPALA, opsId, PER_TANGKI, tangkiOps, type OpsRecord, type TangkiOps } from '@/lib/ops'
 import type { Settings } from '@/lib/sop'
 import { Workbook, type CellSpec } from './xlsx'
@@ -231,7 +232,7 @@ export function isiOps({ tahun, bulan, recs, kerusakan, settings }: Omit<OpsExpo
     tulis('BREAK DOWN', `C${r}`, x ? x.data.aset || x.data.kategori : null)
     tulis('BREAK DOWN', `D${r}`, x ? x.data.uraian : null)
     tulis('BREAK DOWN', `E${r}`, tindakan)
-    tulis('BREAK DOWN', `F${r}`, x ? x.data.pic || x.data.pelapor : null)
+    tulis('BREAK DOWN', `F${r}`, x ? penindakTerakhir(x.data) || x.data.pic || x.data.pelapor : null)
     tulis('BREAK DOWN', `G${r}`, x ? tgl(x.tanggal) : null, 'dd/mm/yyyy')
     tulis('BREAK DOWN', `H${r}`, x ? tgl(x.data.riwayat[0]?.at || x.tanggal) : null, 'dd/mm/yyyy')
     const proses = x?.data.riwayat.find((l) => l.status === 'proses')
