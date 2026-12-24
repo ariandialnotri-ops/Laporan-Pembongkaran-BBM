@@ -1,13 +1,12 @@
 /**
- * PDF Briefing Pergantian Shift, format sama dengan form Pertamina Retail (3 lembar):
+ * PDF Briefing Pergantian Shift (2 lembar), mengikuti form Pertamina Retail:
  * 1. Form Briefing (A4 tegak): kepala form, peserta + paraf, ringkasan materi, foto briefing.
- * 2. Checklist Briefing Operator Sebelum Shift Mulai (A4 mendatar).
- * 3. Checklist Kebersihan dan Perawatan di Awal Shift (A4 mendatar).
+ * 2. Checklist Briefing Petugas Sebelum Shift Mulai (A4 mendatar), ringkas untuk operator, security, cleaning service.
  */
 import { jsPDF } from 'jspdf'
 import logoRetail from '@/assets/briefing/pertamina-retail.png'
 import logoPertamina from '@/assets/briefing/pertamina.png'
-import { jamBriefing, PENAMPILAN, POMPA, PULAU, SERAGAM, type BriefingData, type Cek } from '@/lib/briefing'
+import { CEK_PETUGAS, cekUntuk, jamBriefing, nilaiCek, type BriefingData, type Cek } from '@/lib/briefing'
 
 export interface InputBriefingPdf {
   d: BriefingData
@@ -155,16 +154,39 @@ export async function briefingPdf(inp: InputBriefingPdf): Promise<Blob> {
   kotak(doc, cM, y, xE - cM, yAkhir - y)
   teks(doc, 'Ringkasan Materi Briefing :', x0 + 3, y + 7, { size: 7.5, bold: true })
   teks(doc, 'Foto Briefing :', cM + 3, y + 7, { size: 7.5, bold: true })
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8)
-  const baris: string[] = doc.splitTextToSize(d.materi.trim() || '-', cM - x0 - 10)
-  const maksBaris = Math.floor((yAkhir - y - 22) / 10)
-  baris.slice(0, maksBaris).forEach((b, i) => teks(doc, b, x0 + 5, y + 20 + i * 10, { size: 8 }))
-  if (d.pertaminaWay.trim() && baris.length + 3 < maksBaris) {
-    const yw = y + 20 + (baris.length + 1) * 10
-    teks(doc, 'Element Pertamina Way:', x0 + 5, yw, { size: 7.5, bold: true })
-    ;(doc.splitTextToSize(d.pertaminaWay.trim(), cM - x0 - 10) as string[]).slice(0, maksBaris - baris.length - 3).forEach((b, i) => teks(doc, b, x0 + 5, yw + 10 + i * 10, { size: 8 }))
+  // Materi rutin bernomor, catatan tambahan, lalu Pertamina Way; huruf mengecil bila isinya panjang.
+  const susun = (size: number) => {
+    const L: { t: string; dx: number; bold?: boolean }[] = []
+    const isi = (t: string, dx: number, awalan = '') => {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(size)
+      ;(doc.splitTextToSize(t, cM - x0 - 10 - dx) as string[]).forEach((b, i) => {
+        if (awalan && i === 0) L.push({ t: `${awalan}\t${b}`, dx })
+        else L.push({ t: b, dx })
+      })
+    }
+    const poin = d.materiPoin ?? []
+    poin.forEach((x, i) => isi(x, 13, `${i + 1}.`))
+    if (d.materi.trim()) {
+      if (poin.length) L.push({ t: '', dx: 0 }, { t: 'Catatan tambahan:', dx: 0, bold: true })
+      isi(d.materi.trim(), 0)
+    }
+    if (d.pertaminaWay.trim()) {
+      L.push({ t: '', dx: 0 }, { t: 'Element Pertamina Way:', dx: 0, bold: true })
+      isi(d.pertaminaWay.trim(), 0)
+    }
+    return L
   }
+  const muat = (size: number) => Math.floor((yAkhir - y - 22) / (size + 2))
+  const ukuranMateri = [8, 7, 6].find((s) => susun(s).length <= muat(s)) ?? 6
+  susun(ukuranMateri)
+    .slice(0, muat(ukuranMateri))
+    .forEach((b, i) => {
+      const by = y + 20 + i * (ukuranMateri + 2)
+      const [no, isi] = b.t.includes('\t') ? b.t.split('\t') : ['', b.t]
+      if (no) teks(doc, no, x0 + 5, by, { size: ukuranMateri })
+      teks(doc, isi, x0 + 5 + b.dx, by, { size: ukuranMateri, bold: b.bold })
+    })
   // Foto: grid menyesuaikan jumlah.
   const fx = cM + 6
   const fy = y + 16
@@ -188,13 +210,12 @@ export async function briefingPdf(inp: InputBriefingPdf): Promise<Blob> {
     teks(doc, 'Foto sudah dikirim ke grup WhatsApp dan dihapus dari aplikasi.', fx + fw / 2, fy + fh / 2, { size: 7.5, italic: true, align: 'center', warna: ABU })
   }
 
-  // ---------- Lembar 2 & 3 (A4 mendatar) ----------
+  // ---------- Lembar 2 (A4 mendatar) ----------
   const LW = 841.89
   const lx = 48
   const lW = LW - 96
-  const hadir = d.operator
-  const nOp = Math.max(25, hadir.length)
-  const kepala = (judul: string, wayLengkap: boolean) => {
+  const petugas = d.operator
+  const kepala = (judul: string) => {
     doc.addPage('a4', 'landscape')
     doc.setLineWidth(0.5)
     teks(doc, judul, LW / 2, 46, { size: 10, bold: true, align: 'center' })
@@ -219,34 +240,29 @@ export async function briefingPdf(inp: InputBriefingPdf): Promise<Blob> {
     teks(doc, foreman(2), lx + 162, hy, { size: 7.5, maxW: 140 })
     doc.line(lx + 158, hy + 6, lx + 305, hy + 6)
     hy += 18
-    if (wayLengkap) {
-      teks(doc, 'Element pertamina way yang dibahas hari ini', lx, hy, { size: 7.5, bold: true })
-      teks(doc, 'Tanggal', LW - lx - 160, hy, { size: 7.5, bold: true })
-      teks(doc, inp.tanggalPanjang, LW - lx - 122, hy, { size: 7.5, maxW: 120 })
-      doc.line(LW - lx - 125, hy + 6, LW - lx, hy + 6)
-      for (const [s, nama] of [
-        [1, 'Shift Pagi'],
-        [2, 'Shift Siang'],
-        [3, 'Shift Malam'],
-      ] as const) {
-        hy += 16
-        teks(doc, nama, lx + 80, hy, { size: 7.5, bold: true })
-        if (inp.shift === s) teks(doc, d.pertaminaWay.trim(), lx + 162, hy, { size: 7.5, maxW: 330 })
-        doc.line(lx + 158, hy + 6, lx + 495, hy + 6)
-      }
-      hy += 18
-    } else {
-      teks(doc, 'Tanggal', LW - lx - 160, hy - 34, { size: 7.5, bold: true })
-      teks(doc, inp.tanggalPanjang, LW - lx - 122, hy - 34, { size: 7.5, maxW: 120 })
-      doc.line(LW - lx - 125, hy - 28, LW - lx, hy - 28)
+    teks(doc, 'Element pertamina way yang dibahas hari ini', lx, hy, { size: 7.5, bold: true })
+    teks(doc, 'Tanggal', LW - lx - 160, hy, { size: 7.5, bold: true })
+    teks(doc, inp.tanggalPanjang, LW - lx - 122, hy, { size: 7.5, maxW: 120 })
+    doc.line(LW - lx - 125, hy + 6, LW - lx, hy + 6)
+    for (const [s, nama] of [
+      [1, 'Shift Pagi'],
+      [2, 'Shift Siang'],
+      [3, 'Shift Malam'],
+    ] as const) {
+      hy += 16
+      teks(doc, nama, lx + 80, hy, { size: 7.5, bold: true })
+      if (inp.shift === s) teks(doc, d.pertaminaWay.trim(), lx + 162, hy, { size: 7.5, maxW: 330 })
+      doc.line(lx + 158, hy + 6, lx + 495, hy + 6)
     }
+    hy += 18
     return hy
   }
 
-  // Lembar 2: Checklist Briefing Operator
-  let yy = kepala('CHECKLIST BRIEFING OPERATOR SEBELUM SHIFT MULAI', true)
+  // Lembar 2: Checklist Briefing Petugas
+  let yy = kepala('CHECKLIST BRIEFING PETUGAS SEBELUM SHIFT MULAI')
   {
-    const cols = [18, 100, 64, 46, 34, ...SERAGAM.map(() => 26), ...PENAMPILAN.map(() => 26)]
+    const nOp = Math.max(25, petugas.length)
+    const cols = [22, 170, 100, 58, 58, ...CEK_PETUGAS.map(() => 62)]
     const tetap = cols.reduce((a, b) => a + b, 0)
     cols.push(lW - tetap)
     const xs = cols.reduce<number[]>((a, w) => [...a, a[a.length - 1] + w], [lx])
@@ -264,16 +280,11 @@ export async function briefingPdf(inp: InputBriefingPdf): Promise<Blob> {
     span(2, 3, 'Jabatan', h1 + h2, yy)
     span(3, 4, 'Kehadiran ¹', h1 + h2, yy)
     span(4, 5, 'Tepat\nWaktu ²', h1 + h2, yy)
-    span(5, 5 + SERAGAM.length, 'Seragam ³', h1, yy)
-    span(5 + SERAGAM.length, 5 + SERAGAM.length + PENAMPILAN.length, 'Penampilan ³', h1, yy)
+    ;['Seragam\nLengkap ³', 'Kerapian ³', 'Dispenser\nBersih *'].forEach((l, i) => span(5 + i, 6 + i, l, h1 + h2, yy))
     span(xs.length - 2, xs.length - 1, 'Keterangan', h1 + h2, yy)
-    ;[...SERAGAM, ...PENAMPILAN].forEach(([, l], i) => {
-      kotak(doc, xs[5 + i], yy + h1, xs[6 + i] - xs[5 + i], h2)
-      teks(doc, l, (xs[5 + i] + xs[6 + i]) / 2, yy + h1 + h2 / 2, { size: 5.8, bold: true, align: 'center' })
-    })
     yy += h1 + h2
     for (let i = 0; i < nOp; i++) {
-      const o = hadir[i]
+      const o = petugas[i]
       for (let c = 0; c < xs.length - 1; c++) kotak(doc, xs[c], yy, xs[c + 1] - xs[c], rowH)
       teks(doc, String(i + 1), (xs[0] + xs[1]) / 2, yy + rowH / 2, { size: 6.5, bold: true, align: 'center' })
       if (o) {
@@ -283,60 +294,26 @@ export async function briefingPdf(inp: InputBriefingPdf): Promise<Blob> {
         tanda(doc, o.hadir, (xs[3] + xs[4]) / 2, m, Math.min(3, rowH / 3.4))
         if (o.hadir) {
           tanda(doc, o.tepat, (xs[4] + xs[5]) / 2, m, Math.min(3, rowH / 3.4))
-          ;[...SERAGAM, ...PENAMPILAN].forEach(([k], j) => tanda(doc, o.cek[k], (xs[5 + j] + xs[6 + j]) / 2, m, Math.min(3, rowH / 3.4)))
+          CEK_PETUGAS.forEach(([k], j) => {
+            const cx = (xs[5 + j] + xs[6 + j]) / 2
+            if (cekUntuk(o.jabatan).includes(k)) tanda(doc, nilaiCek(o, k), cx, m, Math.min(3, rowH / 3.4))
+            else teks(doc, '-', cx, m, { size: 6.5, align: 'center', warna: ABU })
+          })
         }
-        teks(doc, o.ket, xs[xs.length - 2] + 2, m, { size: 6.5, maxW: cols[cols.length - 1] - 4 })
+        teks(doc, [o.ket, o.ketBersih].filter(Boolean).join('; '), xs[xs.length - 2] + 2, m, { size: 6.5, maxW: cols[cols.length - 1] - 4 })
       }
       yy += rowH
     }
     yy += 14
     for (const f of [
-      '¹ )Beri tanda " √ " jika operator hadir, " X " jika operator tidak hadir.',
-      '² )Beri tanda " √ " jika operator tepat waktu, " X " jika operator tidak tepat waktu.',
-      '³ )Beri tanda " √ " di kolom yang sesuai jika atribut yang dikenakan dan/atau penampilan operator telah sesuai dengan standar Pertamina Way, " X " jika tidak.',
+      '¹ )Beri tanda " √ " jika petugas hadir, " X " jika petugas tidak hadir.',
+      '² )Beri tanda " √ " jika petugas tepat waktu, " X " jika petugas tidak tepat waktu.',
+      '³ )Beri tanda " √ " di kolom yang sesuai jika atribut yang dikenakan dan/atau penampilan petugas telah sesuai dengan standar Pertamina Way, " X " jika tidak.',
+      '* )Khusus operator: beri tanda " √ " jika pompa dan pulau dispenser bersih serta tidak ada kerusakan, " X " jika tidak.',
     ]) {
       teks(doc, f.replace(/√/g, 'V'), lx + 40, yy, { size: 6.5, italic: true })
       yy += 10
     }
-  }
-
-  // Lembar 3: Checklist Kebersihan & Perawatan
-  yy = kepala('CHECKLIST KEBERSIHAN DAN PERAWATAN DI AWAL SHIFT', false)
-  {
-    const cols = [26, 120, ...POMPA.map(() => 50), ...PULAU.map(() => 46)]
-    const tetap = cols.reduce((a, b) => a + b, 0)
-    cols.push(lW - tetap)
-    const xs = cols.reduce<number[]>((a, w) => [...a, a[a.length - 1] + w], [lx])
-    const h1 = 26
-    const h2 = 22
-    const rowH = Math.min(12.5, (595.28 - 70 - (yy + h1 + h2)) / nOp)
-    const span = (c0: number, c1: number, label: string, h: number, yTop: number) => {
-      kotak(doc, xs[c0], yTop, xs[c1] - xs[c0], h)
-      const ls: string[] = doc.setFont('helvetica', 'bold').setFontSize(7).splitTextToSize(label, xs[c1] - xs[c0] - 4)
-      ls.forEach((l, i) => teks(doc, l, (xs[c0] + xs[c1]) / 2, yTop + h / 2 + (i - (ls.length - 1) / 2) * 8, { size: 7, bold: true, align: 'center' }))
-    }
-    span(0, 1, 'No.', h1 + h2, yy)
-    span(1, 2, 'Nama Operator', h1 + h2, yy)
-    span(2, 2 + POMPA.length, 'Kebersihan & perawatan pompa dispenser ¹', h1, yy)
-    span(2 + POMPA.length, 2 + POMPA.length + PULAU.length, 'Kebersihan & perawatan pulau dispenser ¹', h1, yy)
-    span(xs.length - 2, xs.length - 1, 'Keterangan', h1 + h2, yy)
-    ;[...POMPA, ...PULAU].forEach(([, l], i) => span(2 + i, 3 + i, l, h2, yy + h1))
-    yy += h1 + h2
-    for (let i = 0; i < nOp; i++) {
-      const o = hadir[i]
-      for (let c = 0; c < xs.length - 1; c++) kotak(doc, xs[c], yy, xs[c + 1] - xs[c], rowH)
-      teks(doc, String(i + 1), (xs[0] + xs[1]) / 2, yy + rowH / 2, { size: 6.5, align: 'center' })
-      if (o) {
-        const m = yy + rowH / 2
-        teks(doc, o.nama, xs[1] + 2, m, { size: 6.5, maxW: cols[1] - 4 })
-        if (o.hadir) [...POMPA, ...PULAU].forEach(([k], j) => tanda(doc, o.cek[k], (xs[2 + j] + xs[3 + j]) / 2, m, Math.min(3, rowH / 3.4)))
-        teks(doc, o.hadir === false ? 'Tidak hadir' : o.ketBersih, xs[xs.length - 2] + 2, m, { size: 6.5, maxW: cols[cols.length - 1] - 4, italic: o.hadir === false })
-      }
-      yy += rowH
-    }
-    yy += 14
-    teks(doc, 'Catatan', lx, yy, { size: 7 })
-    teks(doc, '¹ )Beri tanda " V " jika sudah bersih dan tidak ada kerusakan, " X " tidak.', lx + 30, yy + 11, { size: 6.5, italic: true })
   }
 
   return doc.output('blob')

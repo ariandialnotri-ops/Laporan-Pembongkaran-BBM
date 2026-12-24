@@ -18,17 +18,16 @@ import { useToast } from '@/components/ui/toast'
 import { ketepatanMasuk, type AbsenData } from '@/lib/absen'
 import { useApp } from '@/lib/app-state'
 import {
-  cekKosong,
+  CEK_PETUGAS,
+  cekUntuk,
   idBriefing,
+  JABATAN_CHECKLIST,
   JAM_SHIFT,
   jamBriefing,
   kurangBriefing,
-  LABEL_PANJANG,
+  MATERI_RUTIN,
+  nilaiCek,
   nomorBriefing,
-  PENAMPILAN,
-  POMPA,
-  PULAU,
-  SERAGAM,
   statusBriefing,
   teksWaBriefing,
   type BriefingData,
@@ -206,12 +205,12 @@ export function BriefingMenu() {
   )
 }
 
-/** Peserta jabatan Operator otomatis masuk checklist operator & kebersihan. */
+/** Peserta operator, security, dan cleaning service otomatis masuk checklist petugas. */
 function sinkron(d: BriefingData): BriefingData {
-  const op = d.peserta.filter((p) => p.jabatan === 'Operator')
+  const op = d.peserta.filter((p) => JABATAN_CHECKLIST.includes(p.jabatan))
   const operator: OperatorBriefing[] = op.map(
     (p) =>
-      d.operator.find((o) => o.id === p.id) ?? { id: p.id, personilId: p.personilId, nama: p.nama, jabatan: p.jabatan, hadir: p.paraf ? true : null, tepat: null, cek: cekKosong(), ket: '', ketBersih: '' },
+      d.operator.find((o) => o.id === p.id) ?? { id: p.id, personilId: p.personilId, nama: p.nama, jabatan: p.jabatan, hadir: p.paraf ? true : null, tepat: null, cek: {}, ket: '' },
   )
   return { ...d, operator: operator.map((o) => ({ ...o, nama: op.find((p) => p.id === o.id)?.nama ?? o.nama })) }
 }
@@ -236,6 +235,7 @@ export function BriefingForm() {
   const [error, setError] = useState<string | null>(null)
   const [pdf, setPdf] = useState<File | null>(null)
   const [tambahNama, setTambahNama] = useState('')
+  const [tambahJabatan, setTambahJabatan] = useState(JABATAN_CHECKLIST[0])
   const boleh = bolehIsi(app.role)
   const terkunci = !!lama?.data.terkirimAt
   const guard = useLeaveGuard({ active: boleh && !!edit && !terkunci, title: 'Keluar dari briefing?', detail: 'Isian yang belum disimpan akan hilang.' })
@@ -243,7 +243,8 @@ export function BriefingForm() {
 
   const awal = useMemo<BriefingData | null>(() => {
     if (recs === null || absen === null || jadwal === undefined) return null
-    if (lama) return sinkron({ ...lama.data, operator: lama.data.operator ?? [] })
+    // Briefing yang sudah terkirim ditampilkan apa adanya.
+    if (lama) return lama.data.terkirimAt ? { ...lama.data, operator: lama.data.operator ?? [] } : sinkron({ ...lama.data, operator: lama.data.operator ?? [] })
     const orang = [...pesertaBriefing(app.settings, jadwal?.data, tanggal, shift)].sort((a, b) => urutJabatan(a.jabatan) - urutJabatan(b.jabatan) || a.nama.localeCompare(b.nama, 'id'))
     const absenOf = (pid: string) => absen.find((r) => r.data.personilId === pid)
     const peserta: PesertaBriefing[] = orang.map((p) => ({ id: p.id, personilId: p.id, nama: p.nama, jabatan: p.jabatan, paraf: !!absenOf(p.id) }))
@@ -252,12 +253,13 @@ export function BriefingForm() {
       dipimpin: app.displayName === 'Mode lokal' ? '' : app.displayName,
       dicatat: app.displayName === 'Mode lokal' ? '' : app.displayName,
       peserta,
+      materiPoin: [],
       materi: '',
       pertaminaWay: '',
       operator: [],
       foto: [],
     })
-    // Kehadiran & tepat waktu operator diisi dari absensi QR (bisa diubah).
+    // Kehadiran & tepat waktu petugas diisi dari absensi QR (bisa diubah).
     return {
       ...d,
       operator: d.operator.map((o) => {
@@ -281,7 +283,6 @@ export function BriefingForm() {
     setEdit(sinkron({ ...d, ...patch }))
   }
   const ubahOp = (oid: string, patch: Partial<OperatorBriefing>) => ubah({ operator: d.operator.map((o) => (o.id === oid ? { ...o, ...patch } : o)) })
-  const ubahCek = (oid: string, nilai: Record<string, Cek>) => ubahOp(oid, { cek: { ...d.operator.find((o) => o.id === oid)!.cek, ...nilai } })
   const jumlahFoto = d.foto.length + foto.length
   const nonAktif = !boleh || terkunci || busy !== null
 
@@ -327,7 +328,7 @@ export function BriefingForm() {
       const isi = await simpanData(d)
       guard.bypass()
       setPdf(await ekspor('Membuat PDF briefing', async (lapor) => {
-        lapor(40, 'Menyusun 3 lembar form briefing')
+        lapor(40, 'Menyusun 2 lembar form briefing')
         return buatPdf(isi)
       }))
     } catch (e) {
@@ -395,7 +396,7 @@ export function BriefingForm() {
   const tambahManual = () => {
     const nama = tambahNama.trim()
     if (!nama) return
-    ubah({ peserta: [...d.peserta, { id: genId('pb'), nama, jabatan: 'Operator', paraf: true }] })
+    ubah({ peserta: [...d.peserta, { id: genId('pb'), nama, jabatan: tambahJabatan, paraf: true }] })
     setTambahNama('')
   }
   const calon = (app.settings.personil ?? []).filter((p) => p.aktif && !d.peserta.some((x) => x.personilId === p.id))
@@ -474,8 +475,20 @@ export function BriefingForm() {
               </Select>
             )}
             <div className="flex gap-space-xs">
-              <Input aria-label="Nama operator lain" placeholder="Operator lain (ketik nama)" value={tambahNama} onChange={(e) => setTambahNama(e.target.value)} />
-              <Button variant="glass" size="icon" aria-label="Tambah operator" onClick={tambahManual}>
+              <Select value={tambahJabatan} onValueChange={setTambahJabatan}>
+                <SelectTrigger aria-label="Jabatan petugas lain" className="w-32 shrink-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {JABATAN_CHECKLIST.map((j) => (
+                    <SelectItem key={j} value={j}>
+                      {j}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Input aria-label="Nama petugas lain" placeholder="Nama petugas lain" value={tambahNama} onChange={(e) => setTambahNama(e.target.value)} />
+              <Button variant="glass" size="icon" aria-label="Tambah petugas" onClick={tambahManual}>
                 <Plus aria-hidden="true" />
               </Button>
             </div>
@@ -484,11 +497,9 @@ export function BriefingForm() {
         </section>
 
         <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-          <Field label="Ringkasan materi briefing" htmlFor="br-materi">
-            <Textarea id="br-materi" rows={5} value={d.materi} onChange={(e) => ubah({ materi: e.target.value })} placeholder="Mis. target penjualan, evaluasi shift sebelumnya, kendala dispenser, pesan keselamatan" />
-          </Field>
-          <Field label="Element Pertamina Way yang dibahas" htmlFor="br-way">
-            <Input id="br-way" value={d.pertaminaWay} onChange={(e) => ubah({ pertaminaWay: e.target.value })} placeholder="Mis. 3S (Senyum, Salam, Sapa)" />
+          {(!terkunci || !!d.materiPoin?.length) && <MateriRutin dipilih={d.materiPoin ?? []} onChange={(materiPoin) => ubah({ materiPoin })} />}
+          <Field label={terkunci && !d.materiPoin?.length ? 'Ringkasan materi briefing' : 'Catatan tambahan (opsional)'} htmlFor="br-materi">
+            <Textarea id="br-materi" rows={3} value={d.materi} onChange={(e) => ubah({ materi: e.target.value })} placeholder="Mis. target penjualan, evaluasi shift sebelumnya, kendala dispenser" />
           </Field>
           {d.foto.length > 0 && (
             <div className="grid grid-cols-3 gap-space-xs">
@@ -546,15 +557,25 @@ export function BriefingForm() {
         </GlassCard>
 
         <section aria-labelledby="br-operator" className="flex flex-col gap-space-sm">
-          <SectionHeader id="br-operator" title="Checklist operator" />
+          <SectionHeader id="br-operator" title="Checklist petugas" />
           {!d.operator.length && (
             <GlassCard level={2} className="p-space-md text-body-sm text-on-surface-variant">
-              Tidak ada peserta dengan jabatan Operator.
+              Tidak ada peserta operator, security, atau cleaning service.
             </GlassCard>
           )}
-          {d.operator.map((o) => (
-            <KartuOperator key={o.id} o={o} ubahOp={ubahOp} ubahCek={ubahCek} />
-          ))}
+          {d.operator.length > 0 && (
+            <GlassCard level={2} className="flex flex-col divide-y divide-outline-variant/40 px-space-md">
+              <div className="flex items-center justify-between gap-2 py-space-xs">
+                <span className="text-body-sm text-on-surface-variant">Ketuk sekali = sesuai, dua kali = tidak</span>
+                <button type="button" className="min-h-11 shrink-0 text-body-sm font-semibold text-primary" onClick={() => ubah({ operator: d.operator.map(sesuaiSemua) })}>
+                  Semua sesuai
+                </button>
+              </div>
+              {d.operator.map((o) => (
+                <BarisPetugas key={o.id} o={o} ubah={(patch) => ubahOp(o.id, patch)} />
+              ))}
+            </GlassCard>
+          )}
         </section>
       </fieldset>
 
@@ -567,7 +588,7 @@ export function BriefingForm() {
           </Button>
         ) : pdf ? (
           <>
-            <span className="text-body-sm text-on-surface">PDF siap: 3 lembar (form briefing, checklist operator, checklist kebersihan).</span>
+            <span className="text-body-sm text-on-surface">PDF siap: 2 lembar (form briefing, checklist petugas).</span>
             <Button size="lg" className="bg-[#1fa855] text-white hover:bg-[#1a9149]" disabled={busy !== null} onClick={() => void kirimWa()}>
               {busy === 'wa' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
               Kirim PDF ke grup WhatsApp
@@ -619,81 +640,82 @@ const blobKeDataUrl = (b: Blob) =>
     r.readAsDataURL(b)
   })
 
-function YaTidak({ v, onChange, label }: { v: Cek; onChange: (v: Cek) => void; label: string }) {
+/** Materi rutin: tinggal dicentang sesuai yang disampaikan. */
+function MateriRutin({ dipilih, onChange }: { dipilih: string[]; onChange: (v: string[]) => void }) {
+  // Teks tersimpan yang tidak ada lagi di daftar rutin tetap tampil.
+  const semua = [...MATERI_RUTIN, ...dipilih.filter((x) => !MATERI_RUTIN.includes(x))]
+  const lengkap = semua.every((x) => dipilih.includes(x))
   return (
-    <div className="flex items-center justify-between gap-2">
-      <span className="text-body-md text-on-surface">{label}</span>
-      <div className="flex gap-1">
-        {([true, false] as const).map((x) => (
+    <div role="group" aria-label="Materi briefing" className="flex flex-col gap-space-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-tag uppercase text-on-surface-variant">
+          Materi briefing · {dipilih.length}/{semua.length}
+        </span>
+        <button type="button" className="min-h-11 text-body-sm font-semibold text-primary" onClick={() => onChange(lengkap ? [] : semua)}>
+          {lengkap ? 'Kosongkan' : 'Centang semua'}
+        </button>
+      </div>
+      {semua.map((x, i) => {
+        const v = dipilih.includes(x)
+        return (
           <button
-            key={String(x)}
+            key={x}
             type="button"
-            aria-pressed={v === x}
-            aria-label={`${label}: ${x ? 'ya' : 'tidak'}`}
-            onClick={() => onChange(v === x ? null : x)}
+            role="checkbox"
+            aria-checked={v}
+            onClick={() => onChange(semua.filter((y) => (y === x ? !v : dipilih.includes(y))))}
+            className={cn('flex min-h-11 items-start gap-space-sm rounded-md border p-space-sm text-left text-body-sm text-on-surface', v ? 'border-emerald-600 bg-emerald-50' : 'border-outline-variant')}
+          >
+            <span aria-hidden="true" className={cn('flex size-6 shrink-0 items-center justify-center rounded-md border-2', v ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-outline-variant')}>
+              {v && <Check className="size-4" />}
+            </span>
+            <span className="min-w-0 flex-1 pt-0.5">
+              {i + 1}. {x}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Tandai sesuai semua butir yang belum diisi; yang sudah ditandai (termasuk tidak hadir/tidak sesuai) tetap. */
+const sesuaiSemua = (o: OperatorBriefing): OperatorBriefing =>
+  o.hadir === false ? o : { ...o, hadir: true, tepat: o.tepat ?? true, cek: { ...o.cek, ...Object.fromEntries(cekUntuk(o.jabatan).map((k) => [k, nilaiCek(o, k) ?? true])) } }
+
+function BarisPetugas({ o, ubah }: { o: OperatorBriefing; ubah: (p: Partial<OperatorBriefing>) => void }) {
+  const butir: { label: string; v: Cek; set: (v: Cek) => void }[] = [
+    { label: 'Hadir', v: o.hadir, set: (hadir) => ubah({ hadir }) },
+    ...(o.hadir === false
+      ? []
+      : [
+          { label: 'Tepat waktu', v: o.tepat, set: (tepat: Cek) => ubah({ hadir: true, tepat }) },
+          ...cekUntuk(o.jabatan).map((k) => ({ label: CEK_PETUGAS.find(([x]) => x === k)![1] as string, v: nilaiCek(o, k), set: (v: Cek) => ubah({ hadir: true, cek: { ...o.cek, [k]: v } }) })),
+        ]),
+  ]
+  return (
+    <div className="flex flex-col gap-space-xs py-space-sm">
+      <span className="text-body-md text-on-surface">
+        <b>{o.nama}</b> <span className="text-body-sm text-on-surface-variant">· {o.jabatan}</span>
+      </span>
+      <div className="flex flex-wrap gap-1.5">
+        {butir.map(({ label, v, set }) => (
+          <button
+            key={label}
+            type="button"
+            aria-label={`${o.nama}, ${label}: ${v === true ? 'ya' : v === false ? 'tidak' : 'belum dicek'}`}
+            onClick={() => set(v === null ? true : v ? false : null)}
             className={cn(
-              'flex h-10 w-12 items-center justify-center rounded-md border-2',
-              v === x ? (x ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-red-600 bg-red-600 text-white') : 'border-outline-variant text-on-surface-variant',
+              'flex min-h-11 items-center gap-1 rounded-full border px-3 text-body-sm font-semibold',
+              v === true ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : v === false ? 'border-red-600 bg-red-50 text-red-900' : 'border-outline-variant text-on-surface-variant',
             )}
           >
-            {x ? <Check aria-hidden="true" className="size-5" /> : <X aria-hidden="true" className="size-5" />}
+            {v === true ? <Check aria-hidden="true" className="size-4" /> : v === false ? <X aria-hidden="true" className="size-4" /> : null}
+            {label}
           </button>
         ))}
       </div>
+      {(butir.some((b) => b.v === false) || !!o.ket) && <Input aria-label={`Keterangan ${o.nama}`} placeholder="Keterangan" value={o.ket} onChange={(e) => ubah({ ket: e.target.value })} />}
     </div>
-  )
-}
-
-function GrupCek({ judul, item, o, ubahCek }: { judul: string; item: readonly (readonly [string, string])[]; o: OperatorBriefing; ubahCek: (oid: string, nilai: Record<string, Cek>) => void }) {
-  const semuaOk = item.every(([k]) => o.cek[k] === true)
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-body-sm font-semibold text-on-surface-variant uppercase">{judul}</span>
-        <button type="button" className="text-body-sm font-semibold text-primary" onClick={() => ubahCek(o.id, Object.fromEntries(item.map(([k]) => [k, semuaOk ? null : true])))}>
-          {semuaOk ? 'Kosongkan' : 'Semua sesuai'}
-        </button>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {item.map(([k, l]) => {
-          const v = o.cek[k]
-          return (
-            <button
-              key={k}
-              type="button"
-              aria-label={`${LABEL_PANJANG[k] ?? l}: ${v === true ? 'sesuai' : v === false ? 'tidak sesuai' : 'belum dicek'}`}
-              onClick={() => ubahCek(o.id, { [k]: v === null || v === undefined ? true : v ? false : null })}
-              className={cn(
-                'flex min-h-10 items-center gap-1 rounded-full border px-3 text-body-sm font-semibold',
-                v === true ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : v === false ? 'border-red-600 bg-red-50 text-red-900' : 'border-outline-variant text-on-surface-variant',
-              )}
-            >
-              {v === true ? <Check aria-hidden="true" className="size-4" /> : v === false ? <X aria-hidden="true" className="size-4" /> : null}
-              {LABEL_PANJANG[k] ?? l}
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-function KartuOperator({ o, ubahOp, ubahCek }: { o: OperatorBriefing; ubahOp: (id: string, p: Partial<OperatorBriefing>) => void; ubahCek: (oid: string, nilai: Record<string, Cek>) => void }) {
-  return (
-    <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-      <b className="text-body-lg text-on-surface">{o.nama}</b>
-      <YaTidak label="Hadir" v={o.hadir} onChange={(v) => ubahOp(o.id, { hadir: v })} />
-      {o.hadir && (
-        <>
-          <YaTidak label="Tepat waktu" v={o.tepat} onChange={(v) => ubahOp(o.id, { tepat: v })} />
-          <GrupCek judul="Seragam" item={SERAGAM} o={o} ubahCek={ubahCek} />
-          <GrupCek judul="Penampilan" item={PENAMPILAN} o={o} ubahCek={ubahCek} />
-          <Input aria-label={`Keterangan briefing ${o.nama}`} placeholder="Keterangan (opsional)" value={o.ket} onChange={(e) => ubahOp(o.id, { ket: e.target.value })} />
-          <GrupCek judul="Kebersihan pompa dispenser" item={POMPA} o={o} ubahCek={ubahCek} />
-          <GrupCek judul="Kebersihan pulau dispenser" item={PULAU} o={o} ubahCek={ubahCek} />
-          <Input aria-label={`Keterangan kebersihan ${o.nama}`} placeholder="Keterangan kebersihan (opsional)" value={o.ketBersih} onChange={(e) => ubahOp(o.id, { ketBersih: e.target.value })} />
-        </>
-      )}
-    </GlassCard>
   )
 }
