@@ -11,7 +11,7 @@ import type { PettyRecord } from '@/lib/petty'
 import type { Role } from '@/lib/roles'
 import type { Catatan } from '@/lib/catatan'
 import { rekapLokal, type FeedbackInput } from '@/lib/asesmen'
-import { absensiSiap, cekArea, prosesAbsen, teksQr, tokenBaru, type AbsenRecord } from '@/lib/absen'
+import { absensiSiap, cekArea, prosesAbsen, prosesAbsenManual, teksQr, tokenBaru, type AbsenRecord } from '@/lib/absen'
 import type { GtsRecord } from '@/lib/gts'
 import type { WbsRecord } from '@/lib/wbs'
 import { normalizePlan } from '@/lib/plan'
@@ -84,6 +84,8 @@ export const localBackend: Backend = {
   },
   onAuthChange: () => () => {},
   async signIn() {},
+  async lupaSandi() {},
+  async gantiSandiKode() {},
   async signOut() {},
 
   listSpbu: daftarSpbu,
@@ -252,6 +254,14 @@ export const localBackend: Backend = {
     const recs = (await get<AbsenRecord[]>('catatan-absen')) ?? []
     const titik = { at: new Date().toISOString(), lat: x.lat, lng: x.lng, akurasi: Math.round(x.akurasi), jarak: Math.round(area.jarak), oleh: null, olehNama: localStorage.getItem('floq-peran') || 'abh' }
     await set('catatan-absen', upsertById(recs, prosesAbsen(recs, p, x.jenis, titik, x.tanggal)))
+  },
+  async absenManual(x) {
+    const peran = localStorage.getItem('floq-peran') || 'abh'
+    if (peran !== 'abh' && peran !== 'pengawas') throw new Error('Hanya ABH atau pengawas SPBU ini yang dapat mengisi absen manual')
+    const p = ((await get<Settings>('settings'))?.personil ?? []).find((z) => z.id === x.personilId && z.aktif)
+    if (!p) throw new Error('Personil tidak ditemukan atau tidak aktif')
+    const recs = (await get<AbsenRecord[]>('catatan-absen')) ?? []
+    await set('catatan-absen', upsertById(recs, prosesAbsenManual(recs, p, x, peran)))
   },
   async absenQr(baru) {
     let token = await get<string>('absen-token')

@@ -117,9 +117,9 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
     return data
   }
 
-  // Edge function bbm-akun (khusus ABH): buat akun & atur ulang kata sandi.
-  const akun = async (body: Record<string, string>) => {
-    const { data, error } = await sb.functions.invoke('bbm-akun', { body })
+  // Edge function bbm-akun (khusus ABH): buat akun & atur ulang kata sandi; bbm-lupa: lupa kata sandi.
+  const akun = async (body: Record<string, string>, fungsi = 'bbm-akun') => {
+    const { data, error } = await sb.functions.invoke(fungsi, { body })
     if (error) {
       const res = (error as { context?: Response }).context
       const detail = res && typeof res.json === 'function' ? ((await res.json().catch(() => null)) as { error?: string } | null)?.error : null
@@ -170,6 +170,12 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
     async signIn(email, password) {
       const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password })
       if (error) throw new Error(translateError(error.message))
+    },
+    async lupaSandi(email) {
+      await akun({ aksi: 'minta', email: email.trim() }, 'bbm-lupa')
+    },
+    async gantiSandiKode(email, kode, password) {
+      await akun({ aksi: 'ganti', email: email.trim(), kode, password }, 'bbm-lupa')
     },
     async signOut() {
       await sb.auth.signOut()
@@ -472,6 +478,9 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
     },
     async absen(x) {
       check(await sb.rpc('bbm_absen', { p_spbu: aktif(), p_personil: x.personilId, p_jenis: x.jenis, p_tanggal: x.tanggal, p_lat: x.lat, p_lng: x.lng, p_akurasi: x.akurasi, p_kode: x.kode ?? null }))
+    },
+    async absenManual(x) {
+      check(await sb.rpc('bbm_absen_manual', { p_spbu: aktif(), p_personil: x.personilId, p_tanggal: x.tanggal, p_masuk: x.masuk, p_keluar: x.keluar, p_kode: x.kode ?? null, p_alasan: x.alasan }))
     },
     async absenQr(baru) {
       return check(await sb.rpc('bbm_absen_qr', { p_spbu: aktif(), p_baru: !!baru })) as string

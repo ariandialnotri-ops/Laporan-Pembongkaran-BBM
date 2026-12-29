@@ -85,6 +85,7 @@ const GroundingForm = lazy(() => import('@/pages/Grounding').then((m) => ({ defa
 const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })))
 const PersonilMenu = lazy(() => import('@/pages/Personil').then((m) => ({ default: m.PersonilMenu })))
 const AbsensiMenu = lazy(() => import('@/pages/Absensi').then((m) => ({ default: m.AbsensiMenu })))
+const AbsensiManual = lazy(() => import('@/pages/AbsensiManual').then((m) => ({ default: m.AbsensiManual })))
 const AbsensiRekap = lazy(() => import('@/pages/Absensi').then((m) => ({ default: m.AbsensiRekap })))
 const AbsensiPengaturan = lazy(() => import('@/pages/Absensi').then((m) => ({ default: m.AbsensiPengaturan })))
 const JadwalShift = lazy(() => import('@/pages/Personil').then((m) => ({ default: m.JadwalShift })))
@@ -265,6 +266,7 @@ function Gate() {
           <Route path="/briefing" element={<BriefingMenu />} />
           <Route path="/briefing/:id" element={<BriefingForm />} />
           <Route path="/absen" element={<AbsensiMenu />} />
+          <Route path="/absen/manual" element={<AbsensiManual />} />
           <Route path="/absen/rekap" element={<AbsensiRekap />} />
           <Route path="/absen/pengaturan" element={<AbsensiPengaturan />} />
           <Route path="/inbox" element={<Inbox />} />

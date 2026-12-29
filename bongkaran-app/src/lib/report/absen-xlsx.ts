@@ -4,7 +4,7 @@
  */
 import { jsPDF } from 'jspdf'
 import QRCode from 'qrcode'
-import { jamDari, KATEGORI_MASUK, ketepatanMasuk, menitKerja, type AbsenRecord, type KategoriMasuk } from '@/lib/absen'
+import { jamDari, ketManual, KATEGORI_MASUK, ketepatanMasuk, menitKerja, type AbsenRecord, type KategoriMasuk } from '@/lib/absen'
 import { kodeInfo, type KodeDefs } from '@/lib/personil'
 import { Lembar, tulisXlsx, type Gaya } from './xlsx-tulis'
 
@@ -38,19 +38,19 @@ export async function absenXlsx(x: AbsenExport): Promise<Blob> {
   })
   r.set(`B${7 + x.rekap.length}`, 'Jam kerja = masuk s.d. keluar dikurangi istirahat (jam desimal). Ketepatan terhadap jam pergantian shift (kode jadwal; security 06:00 / 18:00): Excellent ≥ 15 menit sebelum (ikut briefing), Good 5–14 menit, Cukup 0–4 menit, Late lewat jam shift.', { italic: true })
 
-  const d = new Lembar('Detail').kolom({ A: 2, B: 12, C: 24, D: 16, E: 12, F: 9, G: 12, H: 10, I: 22, J: 9, K: 10, L: 10, M: 12, N: 18 })
+  const d = new Lembar('Detail').kolom({ A: 2, B: 12, C: 24, D: 16, E: 12, F: 9, G: 12, H: 10, I: 22, J: 9, K: 10, L: 10, M: 12, N: 18, O: 40 })
   d.set('B2', `DETAIL ABSENSI ${x.spbu.toUpperCase()} · ${x.label}`, { b: true, sz: 12 })
-  d.baris('B4', ['Tanggal', 'Nama', 'Jabatan', 'Jadwal', 'Masuk', 'Ketepatan', 'Selisih (mnt)', 'Istirahat', 'Keluar', 'Kerja (jam)', 'Jarak masuk (m)', 'Akurasi GPS (m)', 'Dicatat oleh'], H)
+  d.baris('B4', ['Tanggal', 'Nama', 'Jabatan', 'Jadwal', 'Masuk', 'Ketepatan', 'Selisih (mnt)', 'Istirahat', 'Keluar', 'Kerja (jam)', 'Jarak masuk (m)', 'Akurasi GPS (m)', 'Dicatat oleh', 'Absen manual'], H)
   x.detail.forEach((a, i) => {
     const b = 5 + i
-    const kode = x.roster?.[a.data.personilId]?.[String(Number(a.tanggal.slice(8)))]
+    const kode = a.data.kode ?? x.roster?.[a.data.personilId]?.[String(Number(a.tanggal.slice(8)))]
     const k = ketepatanMasuk(a.data, kode, a.tanggal, x.defs)
     d.baris(`B${b}`, [ddmmyyyy(a.tanggal), a.data.nama, a.data.jabatan, kodeInfo(kode, x.defs)?.label ?? '-', jamDari(a.data.masuk.at)], T)
     d.set(`G${b}`, k ? KATEGORI_MASUK[k.kategori].label : '-', TC).set(`H${b}`, k ? k.selisih : null, N)
     d.set(`I${b}`, a.data.istirahat.map((s) => `${jamDari(s.mulai.at)}–${s.selesai ? jamDari(s.selesai.at) : '?'}`).join(', ') || '-', T)
     d.set(`J${b}`, jamDari(a.data.keluar?.at), TC)
     d.set(`K${b}`, a.data.keluar ? jam(menitKerja(a.data)) : null, { ...T, fmt: 'dec2' })
-    d.set(`L${b}`, a.data.masuk.jarak, N).set(`M${b}`, a.data.masuk.akurasi, N).set(`N${b}`, a.data.masuk.olehNama || '-', T)
+    d.set(`L${b}`, a.data.masuk.jarak ?? null, N).set(`M${b}`, a.data.masuk.akurasi ?? null, N).set(`N${b}`, a.data.masuk.olehNama || '-', T).set(`O${b}`, ketManual(a.data) || '-', T)
   })
   return tulisXlsx([r, d])
 }

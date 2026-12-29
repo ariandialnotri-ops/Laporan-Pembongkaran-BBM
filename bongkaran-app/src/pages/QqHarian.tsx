@@ -35,7 +35,7 @@ import { BATAS_HARIAN, lewatBatas, statusHarian } from '@/lib/harian'
 import { simpanFotoHarian } from '@/lib/foto-harian'
 import { capWaktu, compressImage, genId } from '@/lib/image'
 import { acuanD15 } from '@/lib/ringkasan'
-import { PRODUK_OPTIONS } from '@/lib/sop'
+import { PRODUK_OPTIONS, type Photo } from '@/lib/sop'
 import { cn } from '@/lib/utils'
 import { useKeTerkirim } from '@/lib/terkirim'
 import { type BarisQqWa } from '@/lib/wa'
@@ -77,12 +77,9 @@ export function QqHarianMenu() {
   )
 }
 
-type FotoUmum = 'struk' | 'kembali'
-/** Foto struk pump test & pengembalian minyak: disimpan di riwayat aplikasi (lampiran BA), tidak ikut kolase WhatsApp grup SPBU. */
-const FOTO_UMUM: { key: FotoUmum; label: string; hint: string }[] = [
-  { key: 'struk', label: 'Foto struk pump test', hint: 'Struk pump test uji kualitas terbaca. Disimpan di arsip aplikasi, tidak ikut kolase WhatsApp grup SPBU.' },
-  { key: 'kembali', label: 'Foto pengembalian minyak ke tangki', hint: 'Sisa sampel BBM dituang kembali ke tangki pendam, disaksikan security.' },
-]
+/** Foto struk pump test (umum) & pengembalian minyak (per produk), masing-masing boleh lebih dari satu: disimpan di riwayat aplikasi (lampiran BA), tidak ikut kolase WhatsApp grup SPBU. */
+const FOTO_STRUK = 'struk'
+const kunciKembali = (rowId: string) => `kembali-${rowId}`
 
 /**
  * Halaman form Density Harian (hari ini, shift 1, paling lambat 10:00): density per produk (disimpan
@@ -114,6 +111,7 @@ export function QqHarian() {
   const data: QqData = draft?.id === id ? draft.data : (existing?.data ?? fresh())
   // Foto hanya di HP sampai dikirim ke WhatsApp: per baris produk + struk pump test.
   const [foto, setFoto] = useState<Record<string, FotoLokal>>({})
+  const [bukti, setBukti] = useState<Record<string, FotoLokal[]>>({})
   const [waktuFoto, setWaktuFoto] = useState<Record<string, string>>({})
   const [ttd, setTtd] = useState(() => ttdUjiAwal(app.settings.namaSecurityDefault ?? ''))
   const keTerkirim = useKeTerkirim()
@@ -189,6 +187,7 @@ export function QqHarian() {
     if (kind === 'kualitas') {
       setData({ kualitas: data.kualitas.filter((x) => x.id !== rowId) })
       buangFoto(rowId)
+      buangBukti(kunciKembali(rowId))
     }
     else setData({ kuantitas: data.kuantitas.filter((x) => x.id !== rowId) })
     if (tersimpan) {
@@ -224,6 +223,42 @@ export function QqHarian() {
       const { [key]: _, ...sisa } = x
       return sisa
     })
+  // Struk & pengembalian minyak: foto baru menambah, tidak menggantikan yang lama.
+  const tambahBukti = async (key: string, files: File[]) => {
+    setBusy(`foto-${key}`)
+    try {
+      const baru: FotoLokal[] = []
+      for (const f of files) {
+        const blob = await compressImage(f, { maxSize: 1600, quality: 0.85 })
+        baru.push({ id: genId('f'), blob, url: URL.createObjectURL(blob) })
+      }
+      setBukti((x) => ({ ...x, [key]: [...(x[key] ?? []), ...baru] }))
+      setError(null)
+    } catch (e) {
+      setError(`Gagal memproses foto: ${pesan(e)}`)
+    } finally {
+      setBusy(null)
+    }
+  }
+  /** Hapus satu foto bukti, atau semua foto bagian itu bila `id` kosong. */
+  const buangBukti = (key: string, id?: string) =>
+    setBukti((x) => {
+      const buang = (x[key] ?? []).filter((f) => !id || f.id === id)
+      buang.forEach((f) => URL.revokeObjectURL(f.url))
+      return { ...x, [key]: (x[key] ?? []).filter((f) => !buang.includes(f)) }
+    })
+  const buktiSlot = (key: string, label: string, hint: string) => (
+    <FotoWajib
+      key={key}
+      label={label}
+      hint={hint}
+      fotos={bukti[key] ?? []}
+      busy={busy === `foto-${key}`}
+      disabled={busy === 'selesai'}
+      onAdd={(files) => void tambahBukti(key, files)}
+      onRemove={(fid) => buangBukti(key, fid)}
+    />
+  )
   const fotoSlot = (key: string, label: string, hint: string) => (
     <FotoWajib
       key={key}
@@ -251,8 +286,9 @@ export function QqHarian() {
     if (data.kualitas.some((k) => !k.savedAt)) return setError('Simpan dulu setiap baris uji (tombol Simpan di tiap produk).')
     const tanpaFoto = data.kualitas.filter((k) => !foto[k.id]).map((k) => k.produk)
     if (tanpaFoto.length) return setError(`Foto hydrometer belum ada: ${tanpaFoto.join(', ')}.`)
-    const kurang = FOTO_UMUM.filter((f) => !foto[f.key]).map((f) => f.label)
-    if (kurang.length) return setError(`Foto wajib belum ada: ${kurang.join(', ')}.`)
+    const tanpaKembali = data.kualitas.filter((k) => !bukti[kunciKembali(k.id)]?.length).map((k) => k.produk)
+    if (tanpaKembali.length) return setError(`Foto pengembalian minyak ke tangki belum ada: ${tanpaKembali.join(', ')}.`)
+    if (!bukti[FOTO_STRUK]?.length) return setError('Foto struk pump test belum ada.')
     if (!data.petugas.trim()) return setError('Isi nama petugas.')
     const errTtd = cekTtdUji(ttd)
     if (errTtd) return setError(errTtd)
@@ -261,9 +297,17 @@ export function QqHarian() {
       const jam = nowHm()
       const terlambat = lewatBatas(jam)
       // Struk pump test disimpan di aplikasi (riwayat kualitas), bukan dikirim ke grup WhatsApp.
-      const struk = await app.backend.uploadPhoto(`daily-${id}`, foto.struk.blob, `qq-struk-${key.tanggal}.jpg`)
-      const kembali = await app.backend.uploadPhoto(`daily-${id}`, foto.kembali.blob, `qq-kembali-${key.tanggal}.jpg`)
-      await persist(() => ({ ...data, jam, foto: { kualitasStruk: [struk], kualitasKembali: [kembali] }, ttd: simpanTtdUji(ttd, data.petugas), selesaiAt: isoNow(), terlambat }))
+      const struk: Photo[] = []
+      for (const [i, f] of bukti[FOTO_STRUK].entries()) struk.push(await app.backend.uploadPhoto(`daily-${id}`, f.blob, `qq-struk-${key.tanggal}-${i + 1}.jpg`))
+      const kembali: Photo[] = []
+      const fotoProduk: Record<string, string> = {}
+      for (const k of data.kualitas)
+        for (const f of bukti[kunciKembali(k.id)]) {
+          const p = await app.backend.uploadPhoto(`daily-${id}`, f.blob, `qq-kembali-${key.tanggal}-${kembali.length + 1}.jpg`)
+          kembali.push(p)
+          fotoProduk[p.id] = k.produk
+        }
+      await persist(() => ({ ...data, jam, foto: { kualitasStruk: struk, kualitasKembali: kembali }, fotoProduk, ttd: simpanTtdUji(ttd, data.petugas), selesaiAt: isoNow(), terlambat }))
       const spbu = namaSpbuWa(app.settings)
       const baris = barisWa()
       const cap = (f: FotoLokal, ket: string) => ({ blob: f.blob, cap: [waktuFoto[f.id] ?? capWaktu(), spbu, ket] })
@@ -393,6 +437,7 @@ export function QqHarian() {
                 total={['Selisih', selisih !== null ? formatDensitySigned(selisih) : '-']}
               />
               {fotoSlot(k.id, `Foto hydrometer ${k.produk}`, 'Hydrometer & termometer di gelas ukur, angka density dan suhu terbaca.')}
+              {buktiSlot(kunciKembali(k.id), `Foto pengembalian ${k.produk} ke tangki`, 'Sisa sampel BBM dituang kembali ke tangki pendam, disaksikan security. Boleh lebih dari satu foto.')}
               <SimpanBaris
                 ok={ok}
                 okText={ok ? 'Sesuai toleransi' : `Melebihi toleransi ${formatDensity(app.rules.densityTolerance)}`}
@@ -418,7 +463,7 @@ export function QqHarian() {
             <Flag aria-hidden="true" className="size-4 text-primary" />
             Langkah terakhir
           </span>
-          {FOTO_UMUM.map((f) => fotoSlot(f.key, f.label, f.hint))}
+          {buktiSlot(FOTO_STRUK, 'Foto struk pump test', 'Struk pump test uji kualitas terbaca, boleh lebih dari satu foto. Disimpan di arsip aplikasi, tidak ikut kolase WhatsApp grup SPBU.')}
           <Field label="Catatan (opsional)" htmlFor="qq-catatan">
             <Input id="qq-catatan" autoComplete="off" value={data.catatan ?? ''} onChange={(e) => setData({ catatan: e.target.value })} />
           </Field>

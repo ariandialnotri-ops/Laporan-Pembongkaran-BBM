@@ -165,7 +165,7 @@ export function bolehBuka(role: Role, path: string) {
   // Persetujuan BA bongkaran: pengawas (verifikasi) dan ABH (persetujuan akhir).
   if (path === '/persetujuan/ba' || path.startsWith('/persetujuan/ba/')) return role === 'pengawas'
   if (path === '/absen/rekap') return ['pengawas', 'kashift', 'admin'].includes(role)
-  if (path === '/absen/pengaturan') return role === 'pengawas'
+  if (path === '/absen/pengaturan' || path === '/absen/manual') return role === 'pengawas'
   // Stop penyaluran & riwayatnya: semua anggota dapat melapor, menindaklanjuti, dan menutup.
   if (path === '/stop-penyaluran' || path.startsWith('/stop-penyaluran/') || path === '/laporan/henti') return true
   if (IKHTISAR.includes(path) || path === '/inbox') return true

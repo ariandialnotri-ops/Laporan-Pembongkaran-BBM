@@ -468,10 +468,18 @@ Aturan umum: setelah **submit**, aplikasi pindah ke riwayatnya (stok → Catatan
 
 ---
 
+### 9.12a Foto pump test & tera
+- Uji Takaran: beberapa nozzle dikerjakan bersamaan di satu halaman (daftar uji + "Tambah nozzle / produk lain"). Hanya uji lengkap yang terkirim, dengan satu tanda tangan petugas & security; sisanya tetap di halaman dan minta tanda tangan baru.
+- Density harian: foto pengembalian minyak wajib per produk dan struk boleh lebih dari satu foto; label produk ikut ke lampiran BA Pump Test (`fotoProduk`).
+
+### 9.13a Lupa password (halaman masuk)
+- "Lupa password?" → email → kode 6 angka dikirim ke email (edge function `bbm-lupa`) → password baru → masuk otomatis. Kode berlaku 15 menit, sekali pakai, maksimal 5 kali salah, 1 kode per menit, 5 kode per hari. Pesannya sama walau email tidak terdaftar. Sesi lama di perangkat lain dikeluarkan.
+
 ### 9.14 Absensi Personil (Operation > Absensi)
 - Kartu status per personil (Belum masuk / Bekerja / Istirahat / Pulang) dengan jam masuk, total istirahat, dan jam kerja berjalan.
 - Tombol aksi sesuai status: **Absen masuk**, **Mulai istirahat**, **Selesai istirahat**, **Absen keluar**. Tiap aksi meminta izin lokasi (GPS) lalu membuka pemindai **QR absensi SPBU**; ditolak bila di luar radius atau QR bukan milik SPBU ini.
 - Personil hanya melihat dirinya sendiri (akun ditautkan di Daftar Personil); ABH/pengawas melihat semua dan boleh mengabsenkan.
+- **Isi absen manual** (`/absen/manual`, ABH/pengawas, tanpa GPS): tanggal, personil, jadwal (Shift 1/2/3, Middle 09:00 = MS2, Normal), jam masuk/keluar, alasan wajib. Catatan yang sudah punya jam masuk hanya bisa dilengkapi jam keluarnya. Rekap dan Excel menandai "manual" beserta alasan.
 - **Rekap** bulanan per personil (hadir, terlambat, jam kerja, istirahat) + unduh Excel. **Pengaturan** (ABH/pengawas): titik lokasi, radius, unduh/ganti poster QR A4.
 
 ### 9.14b Inbox & Housekeeping

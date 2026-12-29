@@ -49,7 +49,7 @@ export function barisPumpTest(daily: DailyRecord[], nozzles: Nozzle[]): BarisPum
   const out: BarisPumpTest[] = []
   for (const d of daily) {
     if (d.kind === 'qq') {
-      const bukti = QQ_BUKTI.flatMap((b) => (d.data.foto?.[b.key] ?? []).map((p) => ({ label: b.label, p })))
+      const bukti = QQ_BUKTI.flatMap((b) => (d.data.foto?.[b.key] ?? []).map((p) => ({ label: d.data.fotoProduk?.[p.id] ? `${b.label} · ${d.data.fotoProduk[p.id]}` : b.label, p })))
       const ev = { rekId: d.id, bukti, ttd: d.data.ttd, struk: !!d.data.foto?.kualitasStruk?.length, kembali: !!d.data.foto?.kualitasKembali?.length }
       for (const k of d.data.kualitas) {
         const l = parseAngka(k.pumpTest)

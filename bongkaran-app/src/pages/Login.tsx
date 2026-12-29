@@ -1,10 +1,11 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { LoaderCircle, LogOut, RotateCw, TriangleAlert } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
 import { AmbientOrbs } from '@/components/shell/ambient-orbs'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { useApp } from '@/lib/app-state'
 import { APP_NAME, NAMA_LENGKAP, TAGLINE } from '@/lib/brand'
 
@@ -43,35 +44,108 @@ function Shell({ children }: { children: ReactNode }) {
   )
 }
 
+type Tahap = 'masuk' | 'lupa' | 'kode'
+const JEDA_KIRIM = 60
+
 export function Login() {
   const app = useApp()
+  const [tahap, setTahap] = useState<Tahap>('masuk')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [kode, setKode] = useState('')
+  const [baru, setBaru] = useState('')
+  const [ulang, setUlang] = useState('')
+  const [jeda, setJeda] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
+  useEffect(() => {
+    if (jeda <= 0) return
+    const t = setTimeout(() => setJeda((n) => n - 1), 1000)
+    return () => clearTimeout(t)
+  }, [jeda])
+
+  const ke = (t: Tahap) => {
+    setTahap(t)
+    setError(null)
+    setKode('')
+    setBaru('')
+    setUlang('')
+  }
+  const mintaKode = async () => {
+    await app.backend.lupaSandi(email)
+    setJeda(JEDA_KIRIM)
+  }
+  const jalankan = async (f: () => Promise<void>) => {
     setBusy(true)
     setError(null)
     try {
-      await app.signIn(email, password)
+      await f()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal masuk')
-      setBusy(false)
+      setError(err instanceof Error ? err.message : 'Gagal. Coba lagi.')
     }
+    setBusy(false)
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    void jalankan(async () => {
+      if (tahap === 'masuk') return app.signIn(email, password)
+      if (tahap === 'lupa') {
+        if (jeda <= 0) await mintaKode()
+        return ke('kode')
+      }
+      if (kode.length !== 6) throw new Error('Isi 6 angka kode dari email.')
+      if (baru.length < 8) throw new Error('Password minimal 8 karakter.')
+      if (baru !== ulang) throw new Error('Ulangi password belum sama.')
+      await app.backend.gantiSandiKode(email, kode, baru)
+      // Password sudah berganti: bila masuk otomatis gagal, pengguna cukup masuk seperti biasa.
+      setPassword(baru)
+      ke('masuk')
+      await app.signIn(email, baru)
+    })
   }
 
   return (
     <Shell>
       <GlassCard level={2} className="animate-entrance-2 p-space-md">
         <form onSubmit={submit} className="flex flex-col gap-space-md">
-          <Field label="Email" htmlFor="login-email">
-            <Input id="login-email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          </Field>
-          <Field label="Password" htmlFor="login-pass">
-            <Input id="login-pass" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-          </Field>
+          {tahap !== 'masuk' && (
+            <div className="flex flex-col gap-1">
+              <h2 className="text-headline-md font-bold text-on-surface">{tahap === 'lupa' ? 'Lupa password' : 'Buat password baru'}</h2>
+              <p className="text-body-sm text-on-surface-variant">
+                {tahap === 'lupa' ? (
+                  'Masukkan email akun HERMES Anda. Kode 6 angka akan dikirim ke email itu.'
+                ) : (
+                  <>
+                    Bila <b className="break-all">{email}</b> terdaftar, kode sudah dikirim dan berlaku 15 menit. Periksa juga folder Spam.
+                  </>
+                )}
+              </p>
+            </div>
+          )}
+          {tahap !== 'kode' && (
+            <Field label="Email" htmlFor="login-email">
+              <Input id="login-email" type="email" autoComplete="username" required value={email} onChange={(e) => (setEmail(e.target.value), setJeda(0))} />
+            </Field>
+          )}
+          {tahap === 'masuk' && (
+            <Field label="Password" htmlFor="login-pass">
+              <PasswordInput id="login-pass" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            </Field>
+          )}
+          {tahap === 'kode' && (
+            <>
+              <Field label="Kode dari email" htmlFor="lupa-kode">
+                <Input id="lupa-kode" inputMode="numeric" autoComplete="one-time-code" placeholder="6 angka" value={kode} onChange={(e) => setKode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+              </Field>
+              <Field label="Password baru (min. 8 karakter)" htmlFor="lupa-baru">
+                <PasswordInput id="lupa-baru" autoComplete="new-password" value={baru} onChange={(e) => setBaru(e.target.value)} />
+              </Field>
+              <Field label="Ulangi password baru" htmlFor="lupa-ulang">
+                <PasswordInput id="lupa-ulang" autoComplete="new-password" value={ulang} onChange={(e) => setUlang(e.target.value)} />
+              </Field>
+            </>
+          )}
           {error && (
             <div role="alert" className="flex items-start gap-space-sm rounded-md bg-error-container/70 p-space-sm">
               <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-error" />
@@ -80,8 +154,24 @@ export function Login() {
           )}
           <Button type="submit" size="lg" className="w-full" disabled={busy}>
             {busy && <LoaderCircle aria-hidden="true" className="animate-spin" />}
-            Masuk
+            {tahap === 'masuk' ? 'Masuk' : tahap === 'lupa' ? 'Kirim kode' : 'Simpan dan masuk'}
           </Button>
+          {tahap === 'masuk' ? (
+            <button type="button" className="min-h-11 text-body-sm font-semibold text-primary" onClick={() => ke('lupa')}>
+              Lupa password?
+            </button>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <button type="button" className="min-h-11 text-body-sm font-semibold text-primary" onClick={() => ke('masuk')}>
+                Kembali ke halaman masuk
+              </button>
+              {tahap === 'kode' && (
+                <button type="button" disabled={busy || jeda > 0} className="min-h-11 text-body-sm font-semibold text-primary disabled:text-on-surface-variant" onClick={() => void jalankan(mintaKode)}>
+                  {jeda > 0 ? `Kirim ulang (${jeda} dtk)` : 'Kirim ulang kode'}
+                </button>
+              )}
+            </div>
+          )}
         </form>
       </GlassCard>
       <p className="animate-entrance-3 text-center text-body-sm text-on-surface-variant">&copy; {new Date().getFullYear()} HERMES · Created by Ariandi Alnotri</p>

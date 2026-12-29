@@ -18,6 +18,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Sheet } from '@/components/ui/sheet'
 import { useToast } from '@/components/ui/toast'
 import { InfoHalaman, InfoPop } from '@/components/ui/info-pop'
@@ -135,37 +136,70 @@ export function MenuTakaran() {
   )
 }
 
-/** Halaman form uji takaran satu nozzle & opsi. */
+/** Satu uji yang sedang dikerjakan di halaman form (belum dikirim). */
+interface UjiDraf {
+  id: string
+  nozzle: string
+  produk: string
+  opsi: OpsiTakar
+  hasil: string
+  catatan: string
+  foto: Record<FotoTakarKey, FotoLokal[]>
+}
+const ujiBaru = (nozzle = '', produk = '', opsi: OpsiTakar = 'P'): UjiDraf => ({ id: genId('takar'), nozzle, produk, opsi, hasil: '', catatan: '', foto: { dudukan: [], hasil: [], struk: [], kembali: [] } })
+const kunciUji = (nozzle: string, opsi: OpsiTakar) => `${nozzle.trim().toUpperCase()}|${opsi}`
+const jumlahBagianFoto = (u: UjiDraf) => FOTO_TAKAR.filter((f) => u.foto[f.key].length > 0).length
+const lepasFoto = (u: UjiDraf) => Object.values(u.foto).flat().forEach((f) => URL.revokeObjectURL(f.url))
+const NOZZLE_KETIK = '__ketik__'
+const namaUji = (u: UjiDraf) => (u.nozzle.trim() ? `Nozzle ${u.nozzle.trim()} ${u.produk.trim()} · ${opsiLabel(u.opsi)}` : 'Nozzle belum diisi')
+
+/** Kekurangan satu uji; null bila siap dikirim. */
+function kurangUji(u: UjiDraf): string | null {
+  const v = parseAngka(u.hasil)
+  if (!u.nozzle.trim()) return 'Isi nomor nozzle.'
+  if (!u.produk.trim()) return 'Isi nama produk.'
+  if (v === null) return 'Isi hasil pengukuran (ml), mis. -40 bila kurang 40 ml.'
+  if (Math.abs(v) > 2000) return 'Hasil di luar wajar untuk bejana 20 L (maks. ±2.000 ml). Periksa kembali.'
+  for (const f of FOTO_TAKAR) if (!u.foto[f.key].length) return `Foto ${f.label.toLowerCase()} wajib diunggah.`
+  return null
+}
+
+/**
+ * Halaman form uji takaran. Beberapa nozzle/produk dapat dikerjakan bersamaan (tab di atas): foto tiap uji
+ * diambil kapan saja tanpa menunggu uji lain selesai. Satu tanda tangan petugas & security untuk semua uji
+ * yang dikirim; uji yang belum lengkap tetap di halaman.
+ */
 export function UjiTakaran() {
   const app = useApp()
+  const konfirmasi = useKonfirmasi()
   const keTerkirim = useKeTerkirim()
   useSyncOnOpen()
   const semua = useTakar()
   const [params] = useSearchParams()
-  const [nozzle, setNozzle] = useState(() => params.get('nozzle') ?? '')
-  const [produk, setProduk] = useState(() => params.get('produk') ?? '')
-  const [opsi, setOpsi] = useState<OpsiTakar>(() => (params.get('opsi') === 'M' ? 'M' : 'P'))
-  const [hasil, setHasil] = useState('')
-  const [catatan, setCatatan] = useState('')
+  const [uji, setUji] = useState<UjiDraf[]>(() => [ujiBaru(params.get('nozzle') ?? '', params.get('produk') ?? '', params.get('opsi') === 'M' ? 'M' : 'P')])
+  const [aktifId, setAktifId] = useState(uji[0].id)
   const [petugas, setPetugas] = useState(() => (app.displayName === 'Mode lokal' ? app.settings.namaPetugasDefault : app.displayName))
-  const [foto, setFoto] = useState<Record<FotoTakarKey, FotoLokal[]>>({ dudukan: [], hasil: [], struk: [], kembali: [] })
   const [ttd, setTtd] = useState(() => ttdUjiAwal(app.settings.namaSecurityDefault ?? ''))
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState<FotoTakarKey | 'kirim' | null>(null)
-  const fotoRef = useRef(foto)
+  const [info, setInfo] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const ujiRef = useRef(uji)
   useEffect(() => {
-    fotoRef.current = foto
-  }, [foto])
+    ujiRef.current = uji
+  }, [uji])
   // Lepas pratinjau foto saat halaman ditutup.
-  useEffect(() => () => Object.values(fotoRef.current).flat().forEach((f) => URL.revokeObjectURL(f.url)), [])
+  useEffect(() => () => ujiRef.current.forEach(lepasFoto), [])
 
-  const guard = useLeaveGuard({ active: true, title: 'Keluar dari uji takaran?', detail: 'Hasil uji dan foto yang belum dikirim akan hilang.' })
+  const guard = useLeaveGuard({ active: true, title: 'Keluar dari uji takaran?', detail: `Hasil uji dan foto yang belum dikirim akan hilang${uji.length > 1 ? ` (${uji.length} uji)` : ''}.` })
   if (!app.loaded) return <Loading />
 
   const today = todayIso()
   const hariIni = semua.filter((r) => r.tanggal === today).sort((a, b) => a.createdAt - b.createdAt)
   const nozzleList = [...new Set((app.settings.nozzles ?? []).map((n) => n.nama).filter(Boolean))]
   const produkList = [...new Set([...PRODUK_OPTIONS, ...(app.settings.nozzles ?? []).map((n) => n.produk).filter(Boolean)])]
+  const aktif = uji.find((u) => u.id === aktifId) ?? uji[0]
+  const { nozzle, produk, opsi, hasil, catatan, foto } = aktif
+  const ubahUji = (id: string, patch: Partial<UjiDraf>) => setUji((x) => x.map((u) => (u.id === id ? { ...u, ...patch } : u)))
   const status = takarStatus(hasil)
   const identitasOk = !!nozzle.trim() && !!produk.trim()
   const sudahDiuji = (o: OpsiTakar) => hariIni.some((r) => r.data.nozzle.trim().toUpperCase() === nozzle.trim().toUpperCase() && r.data.opsi === o)
@@ -175,19 +209,38 @@ export function UjiTakaran() {
     f()
   }
 
-  const ambilFoto = async (key: FotoTakarKey, files: File[]) => {
+  // Kerjakan uji lain tanpa menutup yang sekarang; opsi yang belum diuji/dikerjakan dipilih otomatis.
+  const terpakai = (n: string, o: OpsiTakar) => uji.some((u) => kunciUji(u.nozzle, u.opsi) === kunciUji(n, o)) || hariIni.some((r) => kunciUji(r.data.nozzle, r.data.opsi) === kunciUji(n, o))
+  const tambahUji = (id: string) => {
+    const n = (app.settings.nozzles ?? []).find((x) => x.id === id)
+    const baru = n ? ujiBaru(n.nama, n.produk, terpakai(n.nama, 'P') && !terpakai(n.nama, 'M') ? 'M' : 'P') : ujiBaru()
+    setError(null)
+    setUji((x) => [...x, baru])
+    setAktifId(baru.id)
+  }
+  const hapusUji = async (u: UjiDraf) => {
+    const terisi = jumlahBagianFoto(u) > 0 || !!u.hasil.trim()
+    if (terisi && !(await konfirmasi({ jenis: 'hapus', judul: 'Hapus uji ini?', pesan: <>Hasil dan foto <b>{namaUji(u)}</b> yang belum dikirim akan hilang.</> }))) return
+    lepasFoto(u)
+    const sisa = uji.filter((x) => x.id !== u.id)
+    setError(null)
+    setUji(sisa)
+    if (aktifId === u.id) setAktifId(sisa[0].id)
+  }
+
+  const ambilFoto = async (u: UjiDraf, key: FotoTakarKey, files: File[]) => {
     if (!identitasOk) return setError('Isi nomor nozzle dan produk dulu: keduanya ikut tercetak pada foto.')
-    setBusy(key)
+    setBusy(`${u.id}.${key}`)
     try {
       const label = FOTO_TAKAR.find((f) => f.key === key)!.label
       const baru: FotoLokal[] = []
       for (const f of files) {
         const blob = await compressImage(f, {
-          cap: [capWaktu(), `${app.settings.namaSpbu || 'SPBU'} · Nozzle ${nozzle.trim()} ${produk.trim()}`, `Uji takaran 20 L · ${opsiLabel(opsi)} · ${label}`],
+          cap: [capWaktu(), `${app.settings.namaSpbu || 'SPBU'} · Nozzle ${u.nozzle.trim()} ${u.produk.trim()}`, `Uji takaran 20 L · ${opsiLabel(u.opsi)} · ${label}`],
         })
         baru.push({ id: genId('f'), blob, url: URL.createObjectURL(blob) })
       }
-      setFoto((x) => ({ ...x, [key]: [...x[key], ...baru] }))
+      setUji((x) => x.map((y) => (y.id === u.id ? { ...y, foto: { ...y.foto, [key]: [...y.foto[key], ...baru] } } : y)))
       setError(null)
     } catch (e) {
       setError(`Gagal memproses foto: ${pesan(e)}`)
@@ -195,70 +248,90 @@ export function UjiTakaran() {
       setBusy(null)
     }
   }
-  const hapusFoto = (key: FotoTakarKey, id: string) =>
-    setFoto((x) => {
-      const t = x[key].find((f) => f.id === id)
-      if (t) URL.revokeObjectURL(t.url)
-      return { ...x, [key]: x[key].filter((f) => f.id !== id) }
-    })
+  const hapusFoto = (u: UjiDraf, key: FotoTakarKey, id: string) => {
+    const t = u.foto[key].find((f) => f.id === id)
+    if (t) URL.revokeObjectURL(t.url)
+    setUji((x) => x.map((y) => (y.id === u.id ? { ...y, foto: { ...y.foto, [key]: y.foto[key].filter((f) => f.id !== id) } } : y)))
+  }
 
+  /** Unggah foto lalu simpan satu uji. Id uji tetap, jadi mengirim ulang setelah gagal tidak menggandakan catatan. */
+  const kirimSatu = async (u: UjiDraf, tanda: TakarData['ttd']) => {
+    const unggah = async (key: FotoTakarKey) => {
+      const out: Photo[] = []
+      for (const [i, f] of u.foto[key].entries()) out.push(await app.backend.uploadPhoto(`daily-${u.id}`, f.blob, `takar-${u.nozzle.trim()}-${u.opsi}-${key}-${i + 1}.jpg`))
+      return out
+    }
+    const data: TakarData = {
+      nozzle: u.nozzle.trim(),
+      produk: u.produk.trim(),
+      opsi: u.opsi,
+      hasilMl: String(parseAngka(u.hasil)),
+      jam: nowHm(),
+      petugas: petugas.trim(),
+      catatan: u.catatan.trim(),
+      foto: { dudukan: await unggah('dudukan'), hasil: await unggah('hasil'), struk: await unggah('struk'), kembali: await unggah('kembali') },
+      ttd: tanda,
+    }
+    // Tanggal kalender saat uji (bukan tanggal operasional shift 3), shift tetap dicatat.
+    const t = stamp()
+    await app.saveDaily({ id: u.id, kind: 'takar', tanggal: todayIso(), shift: currentShift().shift, data, createdAt: t, updatedAt: t, createdBy: app.session.user?.id ?? null })
+    return data
+  }
+
+  const siap = uji.filter((u) => !kurangUji(u))
   const kirim = async () => {
-    const v = parseAngka(hasil)
-    if (!nozzle.trim()) return setError('Isi nomor nozzle.')
-    if (!produk.trim()) return setError('Isi nama produk.')
-    if (v === null) return setError('Isi hasil pengukuran (ml), mis. -40 bila kurang 40 ml.')
-    if (Math.abs(v) > 2000) return setError('Hasil di luar wajar untuk bejana 20 L (maks. ±2.000 ml). Periksa kembali.')
-    for (const f of FOTO_TAKAR) if (!foto[f.key].length) return setError(`Foto ${f.label.toLowerCase()} wajib diunggah.`)
+    if (!siap.length) return setError(uji.length > 1 ? `${namaUji(aktif)}: ${kurangUji(aktif)}` : kurangUji(aktif))
+    const kembar = siap.find((u, i) => siap.findIndex((x) => kunciUji(x.nozzle, x.opsi) === kunciUji(u.nozzle, u.opsi)) !== i)
+    if (kembar) return setError(`${namaUji(kembar)} diisi dua kali. Hapus salah satu.`)
     if (!petugas.trim()) return setError('Isi nama petugas.')
     const errTtd = cekTtdUji(ttd)
     if (errTtd) return setError(errTtd)
     setBusy('kirim')
-    const id = genId('takar')
+    setError(null)
+    const terkirim: TakarData[] = []
+    let sisa = uji
     try {
-      const unggah = async (key: FotoTakarKey) => {
-        const out: Photo[] = []
-        for (const [i, f] of foto[key].entries()) out.push(await app.backend.uploadPhoto(`daily-${id}`, f.blob, `takar-${nozzle.trim()}-${opsi}-${key}-${i + 1}.jpg`))
-        return out
+      const tanda = simpanTtdUji(ttd, petugas)
+      for (const u of siap) {
+        terkirim.push(await kirimSatu(u, tanda))
+        lepasFoto(u)
+        sisa = sisa.filter((x) => x.id !== u.id)
+        if (sisa.length) {
+          setUji(sisa)
+          setAktifId(sisa[0].id)
+        }
       }
-      const data: TakarData = {
-        nozzle: nozzle.trim(),
-        produk: produk.trim(),
-        opsi,
-        hasilMl: String(v),
-        jam: nowHm(),
-        petugas: petugas.trim(),
-        catatan: catatan.trim(),
-        foto: { dudukan: await unggah('dudukan'), hasil: await unggah('hasil'), struk: await unggah('struk'), kembali: await unggah('kembali') },
-        ttd: simpanTtdUji(ttd, petugas),
+      if (sisa.length) {
+        // BBM uji yang tersisa belum disaksikan: tanda tangan diminta lagi saat dikirim.
+        setTtd({ ...ttdUjiAwal(ttd.securityNama) })
+        setInfo(`Terkirim: ${terkirim.map((d) => `Nozzle ${d.nozzle} ${opsiLabel(d.opsi)}`).join(', ')}. Masih ada ${sisa.length} uji belum lengkap, lanjutkan di bawah.`)
+        window.scrollTo({ top: 0 })
+        return
       }
-      // Tanggal kalender saat uji (bukan tanggal operasional shift 3), shift tetap dicatat.
-      const t = stamp()
-      await app.saveDaily({ id, kind: 'takar', tanggal: todayIso(), shift: currentShift().shift, data, createdAt: t, updatedAt: t, createdBy: app.session.user?.id ?? null })
       guard.bypass()
-      Object.values(foto).flat().forEach((f) => URL.revokeObjectURL(f.url))
+      const satu = terkirim.length === 1 ? terkirim[0] : null
       // Opsi lain nozzle ini yang belum diuji hari ini ditawarkan sebagai langkah berikutnya.
-      const lain: OpsiTakar = opsi === 'P' ? 'M' : 'P'
-      const lainBelum = !hariIni.some((r) => r.data.nozzle.toUpperCase() === data.nozzle.toUpperCase() && r.data.opsi === lain)
-      const q = (o: OpsiTakar) => `/takaran/uji?nozzle=${encodeURIComponent(data.nozzle)}&produk=${encodeURIComponent(data.produk)}&opsi=${o}`
+      const lain: OpsiTakar = satu?.opsi === 'P' ? 'M' : 'P'
+      const lainBelum = satu && !hariIni.some((r) => kunciUji(r.data.nozzle, r.data.opsi) === kunciUji(satu.nozzle, lain))
+      const lewat = terkirim.filter((d) => takarStatus(d.hasilMl) === 'lewat')
       keTerkirim({
-        judul: `Nozzle ${data.nozzle} · ${opsiLabel(opsi)} terkirim`,
-        detail: `${data.produk}, ${formatTanggalIso(todayIso())} ${data.jam}`,
-        peringatan: takarStatus(data.hasilMl) === 'lewat' ? `Melebihi toleransi ${TOLERANSI_TAKAR_ML} ml. Laporkan ke pengawas.` : undefined,
+        judul: satu ? `Nozzle ${satu.nozzle} · ${opsiLabel(satu.opsi)} terkirim` : `${terkirim.length} hasil uji takaran terkirim`,
+        detail: `${satu ? satu.produk : [...new Set(terkirim.map((d) => d.produk))].join(', ')}, ${formatTanggalIso(todayIso())} ${terkirim[0].jam}`,
+        peringatan: lewat.length ? `${satu ? 'Melebihi' : `${lewat.map((d) => `Nozzle ${d.nozzle} ${opsiLabel(d.opsi)}`).join(', ')} melebihi`} toleransi ${TOLERANSI_TAKAR_ML} ml. Laporkan ke pengawas.` : undefined,
         baris: [
-          ['Hasil (selisih dari 20 L)', formatMl(data.hasilMl)],
-          ['Foto', `${semuaFotoTakar(data).length} foto (termasuk struk & pengembalian minyak)`],
-          ['Saksi security', data.ttd?.security?.nama ?? '-'],
-          ['Petugas', data.petugas],
+          ...(satu ? [['Hasil (selisih dari 20 L)', formatMl(satu.hasilMl)] as [string, string]] : terkirim.map((d) => [`Nozzle ${d.nozzle} ${d.produk} · ${opsiLabel(d.opsi)}`, formatMl(d.hasilMl)] as [string, string])),
+          ['Foto', `${terkirim.flatMap(semuaFotoTakar).length} foto (termasuk struk & pengembalian minyak)`],
+          ['Saksi security', tanda.security?.nama ?? '-'],
+          ['Petugas', petugas.trim()],
         ],
         aksi: [
-          ...(lainBelum ? [{ to: q(lain), label: `Lanjut uji ${opsiLabel(lain)} nozzle ${data.nozzle}` }] : []),
+          ...(satu && lainBelum ? [{ to: `/takaran/uji?nozzle=${encodeURIComponent(satu.nozzle)}&produk=${encodeURIComponent(satu.produk)}&opsi=${lain}`, label: `Lanjut uji ${opsiLabel(lain)} nozzle ${satu.nozzle}` }] : []),
           { to: '/takaran', label: 'Pilih nozzle lain' },
           { to: '/laporan/takaran', label: 'Arsip uji takaran' },
         ],
       })
-      return
     } catch (e) {
-      setError(`Gagal mengirim: ${pesan(e)}`)
+      setError(`${terkirim.length ? `${terkirim.length} hasil sudah terkirim, sisanya gagal` : 'Gagal mengirim'}: ${pesan(e)}`)
     } finally {
       setBusy(null)
     }
@@ -275,14 +348,62 @@ export function UjiTakaran() {
             <span className="text-tag uppercase text-primary">Bejana ukur 20 liter</span>
             <span className="text-headline-md font-bold text-on-surface">Uji takaran nozzle</span>
             <span className="text-body-sm text-on-surface-variant">
-              Toleransi: selisih tidak boleh kurang dari {TOLERANSI_TAKAR_ML} ml. Kirim satu hasil per nozzle per opsi.
+              Toleransi: selisih tidak boleh kurang dari {TOLERANSI_TAKAR_ML} ml. Beberapa nozzle bisa dikerjakan bersamaan.
             </span>
           </div>
         </div>
 
+        {info && (
+          <div role="status" className="flex items-start gap-space-sm rounded-md bg-emerald-50 p-space-sm text-body-sm font-semibold text-emerald-900">
+            <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {info}
+          </div>
+        )}
+        <div className="flex flex-col gap-space-xs">
+          {uji.length > 1 && (
+            <div role="tablist" aria-label="Uji yang dikerjakan" className="flex flex-col gap-space-xs">
+              {uji.map((u) => {
+                const on = u.id === aktif.id
+                const kurang = kurangUji(u)
+                return (
+                  <div key={u.id} className={cn('flex items-center rounded-md border-2', on ? 'border-primary bg-primary/5' : 'border-outline-variant/60')}>
+                    <button type="button" role="tab" aria-selected={on} onClick={() => ubah(() => setAktifId(u.id))} className="flex min-h-12 min-w-0 flex-1 items-center justify-between gap-2 px-space-sm text-left">
+                      <span className="flex min-w-0 flex-col leading-tight">
+                        <span className="truncate text-body-md font-semibold text-on-surface">{u.nozzle.trim() ? `Nozzle ${u.nozzle.trim()} · ${opsiLabel(u.opsi)}` : 'Nozzle belum diisi'}</span>
+                        <span className="truncate text-body-sm text-on-surface-variant">{u.produk.trim() || '-'}</span>
+                      </span>
+                      <Pill tone={kurang ? 'neutral' : 'success'} className="shrink-0">
+                        {kurang ? `Foto ${jumlahBagianFoto(u)}/${FOTO_TAKAR.length}` : 'Lengkap'}
+                      </Pill>
+                    </button>
+                    <Button variant="ghost" size="icon" aria-label={`Hapus uji ${namaUji(u)}`} disabled={busy !== null} onClick={() => void hapusUji(u)}>
+                      <Trash2 aria-hidden="true" />
+                    </Button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          <Select value="" disabled={busy === 'kirim'} onValueChange={tambahUji}>
+            <SelectTrigger aria-label="Tambah nozzle atau produk lain">
+              <SelectValue placeholder="+ Tambah nozzle / produk lain" />
+            </SelectTrigger>
+            <SelectContent>
+              {(app.settings.nozzles ?? [])
+                .filter((n) => n.nama.trim() && !(terpakai(n.nama, 'P') && terpakai(n.nama, 'M')))
+                .map((n) => (
+                  <SelectItem key={n.id} value={n.id}>
+                    Nozzle {n.nama} · {n.produk || '-'}
+                  </SelectItem>
+                ))}
+              <SelectItem value={NOZZLE_KETIK}>Nozzle lain (ketik sendiri)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="grid grid-cols-2 gap-space-sm">
           <Field label="Nomor nozzle" htmlFor="tk-nozzle">
-            <Input id="tk-nozzle" list="tk-nozzle-list" autoComplete="off" placeholder="Mis. 3" value={nozzle} onChange={(e) => ubah(() => setNozzle(e.target.value))} />
+            <Input id="tk-nozzle" list="tk-nozzle-list" autoComplete="off" placeholder="Mis. 3" value={nozzle} onChange={(e) => ubah(() => ubahUji(aktif.id, { nozzle: e.target.value }))} />
             <datalist id="tk-nozzle-list">
               {nozzleList.map((n) => (
                 <option key={n} value={n} />
@@ -290,7 +411,7 @@ export function UjiTakaran() {
             </datalist>
           </Field>
           <Field label="Produk" htmlFor="tk-produk">
-            <Input id="tk-produk" list="tk-produk-list" autoComplete="off" placeholder="Mis. Pertalite" value={produk} onChange={(e) => ubah(() => setProduk(e.target.value))} />
+            <Input id="tk-produk" list="tk-produk-list" autoComplete="off" placeholder="Mis. Pertalite" value={produk} onChange={(e) => ubah(() => ubahUji(aktif.id, { produk: e.target.value }))} />
             <datalist id="tk-produk-list">
               {produkList.map((p) => (
                 <option key={p} value={p} />
@@ -309,7 +430,7 @@ export function UjiTakaran() {
                 type="button"
                 role="radio"
                 aria-checked={on}
-                onClick={() => ubah(() => setOpsi(o.value))}
+                onClick={() => ubah(() => ubahUji(aktif.id, { opsi: o.value }))}
                 className={cn('flex min-h-16 flex-col items-start justify-center rounded-md px-space-sm py-space-xs text-left', on ? 'bg-primary text-on-primary' : 'inset-field text-on-surface')}
               >
                 <span className="flex items-center gap-1.5 text-body-md font-bold">
@@ -323,7 +444,7 @@ export function UjiTakaran() {
         </div>
 
         <Field label={`Hasil ${opsiLabel(opsi)} (selisih dari 20 L)`} htmlFor="tk-hasil" hint="Minus bila kurang dari 20 L, mis. -40. Plus bila lebih.">
-          <Input id="tk-hasil" numeric inputMode="text" suffix="ml" value={hasil} onChange={(e) => ubah(() => setHasil(e.target.value))} />
+          <Input id="tk-hasil" numeric inputMode="text" suffix="ml" value={hasil} onChange={(e) => ubah(() => ubahUji(aktif.id, { hasil: e.target.value }))} />
         </Field>
         {status !== 'kosong' && (
           <div role="status" className={cn('flex items-start gap-space-sm rounded-md p-space-sm text-body-sm', status === 'lewat' ? 'bg-error-container/70 text-on-error-container' : 'bg-emerald-50 text-emerald-800')}>
@@ -341,14 +462,14 @@ export function UjiTakaran() {
       <GlassCard level={2} className="animate-entrance-2 flex flex-col gap-space-md p-space-md">
         {FOTO_TAKAR.map((f) => (
           <FotoWajib
-            key={f.key}
+            key={`${aktif.id}.${f.key}`}
             label={f.label}
             hint={f.hint}
             fotos={foto[f.key]}
-            busy={busy === f.key}
+            busy={busy === `${aktif.id}.${f.key}`}
             disabled={busy === 'kirim'}
-            onAdd={(files) => void ambilFoto(f.key, files)}
-            onRemove={(id) => hapusFoto(f.key, id)}
+            onAdd={(files) => void ambilFoto(aktif, f.key, files)}
+            onRemove={(id) => hapusFoto(aktif, f.key, id)}
           />
         ))}
         <span className="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
@@ -360,14 +481,19 @@ export function UjiTakaran() {
             <Input id="tk-petugas" value={petugas} onChange={(e) => ubah(() => setPetugas(e.target.value))} />
           </Field>
           <Field label={status === 'lewat' ? 'Catatan / tindak lanjut' : 'Catatan (opsional)'} htmlFor="tk-catatan">
-            <Input id="tk-catatan" autoComplete="off" value={catatan} onChange={(e) => ubah(() => setCatatan(e.target.value))} />
+            <Input id="tk-catatan" autoComplete="off" value={catatan} onChange={(e) => ubah(() => ubahUji(aktif.id, { catatan: e.target.value }))} />
           </Field>
         </div>
         <TtdUjiFields idPrefix="tk" value={ttd} petugas={petugas} disabled={busy === 'kirim'} onChange={(v) => ubah(() => setTtd(v))} />
+        {uji.length > 1 && (
+          <span className="text-body-sm text-on-surface-variant">
+            {siap.length === uji.length ? `Tanda tangan berlaku untuk ${uji.length} uji di halaman ini.` : `${siap.length} dari ${uji.length} uji lengkap. Yang belum lengkap tetap di halaman ini setelah dikirim.`}
+          </span>
+        )}
         <ErrorBox text={error} />
         <Button size="lg" disabled={busy !== null} onClick={() => void kirim()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
-          {busy === 'kirim' ? 'Mengirim…' : `Kirim hasil Nozzle ${nozzle.trim() || '-'} · ${opsiLabel(opsi)}`}
+          {busy === 'kirim' ? 'Mengirim…' : uji.length === 1 ? `Kirim hasil Nozzle ${nozzle.trim() || '-'} · ${opsiLabel(opsi)}` : siap.length ? `Kirim ${siap.length} hasil lengkap` : 'Kirim hasil'}
         </Button>
       </GlassCard>
 

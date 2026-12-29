@@ -7,7 +7,7 @@ import { SectionHeader } from '@/components/bongkaran/section-header'
 import { StatTile } from '@/components/bongkaran/stat-tile'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
-import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { Pill } from '@/components/ui/pill'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { useApp } from '@/lib/app-state'
@@ -129,10 +129,10 @@ export function GantiSandi() {
     <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
       <span className="text-body-sm text-on-surface-variant">{app.session.user?.email}</span>
       <Field label="Kata sandi baru" htmlFor="sandi-baru">
-        <Input id="sandi-baru" type="password" autoComplete="new-password" value={a} onChange={(e) => (setError(null), setA(e.target.value))} />
+        <PasswordInput id="sandi-baru" autoComplete="new-password" value={a} onChange={(e) => (setError(null), setA(e.target.value))} />
       </Field>
       <Field label="Ulangi kata sandi baru" htmlFor="sandi-ulang">
-        <Input id="sandi-ulang" type="password" autoComplete="new-password" value={b} onChange={(e) => (setError(null), setB(e.target.value))} />
+        <PasswordInput id="sandi-ulang" autoComplete="new-password" value={b} onChange={(e) => (setError(null), setB(e.target.value))} />
       </Field>
       {error && (
         <span role="alert" className="flex items-center gap-1.5 text-body-sm font-semibold text-error">

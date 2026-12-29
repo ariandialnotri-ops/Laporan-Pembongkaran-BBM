@@ -1,4 +1,4 @@
-import type { JenisAbsen } from '@/lib/absen'
+import type { AbsenManualInput, JenisAbsen } from '@/lib/absen'
 import type { DailyRecord } from '@/lib/daily'
 import type { OpsRecord } from '@/lib/ops'
 import type { AirRecord } from '@/lib/air'
@@ -110,6 +110,10 @@ export interface Backend {
   getSession(): Promise<SessionInfo>
   onAuthChange(cb: () => void): () => void
   signIn(email: string, password: string): Promise<void>
+  /** Lupa kata sandi: kirim kode 6 angka ke email (jawaban sama walau email tidak terdaftar). */
+  lupaSandi(email: string): Promise<void>
+  /** Ganti kata sandi dengan kode dari email. */
+  gantiSandiKode(email: string, kode: string, password: string): Promise<void>
   signOut(): Promise<void>
 
   /** SPBU yang boleh diakses: tempat bertugas, atau semua unit bisnis yang dikendalikan ABH. */
@@ -182,6 +186,8 @@ export interface Backend {
   rekapFeedback(bulan: string): Promise<RekapFeedback[]>
   /** Absen personil (masuk/istirahat/kembali/keluar) setelah pindai QR & GPS; jam dicatat server. */
   absen(input: AbsenInput): Promise<void>
+  /** Absen manual tanpa GPS (ABH/pengawas): catatan baru atau melengkapi jam keluar; alasan wajib. */
+  absenManual(input: AbsenManualInput): Promise<void>
   /** Teks QR absensi SPBU aktif (ABH/pengawas); `baru` mengganti token sehingga QR lama tidak berlaku. */
   absenQr(baru?: boolean): Promise<string>
   /** Foto yang akan terhapus pada cut-off tanggal 5 berikutnya (mode Supabase; lokal: kosong). */

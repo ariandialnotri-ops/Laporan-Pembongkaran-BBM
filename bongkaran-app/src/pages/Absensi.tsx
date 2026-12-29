@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarRange, Coffee, Crosshair, FileSpreadsheet, LoaderCircle, LogIn, LogOut, MapPin, RefreshCw, Save, ScanLine, Settings2, Trash2, Undo2, UserRound } from 'lucide-react'
+import { CalendarRange, Coffee, Crosshair, FileSpreadsheet, LoaderCircle, LogIn, LogOut, MapPin, PencilLine, RefreshCw, Save, ScanLine, Settings2, Trash2, Undo2, UserRound } from 'lucide-react'
 import { PetaAbsen, type PosisiGps } from '@/components/absen/peta-absen'
 import { Field } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
@@ -26,6 +26,7 @@ import {
   menitKerja,
   ketepatanMasuk,
   KATEGORI_MASUK,
+  ketManual,
   labelKetepatan,
   URUT_KATEGORI,
   type KategoriMasuk,
@@ -384,7 +385,7 @@ export function AbsensiMenu() {
               <b className="text-body-md text-on-surface">{p.nama}</b>
               <Pill tone={STATUS[st].tone}>{STATUS[st].label}</Pill>
             </span>
-            <Baris k="Jadwal hari ini" v={kodeInfo(kodeHariIni(p.id))?.label ?? 'Belum dijadwalkan'} />
+            <Baris k="Jadwal hari ini" v={kodeInfo((buka ?? selesaiHariIni)?.data.kode ?? kodeHariIni(p.id), jadwal?.data.kode)?.label ?? 'Belum dijadwalkan'} />
             {(buka ?? selesaiHariIni) && <RingkasAbsen d={(buka ?? selesaiHariIni)!.data} tanggal={(buka ?? selesaiHariIni)!.tanggal} kode={kodeHariIni(p.id)} defs={jadwal?.data.kode} />}
           </div>
         )}
@@ -432,6 +433,12 @@ export function AbsensiMenu() {
       </section>
 
       <div className="grid gap-space-sm sm:grid-cols-2">
+        {bolehAbsenkanLain(app.role) && (
+          <Link to="/absen/manual" className={cn(buttonVariants({ variant: 'glass', size: 'lg' }), 'justify-start')}>
+            <PencilLine aria-hidden="true" />
+            Isi absen manual
+          </Link>
+        )}
         {bolehRekap(app.role) && (
           <Link to="/absen/rekap" className={cn(buttonVariants({ variant: 'glass', size: 'lg' }), 'justify-start')}>
             <CalendarRange aria-hidden="true" />
@@ -629,7 +636,7 @@ export function AbsensiRekap() {
         <SectionHeader id="rekap-detail" title={filter ? `Detail · ${rekap.find((x) => x.p.id === filter)?.p.nama ?? ''}` : 'Detail harian'} action={filter ? <button type="button" className="text-body-sm font-semibold text-primary" onClick={() => setFilter('')}>Semua</button> : undefined} />
         <GlassCard level={2} className="flex flex-col divide-y divide-outline-variant/40 overflow-hidden">
           {detail.map((r) => {
-            const kode = jadwal?.data.roster[r.data.personilId]?.[String(Number(r.tanggal.slice(8)))]
+            const kode = r.data.kode ?? jadwal?.data.roster[r.data.personilId]?.[String(Number(r.tanggal.slice(8)))]
             const kt = ketepatanMasuk(r.data, kode, r.tanggal, jadwal?.data.kode)
             return (
               <div key={r.id} className="flex items-start gap-space-sm px-space-md py-space-sm">
@@ -638,14 +645,21 @@ export function AbsensiRekap() {
                     {formatTanggalIso(r.tanggal)} · {r.data.nama}
                   </span>
                   <span className="tabular text-body-sm text-on-surface-variant">
-                    {kodeInfo(kode)?.label ?? 'Tidak terjadwal'} · masuk {jamDari(r.data.masuk.at)}
+                    {kodeInfo(kode, jadwal?.data.kode)?.label ?? 'Tidak terjadwal'} · masuk {jamDari(r.data.masuk.at)}
                     {kt ? ` (${labelKetepatan(kt)})` : ''} · keluar {jamDari(r.data.keluar?.at)} · kerja {r.data.keluar ? labelMenit(menitKerja(r.data)) : '-'}
                     {r.data.istirahat.length ? ` · istirahat ${labelMenit(menitIstirahat(r.data))}` : ''}
                   </span>
-                  <span className="flex items-center gap-1 text-xs text-on-surface-variant">
-                    <MapPin aria-hidden="true" className="size-3" />
-                    {r.data.masuk.jarak} m · ±{r.data.masuk.akurasi} m{r.data.masuk.olehNama ? ` · oleh ${r.data.masuk.olehNama}` : ''}
-                  </span>
+                  {!r.data.masuk.manual && (
+                    <span className="flex items-center gap-1 text-xs text-on-surface-variant">
+                      <MapPin aria-hidden="true" className="size-3" />
+                      {r.data.masuk.jarak} m · ±{r.data.masuk.akurasi} m{r.data.masuk.olehNama ? ` · oleh ${r.data.masuk.olehNama}` : ''}
+                    </span>
+                  )}
+                  {ketManual(r.data) && (
+                    <span className="mt-1 self-start rounded-md bg-amber-50 px-2 py-0.5 text-xs text-amber-900">
+                      {ketManual(r.data)} · oleh {(r.data.masuk.manual ? r.data.masuk : r.data.keluar)?.olehNama || '-'}
+                    </span>
+                  )}
                 </span>
                 {bolehHapus && (
                   <Button variant="ghost" size="icon" aria-label={`Hapus absensi ${r.data.nama} ${r.tanggal}`} onClick={() => void hapus(r)}>

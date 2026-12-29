@@ -39,7 +39,7 @@ export const KODE_BAWAAN: KodeDefs = {
   '1g': j('07:00', '15:00'),
   '1h': j('07:00', '16:00'),
   '1i': j('08:00', '18:00'),
-  MS2: j('09:00', '17:00'),
+  MS2: j('09:00', '17:00', 'Middle (09.00 - 17.00)'),
   MS3: j('10:00', '18:00'),
   MS4: j('11:00', '19:00'),
   MS5: j('12:00', '20:00'),
@@ -72,7 +72,7 @@ export const KODE_BAWAAN: KodeDefs = {
 }
 
 /** Kode yang dapat dipilih saat mengubah sel secara manual (urutan ketuk). */
-export const KODE_MANUAL: KodeJadwal[] = ['I', 'II', 'III', 'N1', 'O', 'C', 'S']
+export const KODE_MANUAL: KodeJadwal[] = ['I', 'II', 'III', 'MS2', 'N1', 'O', 'C', 'S']
 
 export interface JadwalData {
   /** roster[personilId][tanggal 1-31] = kode */
@@ -111,7 +111,8 @@ export function kodeInfo(k: string | undefined, defs?: KodeDefs) {
   if (!k) return undefined
   const d = defKode(k, defs)
   const kelas = KELAS.find(([r]) => r.test(k))?.[1] ?? 'bg-slate-100 text-slate-800'
-  const label = !d ? `${k} (kode tidak dikenal)` : d.mulai ? `${k} · ${jamTitik(d.mulai)}-${jamTitik(d.selesai)}` : `${k} · ${d.ket}`
+  const nama = k === 'MS2' ? 'Middle (MS2)' : k
+  const label = !d ? `${k} (kode tidak dikenal)` : d.mulai ? `${nama} · ${jamTitik(d.mulai)}-${jamTitik(d.selesai)}` : `${k} · ${d.ket}`
   return { kode: k, label, kelas, kerja: !!d?.mulai }
 }
 

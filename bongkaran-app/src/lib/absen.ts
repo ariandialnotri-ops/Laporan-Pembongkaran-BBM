@@ -6,6 +6,7 @@
  * Di Supabase jam dicatat server dan QR/jarak diperiksa ulang oleh RPC bbm_absen. Token QR disimpan di tabel
  * privat (tidak terbaca anggota); teks QR hanya diberikan ke ABH/pengawas lewat RPC bbm_absen_qr. Personil
  * hanya dapat absen untuk dirinya sendiri (Personil.akunId = akun pemanggil), kecuali ABH/pengawas.
+ * ABH/pengawas juga dapat mengisi absen manual tanpa GPS (RPC bbm_absen_manual, alasan wajib, ditandai manual).
  */
 import type { Catatan } from '@/lib/catatan'
 import { todayIso } from '@/lib/date'
@@ -18,15 +19,20 @@ export const LABEL_ABSEN: Record<JenisAbsen, string> = { masuk: 'Absen masuk', i
 export interface TitikAbsen {
   /** Waktu absen (ISO, jam server di Supabase). */
   at: string
-  lat: number
-  lng: number
+  /** Lokasi GPS; kosong pada absen manual. */
+  lat?: number
+  lng?: number
   /** Akurasi GPS (m). */
-  akurasi: number
+  akurasi?: number
   /** Jarak ke titik absensi SPBU (m). */
-  jarak: number
+  jarak?: number
   /** Akun yang melakukan absen (bisa HP personil sendiri atau HP kepala shift). */
   oleh: string | null
   olehNama: string
+  /** Diisi manual oleh ABH/pengawas (tanpa GPS), dengan alasan dan waktu pencatatan. */
+  manual?: true
+  alasan?: string
+  dicatat?: string
 }
 
 export interface AbsenData {
@@ -36,6 +42,8 @@ export interface AbsenData {
   masuk: TitikAbsen
   istirahat: { mulai: TitikAbsen; selesai?: TitikAbsen }[]
   keluar?: TitikAbsen
+  /** Kode jadwal yang dipilih saat absen manual (mis. MS2 = Middle); mengalahkan jadwal bulanan. */
+  kode?: KodeJadwal
 }
 export type AbsenRecord = Catatan<AbsenData>
 
@@ -117,6 +125,51 @@ export function prosesAbsen(recs: AbsenRecord[], p: Personil, jenis: JenisAbsen,
   return { ...buka, data: d, updatedAt: t }
 }
 
+/** Absen manual oleh ABH/pengawas: catatan baru, atau melengkapi jam keluar catatan yang belum keluar. */
+export interface AbsenManualInput {
+  personilId: string
+  tanggal: string
+  /** ISO; diabaikan bila catatan tanggal itu sudah ada. */
+  masuk: string | null
+  keluar: string | null
+  kode?: KodeJadwal
+  alasan: string
+}
+
+/** Waktu ISO dari tanggal + jam "HH:MM"; `setelah` (ISO): digeser ke keesokan hari bila tidak lebih lambat. */
+export function isoJam(tanggal: string, jam: string, setelah?: string | null) {
+  const t = new Date(`${tanggal}T${jam}:00`)
+  if (setelah && t.getTime() <= Date.parse(setelah)) t.setDate(t.getDate() + 1)
+  return t.toISOString()
+}
+
+/** Terapkan absen manual (mode lokal; aturan sama dengan RPC bbm_absen_manual). */
+export function prosesAbsenManual(recs: AbsenRecord[], p: Personil, x: AbsenManualInput, olehNama: string, now = new Date()): AbsenRecord {
+  const t = now.getTime()
+  const alasan = x.alasan.trim()
+  if (x.tanggal > todayIso(now)) throw new Error('Tanggal absen manual tidak boleh lewat dari hari ini')
+  if (alasan.length < 5) throw new Error('Isi alasan absen manual (5 sampai 300 huruf)')
+  const titik = (at: string): TitikAbsen => ({ at, manual: true, alasan, dicatat: now.toISOString(), oleh: null, olehNama })
+  const lama = recs.find((r) => r.id === idAbsen(x.tanggal, p.id))
+  if (lama?.data.keluar) throw new Error(`Absensi ${p.nama} tanggal ini sudah lengkap. Hapus dulu di Rekap absensi bila salah.`)
+  if (lama && !x.keluar) throw new Error(`${p.nama} sudah absen masuk. Isi jam keluar untuk melengkapi.`)
+  if (!lama && !x.masuk) throw new Error('Isi jam masuk')
+  if (!lama && Date.parse(x.masuk!) > t) throw new Error('Jam masuk tidak sesuai tanggal atau belum terjadi')
+  const d: AbsenData = lama
+    ? { ...lama.data, istirahat: lama.data.istirahat.map((i) => ({ ...i })) }
+    : { personilId: p.id, nama: p.nama, jabatan: p.jabatan, masuk: titik(x.masuk!), istirahat: [], ...(x.kode ? { kode: x.kode } : {}) }
+  if (x.keluar) {
+    const k = Date.parse(x.keluar)
+    const m = Date.parse(d.masuk.at)
+    if (k <= m || k > m + JAM_TERBUKA * 3600_000 || k > t) throw new Error('Jam keluar harus setelah jam masuk (maksimal 20 jam) dan sudah terjadi')
+    const i = d.istirahat.at(-1)
+    if (i && k < Date.parse(i.selesai?.at ?? i.mulai.at)) throw new Error('Jam keluar harus setelah jam istirahat terakhir')
+    if (i && !i.selesai) i.selesai = titik(x.keluar)
+    d.keluar = titik(x.keluar)
+  }
+  return { id: idAbsen(x.tanggal, p.id), tanggal: x.tanggal, shift: 0, data: d, createdAt: lama?.createdAt ?? t, updatedAt: t, createdBy: lama?.createdBy ?? null }
+}
+
 const menit = (a: string, b: string) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000))
 /** Total menit istirahat (istirahat berjalan dihitung sampai `now`). */
 export const menitIstirahat = (d: AbsenData, now = new Date()) => d.istirahat.reduce((n, x) => n + menit(x.mulai.at, x.selesai?.at ?? now.toISOString()), 0)
@@ -153,8 +206,8 @@ export const isSecurity = (jabatan: string | undefined) => /security|satpam/i.te
  * (kode di luar itu atau tanpa jadwal: yang terdekat dengan jam masuk). null = tidak terjadwal.
  */
 export function jamAcuan(d: AbsenData, kode: KodeJadwal | undefined, tanggal: string, defs?: KodeDefs): Date | null {
-  const mulai = defKode(kode, defs)?.mulai
-  if (isSecurity(d.jabatan) && !(mulai && JAM_SECURITY.includes(mulai))) {
+  const mulai = defKode(d.kode ?? kode, defs)?.mulai
+  if (!(d.kode && mulai) && isSecurity(d.jabatan) && !(mulai && JAM_SECURITY.includes(mulai))) {
     const masuk = Date.parse(d.masuk.at)
     const besok = todayIso(new Date(new Date(`${tanggal}T00:00:00`).getTime() + 86400000))
     const calon = [`${tanggal}T06:00:00`, `${tanggal}T18:00:00`, `${besok}T06:00:00`].map((x) => new Date(x))
@@ -187,3 +240,12 @@ export function labelKetepatan(k: NonNullable<ReturnType<typeof ketepatanMasuk>>
 
 /** Tanggal absen masuk = tanggal perangkat saat ini. */
 export const tanggalAbsen = (now = new Date()) => todayIso(now)
+
+/** Keterangan absen manual, mis. "Masuk & keluar manual: HP rusak"; kosong bila seluruhnya lewat GPS. */
+export function ketManual(d: AbsenData) {
+  const m = d.masuk.manual
+  const k = d.keluar?.manual
+  if (!m && !k) return ''
+  const a = [...new Set([m && d.masuk.alasan, k && d.keluar?.alasan].filter(Boolean))].join('; ')
+  return `${m && k ? 'Masuk & keluar' : m ? 'Masuk' : 'Keluar'} manual: ${a}`
+}

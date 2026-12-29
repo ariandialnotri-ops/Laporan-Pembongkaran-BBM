@@ -69,6 +69,8 @@ export interface QqData {
   kuantitas: QqKuantitas[]
   catatan: string
   foto?: Partial<Record<QqFotoKey, Photo[]>>
+  /** Produk pada foto pengembalian minyak (id foto → produk); catatan lama: satu foto untuk semua produk. */
+  fotoProduk?: Record<string, string>
   /** Tanda tangan petugas uji & security (saksi pengembalian minyak). */
   ttd?: TtdUji
   /** Diisi saat uji diselesaikan (semua baris & foto lengkap). */
