@@ -400,8 +400,8 @@ Semua kartu putih padat, ikon + judul di dalam kartu. Urutan **wajib** (HP, satu
 - Ringkasan pump test + tombol **Selesaikan uji** (ditolak bila ada baris belum disimpan / foto belum ada). Riwayat + DateFilter.
 
 ### 9.8 Uji Kualitas Pasca Penerimaan
-- Penjelasan singkat (**wajib** setiap penerimaan, jam uji diatur petugas). **Belum diuji**: baris bongkaran (produk, nopol, tanggal, selesai bongkar, pill "Wajib diuji" merah).
-- Ketuk → sheet: tanggal & jam uji (harus setelah bongkar selesai), density, suhu, tangga (D15 tangki, D15 depot, D15 saat bongkar, selisih), petugas, catatan, Simpan uji.
+- Penjelasan singkat (**wajib** setiap penerimaan, boleh langsung setelah bongkar). **Belum diuji**: baris bongkaran (produk, nopol, tanggal, selesai bongkar, pill "Wajib diuji" merah).
+- Ketuk → sheet: waktu uji (otomatis saat dikirim, tidak bisa diketik), density, suhu, tangga (D15 tangki, D15 depot, D15 saat bongkar, selisih), petugas, catatan, Simpan uji.
 - **Sudah diuji**: daftar hasil + pill Sesuai/Tidak sesuai.
 
 ### 9.9 APAR & APAB
@@ -573,7 +573,7 @@ Semua laporan yang punya alur pengajuan/tindak lanjut memakai stepper vertikal y
 ### 9.14o Kualitas Pasca Penerimaan: kartu dropdown berlogo, uji terlewat tetap bisa
 - Satu kartu dropdown per produk dengan `LogoProduk` (sama seperti Tracking LO), lencana jumlah belum diuji, status (n terlewat / belum diuji / lengkap) dan panah; isi dibuka-tutup dengan animasi grid-rows. Produk yang punya penerimaan belum diuji terbuka otomatis.
 - Isi kartu: uji terakhir, daftar penerimaan belum diuji (tombol "Uji sekarang" untuk yang terlewat), 3 penerimaan terakhir yang sudah diuji.
-- Daftar = penerimaan 7 hari terakhir **ditambah semua penerimaan yang belum diuji berapa pun umurnya**, sehingga penerimaan terlewat tidak hilang dan tetap dapat diuji. Form uji menampilkan catatan "uji terlambat"; tanggal & jam uji tetap diisi sesuai pelaksanaan.
+- Daftar = penerimaan 7 hari terakhir **ditambah semua penerimaan yang belum diuji berapa pun umurnya**, sehingga penerimaan terlewat tidak hilang dan tetap dapat diuji. Form uji menampilkan catatan "uji terlambat"; tanggal & jam uji dicatat otomatis saat hasil dikirim.
 
 ### 9.14p Closing bongkaran, Simpan sementara, bagikan hasil density
 - **Closing** (`sudahClosing`, `TTD_CLOSING` di `sop.ts`): laporan selesai/anomali baru berstatus Closing setelah ditandatangani **pengawas dan ABH**. Sebelum itu: Finish menampilkan "Belum closing" + banner; Tracking LO tetap **Delivered** (Closed hanya setelah closing); Riwayat Bongkaran "Selesai · belum closing" / "Menunggu TTD pengawas & ABH". Slot TTD closing hanya dapat diisi pengawas/ABH (UI `bolehTtd`, database `bbm_reports_kunci`: hanya slot yang belum ditandatangani, hanya peran abh/pengawas). **Export BA tetap tersedia sebelum closing** (mis. kepala shift). Berlaku di semua tampilan: Berita Acara ("Selesai · belum closing" / "Closing"), footer form ("menunggu TTD pengawas & ABH" / "Closing, data terkunci"), Dashboard LO (Closed = "TTD pengawas & ABH"), notifikasi daftar Riwayat (jumlah laporan menunggu TTD). Ringkasan tanpa catatan `ttdKurang` **tidak** dianggap closing.

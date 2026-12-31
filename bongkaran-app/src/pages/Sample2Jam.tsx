@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { BellRing, ChevronDown, ChevronRight, CircleCheck, Clock, FlaskConical, LoaderCircle, Send, TriangleAlert, Truck } from 'lucide-react'
 import { Field, Ladder } from '@/components/bongkaran/form-bits'
@@ -19,10 +19,10 @@ import { evaluateAll, labelDurasi, normalizeReport, PRODUK_OPTIONS, summarize, t
 import { cn } from '@/lib/utils'
 import { cekDensity, tidakWajar } from '@/lib/verifikasi'
 
-/** Jam sekarang (di luar render). */
-const jamSekarang = () => {
+/** Tanggal & jam sekarang (di luar render). */
+const waktuSekarang = () => {
   const d = new Date()
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return { tanggal: todayIso(d), jam: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 }
 
 
@@ -71,8 +71,8 @@ export function Sample2Jam() {
   return (
     <div className="flex flex-col gap-space-md">
       <InfoHalaman judul="Kualitas Pasca Penerimaan">
-        <p><b className="text-on-surface">Wajib</b> untuk setiap penerimaan BBM: setelah bongkar selesai, ambil sampel dari tangki pendam dan ukur density. Jam uji diatur petugas.</p>
-        <p>Tidak ada batas waktu pengisian. Aplikasi menampilkan berapa lama setelah bongkar selesai uji dilakukan.</p>
+        <p><b className="text-on-surface">Wajib</b> untuk setiap penerimaan BBM: setelah bongkar selesai, ambil sampel dari tangki pendam dan ukur density. Boleh langsung setelah bongkar selesai.</p>
+        <p>Tanggal dan jam uji dicatat otomatis saat hasil dikirim, jadi kirim segera setelah mengukur.</p>
       </InfoHalaman>
       <div className={cn('animate-entrance-1 flex items-center gap-space-sm rounded-xl p-space-sm', belumTotal ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-emerald-50 ring-1 ring-emerald-200')}>
         <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', belumTotal ? 'bg-amber-400 text-amber-950' : 'bg-emerald-600 text-white')}>
@@ -194,8 +194,7 @@ export function Sample2JamForm() {
   const { id = '' } = useParams()
   const r = app.reports.find((x) => x.id === id)
   const [s, setS] = useState<Sample>(() => ({
-    tanggal: todayIso(),
-    jam: jamSekarang(),
+    ...waktuSekarang(),
     densityObs: '',
     suhu: '',
     petugas: app.displayName === 'Mode lokal' ? app.settings.namaPetugasDefault : app.displayName,
@@ -204,6 +203,12 @@ export function Sample2JamForm() {
   }))
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // Jam uji tidak diketik: mengikuti jam sekarang dan dikunci saat hasil dikirim.
+  useEffect(() => {
+    if (saving) return
+    const t = setInterval(() => setS((x) => ({ ...x, ...waktuSekarang() })), 5000)
+    return () => clearInterval(t)
+  }, [saving])
   const verif = useVerifikasi()
   const pic = usePic()
   const guard = useLeaveGuard({ active: true, title: 'Keluar dari uji pasca penerimaan?', detail: 'Hasil uji yang belum dikirim akan hilang.' })
@@ -225,17 +230,18 @@ export function Sample2JamForm() {
   const sbUji = selesaiBongkar(r)
   const tUji = s.tanggal && s.jam ? new Date(`${s.tanggal}T${s.jam}:00`).getTime() : NaN
   const tSelesai = sbUji.jam ? new Date(`${sbUji.tanggal}T${sbUji.jam}:00`).getTime() : NaN
-  const jedaUji = Number.isFinite(tUji) && Number.isFinite(tSelesai) && tUji >= tSelesai ? Math.round((tUji - tSelesai) / 60000) : null
+  const jeda = (sampai: number) => (Number.isFinite(sampai) && Number.isFinite(tSelesai) && sampai >= tSelesai ? Math.round((sampai - tSelesai) / 60000) : null)
+  const jedaUji = jeda(tUji)
 
   const kirim = async () => {
-    if (!s.tanggal || !s.jam) return setError('Isi tanggal dan jam uji.')
-    const selesai = selesaiBongkar(r)
-    if (`${s.tanggal} ${s.jam}` < `${selesai.tanggal} ${selesai.jam}`) return setError(`Jam uji harus setelah bongkar selesai (${formatTanggalIso(selesai.tanggal)} ${selesai.jam}).`)
     if (normalizeDensity(s.densityObs) === null || !s.suhu.trim()) return setError('Isi density dan suhu sampel.')
     const tidak = tidakWajar(r.produk, s.densityObs, s.suhu)
     if (tidak.length) return setError(tidak.join(' '))
     if (!d15) return setError('Density atau suhu di luar jangkauan tabel ASTM 53.')
     if (!s.petugas.trim()) return setError('Isi nama petugas.')
+    const w = waktuSekarang()
+    const jedaKirim = jeda(new Date(`${w.tanggal}T${w.jam}:00`).getTime())
+    setS((x) => ({ ...x, ...w }))
     setSaving(true)
     try {
       const raw = await app.backend.getReport(r.id)
@@ -251,7 +257,7 @@ export function Sample2JamForm() {
       })
       const verifikasi = cek.length ? await verif.minta([...new Set(cek)]) : undefined
       if (verifikasi === null) return setSaving(false)
-      const next = { ...report, updatedAt: stamp(), data: { ...report.data, sample2Jam: { ...s, savedAt: new Date(stamp()).toISOString(), pic: pic(), verifikasi } } }
+      const next = { ...report, updatedAt: stamp(), data: { ...report.data, sample2Jam: { ...s, ...w, savedAt: new Date(stamp()).toISOString(), pic: pic(), verifikasi } } }
       const summary = summarize(next, evaluateAll(next, app.rules))
       await app.backend.saveReport(next, summary)
       app.upsertSummary(summary)
@@ -261,8 +267,8 @@ export function Sample2JamForm() {
         detail: `${r.nopol || 'MT'}, bongkar ${formatTanggalIso(r.tanggal)}`,
         peringatan: ok === false ? `Selisih Density std. 15 °C di luar toleransi ${formatDensity(app.rules.densityTolerance)}.` : undefined,
         baris: [
-          ['Waktu uji', `${formatTanggalIso(s.tanggal)} ${s.jam}`],
-          ['Setelah bongkar selesai', jedaUji !== null ? labelDurasi(jedaUji) : '-'],
+          ['Waktu uji', `${formatTanggalIso(w.tanggal)} ${w.jam}`],
+          ['Setelah bongkar selesai', jedaKirim !== null ? labelDurasi(jedaKirim) : '-'],
           ['Density std. 15 °C', formatDensity(d15.value)],
           ['Density std. 15 °C dokumen depot', r.d15Depot !== null ? formatDensity(r.d15Depot) : '-'],
           ['Selisih vs depot', selisih !== null ? formatDensitySigned(selisih) : '-'],
@@ -289,23 +295,22 @@ export function Sample2JamForm() {
           {r.produk}, <span className="tabular">{r.nopol || 'MT'}</span>
         </h2>
         <span className="text-body-sm text-on-surface-variant">
-          Bongkar {formatTanggalIso(r.tanggal)}, selesai {r.jamSelesai || '-'}. Atur tanggal dan jam uji sesuai pelaksanaan.
+          Bongkar {formatTanggalIso(r.tanggal)}, selesai {r.jamSelesai || '-'}
         </span>
-        {jedaUji !== null && (
-          <span role="note" className="flex items-start gap-2 rounded-md bg-surface-container-low px-space-sm py-space-xs text-body-sm text-on-surface">
-            <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            Uji {labelDurasi(jedaUji)} setelah bongkar selesai.
+        <div role="note" className="flex items-center gap-space-sm rounded-md bg-surface-container-low p-space-sm">
+          <Clock aria-hidden="true" className="size-5 shrink-0 text-primary" />
+          <span className="flex min-w-0 flex-col">
+            <span id="smp-waktu" className="tabular text-body-md font-bold text-on-surface">
+              Waktu uji {formatTanggalIso(s.tanggal)}, {s.jam}
+            </span>
+            <span className="text-body-sm text-on-surface-variant">
+              Dicatat otomatis saat dikirim{jedaUji !== null ? ` · ${labelDurasi(jedaUji)} setelah bongkar selesai` : ''}
+            </span>
           </span>
-        )}
+        </div>
       </GlassCard>
       <GlassCard level={2} className="animate-entrance-2 flex flex-col gap-space-md p-space-md">
         <div className="grid grid-cols-2 gap-space-sm">
-          <Field label="Tanggal uji" htmlFor="smp-tgl">
-            <Input id="smp-tgl" type="date" value={s.tanggal} onChange={(e) => set({ tanggal: e.target.value })} />
-          </Field>
-          <Field label="Jam uji" htmlFor="smp-jam">
-            <Input id="smp-jam" type="time" value={s.jam} onChange={(e) => set({ jam: e.target.value })} />
-          </Field>
           <Field label="Density" htmlFor="smp-d" hint="Contoh: 0,7450 (4 desimal)">
             <Input id="smp-d" numeric inputMode="decimal" value={s.densityObs} onChange={(e) => set({ densityObs: e.target.value })} />
           </Field>

@@ -165,7 +165,7 @@ export interface ReportData {
   ttd: Partial<Record<SignerKey, Signature>>
   /** Persetujuan BA oleh pengawas & ABH (halaman Persetujuan BA) dan riwayat pengembalian ke kepala shift. */
   persetujuan?: PersetujuanBa
-  /** Uji kualitas pasca penerimaan: sampel tangki pendam setelah bongkar selesai (jam diatur petugas). */
+  /** Uji kualitas pasca penerimaan: sampel tangki pendam setelah bongkar selesai (jam dicatat otomatis saat dikirim). */
   sample2Jam?: Sample2Jam | null
   noBA: string
   namaPetugas: string
@@ -259,9 +259,6 @@ export interface Sample2Jam {
   pic?: Pic
   verifikasi?: Verifikasi
 }
-
-/** Jeda minimal antara bongkar selesai dan pengambilan sampel tangki pendam. */
-export const SAMPLE_JEDA_MENIT = 120
 
 export interface Sample2JamResult {
   d15: Density15 | null
