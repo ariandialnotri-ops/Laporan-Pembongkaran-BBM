@@ -142,10 +142,21 @@ export function voucherPdf(v: VoucherPdfInput): Blob {
     doc.setFont('helvetica', 'normal')
     doc.text(doc.splitTextToSize(`${b.uraian} · ${b.coa} · ${rp(b.jumlah)} · pengaju ${b.pengaju} · realisasi ${ddmmyyyy(b.tanggalRealisasi)}`, LEBAR) as string[], KIRI, ly)
     ly += 24
-    const foto = [...b.struk.map((p) => ({ p, label: 'Struk / nota pembelian' })), ...b.barang.map((p) => ({ p, label: 'Barang yang dibeli' }))].filter((f) => v.fotoData[f.p.id] || f.p.dataUrl).slice(0, 6)
+    const foto = [...b.struk.map((p) => ({ p, label: 'Struk / nota pembelian' })), ...b.barang.map((p) => ({ p, label: 'Barang yang dibeli' }))].filter((f) => v.fotoData[f.p.id] || f.p.dataUrl)
     const kw = (LEBAR - 12) / 2
     const kh = 220
-    foto.forEach((f, k) => {
+    // Empat foto per halaman; tanda tangan di halaman terakhir pengajuan ini.
+    const PER_HAL = 4
+    foto.forEach((f, n) => {
+      const k = n % PER_HAL
+      if (n && k === 0) {
+        doc.addPage()
+        ly = 50
+        doc.setFont('helvetica', 'bold')
+        doc.text(`LAMPIRAN ${i + 1} · ${b.no} (lanjutan)`, KIRI, ly)
+        doc.setFont('helvetica', 'normal')
+        ly += 16
+      }
       const cx = KIRI + (k % 2) * (kw + 12)
       const cy = ly + Math.floor(k / 2) * (kh + 26)
       const src = v.fotoData[f.p.id] || f.p.dataUrl || ''
@@ -165,7 +176,7 @@ export function voucherPdf(v: VoucherPdfInput): Blob {
     })
     if (!foto.length) doc.text('Tidak ada foto terlampir.', KIRI, ly + 10)
     // E-sign realisasi item ini: dibayar (Admin/Cashier) & diterima (penerima dana).
-    const ttdY = ly + Math.max(1, Math.ceil(foto.length / 2)) * (kh + 26) + 10
+    const ttdY = ly + Math.max(1, Math.ceil((foto.length - Math.floor(Math.max(0, foto.length - 1) / PER_HAL) * PER_HAL) / 2)) * (kh + 26) + 10
     ;[
       ['Dibayar', b.ttd?.kasir],
       ['Diterima', b.ttd?.penerima],

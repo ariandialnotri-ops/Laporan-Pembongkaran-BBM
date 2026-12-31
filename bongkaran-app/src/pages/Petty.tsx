@@ -27,7 +27,8 @@ import { useApp } from '@/lib/app-state'
 import { COA, coaByNo } from '@/lib/coa'
 import { formatBulanTahun, formatTanggalIso, todayIso } from '@/lib/date'
 import { parseAngka } from '@/lib/format'
-import { compressImage, genId } from '@/lib/image'
+import { genId } from '@/lib/image'
+import { MAKS_FOTO_PETTY, useFotoList } from '@/lib/use-foto-list'
 import { BATAS_ABH, itemPetty, perluAbh, ringkasItem, type ItemPetty, KATEGORI_PETTY, kategoriPetty, bolehLihatAnggaran, bolehLihatNominal, bolehLihatPetty, bolehRealisasi, coaPetty, JENIS_PETTY, jenisPetty, labelStatus, namaModulPetty, nomorPetty, PERAN_PENGAJU, perluSettlement, pettyId, rekapCoa, rupiah, voucherBulan, voucherRentang, type JenisPetty, type PettyRecord, type Settlement, type StatusPetty, type Tanda } from '@/lib/petty'
 import type { Photo } from '@/lib/sop'
 import { useKeTerkirim } from '@/lib/terkirim'
@@ -282,9 +283,9 @@ export function PengajuanPettyForm() {
   const [baris, setBaris] = useState<BarisItem[]>(() => [barisKosong()])
   const [vendor, setVendor] = useState('')
   const [alasan, setAlasan] = useState('')
-  const [lampiran, setLampiran] = useState<FotoLokal[]>([])
-  const [busy, setBusy] = useState<'foto' | 'kirim' | null>(null)
+  const [busy, setBusy] = useState<'kirim' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const lampiran = useFotoList(setError)
   const guard = useLeaveGuard({ active: true, title: 'Keluar dari pengajuan?', detail: 'Pengajuan yang belum dikirim akan hilang.' })
   if (!app.loaded) return <Loading />
   if (!PERAN_PENGAJU.includes(app.role)) return <GlassCard className="p-space-md">Pengajuan anggaran dibuat oleh seluruh personil SPBU. ABH memberi persetujuan akhir.</GlassCard>
@@ -306,13 +307,13 @@ export function PengajuanPettyForm() {
       if (it.harga <= 0) return setError(`Isi harga satuan${no}.`)
     }
     if (alasan.trim().length < 5) return setError(reimburse ? 'Isi keperluan pembelian yang di-reimburse.' : 'Isi keperluan / alasan pengadaan.')
-    if (reimburse && !lampiran.length) return setError('Reimburse wajib melampirkan foto nota / kuitansi pembayaran.')
+    if (reimburse && !lampiran.fotos.length) return setError('Reimburse wajib melampirkan foto nota / kuitansi pembayaran.')
     setBusy('kirim')
     try {
       const id = pettyId()
       const tanggal = todayIso()
       const foto: Photo[] = []
-      for (const [i, f] of lampiran.entries()) foto.push(await app.backend.uploadPhoto(`petty-${id}`, f.blob, `lampiran-${i + 1}.jpg`))
+      for (const [i, f] of lampiran.fotos.entries()) foto.push(await app.backend.uploadPhoto(`petty-${id}`, f.blob, `lampiran-${i + 1}.jpg`))
       const bulanIni = await app.backend.listPetty(`${tanggal.slice(0, 7)}-01`, akhirBulan(tanggal.slice(0, 7)))
       const base: PettyRecord = {
         id,
@@ -347,7 +348,7 @@ export function PengajuanPettyForm() {
         }
       }
       guard.bypass()
-      lampiran.forEach((f) => URL.revokeObjectURL(f.url))
+      lampiran.fotos.forEach((f) => URL.revokeObjectURL(f.url))
       keTerkirim({
         judul: `Pengajuan ${rec!.no} terkirim`,
         detail: `Status: ${rec!.status}. Akun COA dipilih Admin/Cashier saat realisasi.`,
@@ -440,38 +441,17 @@ export function PengajuanPettyForm() {
         <FotoWajib
           label={reimburse ? 'Nota / kuitansi pembayaran' : 'Lampiran'}
           hint={reimburse ? 'Nota pembelian atau kuitansi jasa yang sudah Anda bayar (nominal & tanggal terbaca).' : 'Foto penawaran, contoh barang, atau kerusakan yang akan diperbaiki.'}
-          fotos={lampiran}
-          busy={busy === 'foto'}
+          fotos={lampiran.fotos}
+          busy={lampiran.busy}
           disabled={busy === 'kirim'}
           wajib={reimburse}
           kamera={false}
-          onAdd={(files) => {
-            setBusy('foto')
-            void (async () => {
-              try {
-                const baru: FotoLokal[] = []
-                for (const f of files.slice(0, 3 - lampiran.length)) {
-                  const blob = await compressImage(f)
-                  baru.push({ id: genId('f'), blob, url: URL.createObjectURL(blob) })
-                }
-                setLampiran((x) => [...x, ...baru].slice(0, 3))
-              } catch (e) {
-                setError(`Gagal memproses foto: ${pesan(e)}`)
-              } finally {
-                setBusy(null)
-              }
-            })()
-          }}
-          onRemove={(fid) =>
-            setLampiran((x) => {
-              const t = x.find((f) => f.id === fid)
-              if (t) URL.revokeObjectURL(t.url)
-              return x.filter((f) => f.id !== fid)
-            })
-          }
+          maks={MAKS_FOTO_PETTY}
+          onAdd={(files) => void lampiran.tambah(files)}
+          onRemove={lampiran.hapus}
         />
         <ErrorBox text={error} />
-        <Button size="lg" disabled={busy !== null} onClick={() => void kirim()}>
+        <Button size="lg" disabled={busy !== null || lampiran.busy} onClick={() => void kirim()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           {busy === 'kirim' ? 'Mengirim…' : 'Kirim pengajuan'}
         </Button>
@@ -1022,14 +1002,14 @@ export function RealisasiPettyForm() {
   const [tanggal, setTanggal] = useState(todayIso())
   const [nominal, setNominal] = useState<string | null>(null)
   const [catatan, setCatatan] = useState('')
-  const [nota, setNota] = useState<FotoLokal[]>([])
   const [coa, setCoa] = useState<string | null>(null)
   // E-sign realisasi: Admin/Cashier yang membayar (wajib) & penerima dana (opsional).
   const [ttdKasir, setTtdKasir] = useState('')
   const [ttdPenerima, setTtdPenerima] = useState('')
   const [namaPenerima, setNamaPenerima] = useState<string | null>(null)
-  const [busy, setBusy] = useState<'foto' | 'kirim' | null>(null)
+  const [busy, setBusy] = useState<'kirim' | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const nota = useFotoList(setErr)
   const guard = useLeaveGuard({ active: true, title: 'Keluar dari realisasi?', detail: 'Realisasi dan foto nota yang belum disimpan akan hilang.' })
   if (loading) return <Loading />
   if (!bolehRealisasi(app.role)) return <GlassCard className="p-space-md">Realisasi petty cash dicatat oleh Admin/Cashier.</GlassCard>
@@ -1062,11 +1042,11 @@ export function RealisasiPettyForm() {
     if (!ttdKasir) return setErr('Tanda tangan Admin/Cashier (e-sign) wajib.')
     if (n <= 0) return setErr(reimburse ? 'Isi nominal yang dibayarkan.' : 'Isi nominal realisasi.')
     // Reimburse: nota sudah dilampirkan pengaju; bukti bayar opsional.
-    if (!reimburse && !st && !nota.length) return setErr('Foto nota/kuitansi wajib (pengaju belum membuat Settlement).')
+    if (!reimburse && !st && !nota.fotos.length) return setErr('Foto nota/kuitansi wajib (pengaju belum membuat Settlement).')
     setBusy('kirim')
     try {
       const foto: Photo[] = []
-      for (const [i, f] of nota.entries()) foto.push(await app.backend.uploadPhoto(`petty-${rec.id}`, f.blob, `nota-${i + 1}.jpg`))
+      for (const [i, f] of nota.fotos.entries()) foto.push(await app.backend.uploadPhoto(`petty-${rec.id}`, f.blob, `nota-${i + 1}.jpg`))
       const realisasi = {
         tanggal,
         nominal: n,
@@ -1080,7 +1060,7 @@ export function RealisasiPettyForm() {
       }
       await app.backend.savePetty({ ...rec, data: { ...rec.data, realisasi } }, false)
       guard.bypass()
-      nota.forEach((f) => URL.revokeObjectURL(f.url))
+      nota.fotos.forEach((f) => URL.revokeObjectURL(f.url))
       keTerkirim({
         judul: reimburse ? `Reimburse ${rec.no} dibayar` : `Realisasi ${rec.no} tersimpan`,
         detail: `${rec.data.uraian} · ${akun.activity} · voucher ${Number(tanggal.slice(8))}/COCO/${tanggal.slice(5, 7)}/${tanggal.slice(0, 4)}`,
@@ -1150,35 +1130,13 @@ export function RealisasiPettyForm() {
           label={reimburse ? 'Bukti pembayaran ke pengaju' : st ? 'Nota tambahan (opsional)' : 'Foto nota / kuitansi'}
           hint={reimburse ? 'Bukti transfer / tanda terima uang reimburse (opsional).' : st ? 'Struk & foto barang sudah dilampirkan pengaju lewat Settlement.' : 'Nota pembelian atau kuitansi jasa terbaca (nominal & tanggal).'}
           wajib={!reimburse && !st}
-          fotos={nota}
-          busy={busy === 'foto'}
+          fotos={nota.fotos}
+          busy={nota.busy}
           disabled={busy === 'kirim'}
           kamera={false}
-          onAdd={(files) => {
-            setBusy('foto')
-            void (async () => {
-              try {
-                const baru: FotoLokal[] = []
-                for (const f of files.slice(0, 3 - nota.length)) {
-                  const blob = await compressImage(f)
-                  baru.push({ id: genId('f'), blob, url: URL.createObjectURL(blob) })
-                }
-                setNota((x) => [...x, ...baru].slice(0, 3))
-                setErr(null)
-              } catch (e) {
-                setErr(`Gagal memproses foto: ${pesan(e)}`)
-              } finally {
-                setBusy(null)
-              }
-            })()
-          }}
-          onRemove={(fid) =>
-            setNota((x) => {
-              const t = x.find((f) => f.id === fid)
-              if (t) URL.revokeObjectURL(t.url)
-              return x.filter((f) => f.id !== fid)
-            })
-          }
+          maks={MAKS_FOTO_PETTY}
+          onAdd={(files) => void nota.tambah(files)}
+          onRemove={nota.hapus}
         />
         <Field label="Catatan (opsional)" htmlFor="rl-cat">
           <Input id="rl-cat" autoComplete="off" value={catatan} onChange={(e) => setCatatan(e.target.value)} />
@@ -1197,7 +1155,7 @@ export function RealisasiPettyForm() {
           </Field>
         </div>
         <ErrorBox text={err} />
-        <Button size="lg" disabled={busy !== null} onClick={() => void simpan()}>
+        <Button size="lg" disabled={busy !== null || nota.busy} onClick={() => void simpan()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <HandCoins aria-hidden="true" />}
           {busy === 'kirim' ? 'Menyimpan…' : 'Simpan realisasi'}
         </Button>
@@ -1205,32 +1163,6 @@ export function RealisasiPettyForm() {
       {guard.dialog}
     </div>
   )
-}
-
-/** Unggah foto (maks. 3) untuk form settlement. */
-function useFotoList() {
-  const [fotos, setFotos] = useState<FotoLokal[]>([])
-  const [busy, setBusy] = useState(false)
-  const tambah = async (files: File[]) => {
-    setBusy(true)
-    try {
-      const baru: FotoLokal[] = []
-      for (const f of files.slice(0, 3 - fotos.length)) {
-        const blob = await compressImage(f)
-        baru.push({ id: genId('f'), blob, url: URL.createObjectURL(blob) })
-      }
-      setFotos((x) => [...x, ...baru].slice(0, 3))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const hapus = (fid: string) =>
-    setFotos((x) => {
-      const t = x.find((f) => f.id === fid)
-      if (t) URL.revokeObjectURL(t.url)
-      return x.filter((f) => f.id !== fid)
-    })
-  return { fotos, busy, tambah, hapus }
 }
 
 /**
@@ -1246,10 +1178,10 @@ export function SettlementPetty() {
   const [tanggal, setTanggal] = useState(todayIso())
   const [nominal, setNominal] = useState<string | null>(null)
   const [catatan, setCatatan] = useState('')
-  const struk = useFotoList()
-  const barang = useFotoList()
   const [kirim, setKirim] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const struk = useFotoList(setErr)
+  const barang = useFotoList(setErr)
   const guard = useLeaveGuard({ active: true, title: 'Keluar dari settlement?', detail: 'Foto struk dan barang yang belum dikirim akan hilang.' })
   if (loading) return <Loading />
   if (!rec) return <GlassCard className="p-space-md">{error ?? 'Pengajuan tidak ditemukan.'}</GlassCard>
@@ -1321,8 +1253,8 @@ export function SettlementPetty() {
           </Field>
         </div>
         {n > rec.total && <span className="text-body-sm font-semibold text-error">Melebihi pengajuan sebesar {rupiah(n - rec.total)}.</span>}
-        <FotoWajib label="Foto struk / nota pembelian" hint="Struk atau nota terbaca: toko, tanggal, barang, dan nominal." fotos={struk.fotos} busy={struk.busy} disabled={kirim} onAdd={(f) => void struk.tambah(f)} onRemove={struk.hapus} />
-        <FotoWajib label="Foto barang yang dibeli" hint="Barang/jasa yang dibeli, terlihat jelas." fotos={barang.fotos} busy={barang.busy} disabled={kirim} onAdd={(f) => void barang.tambah(f)} onRemove={barang.hapus} />
+        <FotoWajib label="Foto struk / nota pembelian" hint="Struk atau nota terbaca: toko, tanggal, barang, dan nominal." fotos={struk.fotos} busy={struk.busy} disabled={kirim} kamera={false} maks={MAKS_FOTO_PETTY} onAdd={(f) => void struk.tambah(f)} onRemove={struk.hapus} />
+        <FotoWajib label="Foto barang yang dibeli" hint="Barang/jasa yang dibeli, terlihat jelas." fotos={barang.fotos} busy={barang.busy} disabled={kirim} kamera={false} maks={MAKS_FOTO_PETTY} onAdd={(f) => void barang.tambah(f)} onRemove={barang.hapus} />
         <Field label="Catatan (opsional)" htmlFor="st-cat">
           <Input id="st-cat" autoComplete="off" value={catatan} onChange={(e) => setCatatan(e.target.value)} />
         </Field>

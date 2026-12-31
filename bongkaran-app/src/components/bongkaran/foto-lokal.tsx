@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Camera, LoaderCircle, X } from 'lucide-react'
+import { Camera, Images, LoaderCircle, X } from 'lucide-react'
 import { Pill } from '@/components/ui/pill'
 
 /** Foto yang sudah diambil tetapi belum dikirim: disimpan di perangkat, diunggah saat form dikirim. */
@@ -16,11 +16,14 @@ export function FotoWajib({
   onRemove,
   wajib = true,
   kamera = true,
+  maks,
 }: {
   /** false = opsional (label tanpa "wajib"). */
   wajib?: boolean
-  /** true = langsung membuka kamera belakang (tanpa galeri). */
+  /** true = hanya kamera belakang (bukti di tempat); false = tombol Kamera dan Galeri terpisah. */
   kamera?: boolean
+  /** Batas jumlah foto; tombol tambah disembunyikan bila tercapai. */
+  maks?: number
   label: string
   hint: string
   fotos: FotoLokal[]
@@ -29,7 +32,10 @@ export function FotoWajib({
   onAdd: (files: File[]) => void
   onRemove: (id: string) => void
 }) {
-  const ref = useRef<HTMLInputElement>(null)
+  const refKamera = useRef<HTMLInputElement>(null)
+  const refGaleri = useRef<HTMLInputElement>(null)
+  const penuh = maks !== undefined && fotos.length >= maks
+  const tombol = kamera ? [{ galeri: false, Ikon: Camera, teks: 'Ambil foto' }] : [{ galeri: false, Ikon: Camera, teks: 'Kamera' }, { galeri: true, Ikon: Images, teks: 'Galeri' }]
   return (
     <div className="flex flex-col gap-space-xs">
       <div className="flex items-center justify-between gap-2">
@@ -54,31 +60,40 @@ export function FotoWajib({
             </button>
           </div>
         ))}
-        <button
-          type="button"
-          disabled={busy || disabled}
-          onClick={() => ref.current?.click()}
-          className="inset-field flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-md border-[1.5px] border-dashed border-outline-variant text-body-sm font-semibold text-primary"
-        >
-          {busy ? <LoaderCircle aria-hidden="true" className="size-5 animate-spin" /> : <Camera aria-hidden="true" className="size-5" />}
-          {busy ? 'Memproses' : 'Ambil foto'}
-        </button>
+        {!penuh &&
+          tombol.map(({ galeri, Ikon, teks }, i) => (
+            <button
+              key={teks}
+              type="button"
+              aria-label={`${teks}: ${label}`}
+              disabled={busy || disabled}
+              onClick={() => (galeri ? refGaleri : refKamera).current?.click()}
+              className="inset-field flex aspect-[3/4] flex-col items-center justify-center gap-1 rounded-md border-[1.5px] border-dashed border-outline-variant text-body-sm font-semibold text-primary"
+            >
+              {busy && i === 0 ? <LoaderCircle aria-hidden="true" className="size-5 animate-spin" /> : <Ikon aria-hidden="true" className="size-5" />}
+              {busy && i === 0 ? 'Memproses' : teks}
+            </button>
+          ))}
       </div>
-      <input
-        ref={ref}
-        type="file"
-        accept="image/*"
-        capture={kamera ? 'environment' : undefined}
-        multiple
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(e) => {
-          const files = [...(e.target.files ?? [])]
-          e.target.value = ''
-          if (files.length) onAdd(files)
-        }}
-      />
+      {penuh && <span className="text-body-sm text-on-surface-variant">Sudah {maks} foto (maksimal). Hapus satu untuk mengganti.</span>}
+      {tombol.map(({ galeri, teks }) => (
+        <input
+          key={teks}
+          ref={galeri ? refGaleri : refKamera}
+          type="file"
+          accept="image/*"
+          capture={galeri ? undefined : 'environment'}
+          multiple
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])]
+            e.target.value = ''
+            if (files.length) onAdd(files)
+          }}
+        />
+      ))}
     </div>
   )
 }
