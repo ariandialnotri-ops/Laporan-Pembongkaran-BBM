@@ -570,6 +570,12 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
     },
 
     // Anggota SPBU aktif: yang bertugas di SPBU ini dan ABH pengendalinya.
+    async kirimTemuan(id, isi) {
+      check(await sb.rpc('bbm_temuan_kirim', { p_spbu: aktif(), p_id: id, p_isi: isi }))
+    },
+    async aksiTemuan(id, jenis, catatan, foto) {
+      check(await sb.rpc('bbm_temuan_aksi', { p_spbu: aktif(), p_id: id, p_jenis: jenis, p_catatan: catatan, p_foto: foto }))
+    },
     async listMembers() {
       const s = aktif()
       const abh = (check(await sb.from('bbm_abh_spbu').select('user_id').eq('spbu_id', s)) as { user_id: string }[]).map((r) => r.user_id)

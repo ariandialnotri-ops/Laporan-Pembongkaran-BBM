@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { usePic } from '@/components/bongkaran/verifikasi-dialog'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Beaker, CircleCheck, CloudUpload, Flag, Layers, LoaderCircle, Lock, Plus, Ruler, Save, Timer, Trash2, Truck, TriangleAlert, type LucideIcon } from 'lucide-react'
@@ -75,6 +76,7 @@ export function FormBongkar() {
 function BongkarEditor({ initial, restored }: { initial: Report; restored: boolean }) {
   const app = useApp()
   const konfirmasi = useKonfirmasi()
+  const pic = usePic()
   const toast = useToast()
   const navigate = useNavigate()
   const keTerkirim = useKeTerkirim()
@@ -316,10 +318,12 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
     // jam selesai bongkar tercatat saat tahap P-Insyst akhir di-submit.
     const sid = stepState.id
     const kini = new Date().toISOString()
+    const picKini = pic()
     setReport((prev) => {
       const w = prev.data.waktuTahap ?? {}
       const patch: Partial<ReportData> = {}
       if (!w[sid]) patch.waktuTahap = { ...w, [sid]: kini }
+      if (!prev.data.picTahap?.[sid]) patch.picTahap = { ...prev.data.picTahap, [sid]: picKini }
       if (sid === 'atg_after' && !prev.data.jamSelesaiBongkar) patch.jamSelesaiBongkar = nowHm()
       return Object.keys(patch).length ? { ...prev, updatedAt: Date.now(), data: { ...prev.data, ...patch } } : prev
     })

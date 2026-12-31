@@ -2,6 +2,7 @@
  * Alur SOP pembongkaran BBM: tipe data, definisi tahapan, validasi tiap
  * tahap, dan perhitungan kuantitas/kualitas untuk Berita Acara.
  */
+import { tidakWajar, type Pic, type Verifikasi } from '@/lib/verifikasi'
 import type { RevisiDev } from '@/lib/revisi'
 import type { AbsensiSetting } from '@/lib/absen'
 import { density15, normalizeDensity, type Density15 } from '@/lib/density'
@@ -154,6 +155,8 @@ export interface ReportData {
   pinsystAwal?: AtgReading
   /** Waktu tiap tahap diselesaikan (ISO), dicatat otomatis oleh aplikasi saat tahap di-submit. */
   waktuTahap?: Partial<Record<StepId, string>>
+  /** Akun yang pertama kali menyelesaikan tiap tahap. */
+  picTahap?: Partial<Record<StepId, Pic>>
   penjualanSelamaBongkar: string
   /** Penerimaan real menurut P-Insyst (L), pembanding penerimaan ATG. */
   penerimaanPinsyst?: string
@@ -252,6 +255,9 @@ export interface Sample2Jam {
   petugas: string
   catatan: string
   savedAt: string
+  /** Akun yang mengirim hasil, dan penjelasan bila angkanya janggal. */
+  pic?: Pic
+  verifikasi?: Verifikasi
 }
 
 /** Jeda minimal antara bongkar selesai dan pengambilan sampel tangki pendam. */
@@ -304,7 +310,7 @@ export interface ReportSummary {
   ttdKurang?: SignerKey[]
   /** Ringkasan persetujuan BA: waktu submit pengawas/ABH dan pengembalian terakhir. */
   persetujuan?: { pengawasAt?: string; abhAt?: string; kembali?: KembaliBa }
-  sample2Jam?: { tanggal: string; jam: string; d15: number | null; selisih: number | null; ok: boolean | null } | null
+  sample2Jam?: { tanggal: string; jam: string; d15: number | null; selisih: number | null; ok: boolean | null; pic?: { id: string | null; nama: string } } | null
   /** Untuk kartu kaleng sample: penerima/petugas uji, nomor kompartemen yang diuji, hasil uji air. */
   petugas?: string
   kompartemen?: string[]
@@ -957,6 +963,12 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       if (!((x.volumeDO ?? 0) > 0)) issues.push('Isi volume DO (liter)')
       if (normalizeDensity(d.densityObsDepot) === null || num(d.suhuObsDepot) === null) issues.push('Isi density & temperature (OBS) depot')
       if (x.d15Depot === null) issues.push('Isi density at 15°C dari dokumen depot')
+      // Salah ketik / tertukar produk ditolak saat pengisian; laporan yang sudah selesai tidak dinilai ulang.
+      if (report.status === 'draft' && has(d.produk)) {
+        issues.push(...tidakWajar(d.produk, d.densityObsDepot, d.suhuObsDepot, 'depot'))
+        if (x.depotCalc && x.d15Depot !== null && Math.abs(x.depotCalc.value - x.d15Depot) > 0.003)
+          issues.push(`Density 15 °C dokumen (${x.d15Depot.toFixed(4).replace('.', ',')}) tidak cocok dengan density dan suhu depot (hitungan ${x.depotCalc.value.toFixed(4).replace('.', ',')}). Periksa ketiga angka`)
+      }
       if (d.compartments.length === 0 || d.compartments.some((c) => !has(c.no))) issues.push('Isi nomor kompartemen')
       if (!has(d.tanggalKeluar) || !has(d.jamKeluar)) issues.push('Isi tanggal & jam keluar MT dari depot')
       break
@@ -1008,6 +1020,7 @@ function evaluateStep(step: StepDef, report: Report, x: Derived, rules: Rules): 
       if (x.d15Depot === null) issues.push('Density std. 15 °C depot belum diisi (tahap Dokumen LO)')
       if (x.densityResults.length === 0) issues.push('Tambahkan minimal satu pengukuran density')
       if (x.densityResults.some((r) => !r.kompartemenId || !r.d15)) issues.push('Lengkapi kompartemen, density, dan suhu pada setiap pengukuran')
+      if (report.status === 'draft') for (const t of d.densityTests) issues.push(...tidakWajar(d.produk, t.densityObs, t.suhu))
       if (x.densityAnomaly) {
         anomaly = true
         issues.push(`Selisih density melebihi toleransi ${String(rules.densityTolerance).replace('.', ',')}, pembongkaran tidak dapat dilanjutkan`)
@@ -1181,7 +1194,7 @@ export function summarize(report: Report, ev: Evaluation): ReportSummary {
       : undefined,
     sample2Jam:
       d.sample2Jam && x.sample2Jam
-        ? { tanggal: d.sample2Jam.tanggal, jam: d.sample2Jam.jam, d15: x.sample2Jam.d15?.value ?? null, selisih: x.sample2Jam.selisih, ok: x.sample2Jam.ok }
+        ? { tanggal: d.sample2Jam.tanggal, jam: d.sample2Jam.jam, d15: x.sample2Jam.d15?.value ?? null, selisih: x.sample2Jam.selisih, ok: x.sample2Jam.ok, pic: d.sample2Jam.pic ? { id: d.sample2Jam.pic.id, nama: d.sample2Jam.pic.nama } : { id: null, nama: d.sample2Jam.petugas } }
         : null,
   }
 }

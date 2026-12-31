@@ -12,6 +12,7 @@ import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { BARIS_ORANYE, RecordTable, type Col } from '@/components/bongkaran/record-table'
 import { SectionHeader } from '@/components/bongkaran/section-header'
+import { usePic } from '@/components/bongkaran/verifikasi-dialog'
 import { TtdUjiFields } from '@/components/bongkaran/ttd-uji'
 import { cekTtdUji, simpanTtdUji, ttdUjiAwal } from '@/lib/ttd-uji'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -34,6 +35,7 @@ import { FOTO_TAKAR, fotoTakar, formatMl, OPSI_TAKAR, opsiLabel, semuaFotoTakar,
 import { usePhotoSrc } from '@/lib/use-photo-src'
 import { useKeTerkirim } from '@/lib/terkirim'
 import { cn } from '@/lib/utils'
+import { cekPenjelasan } from '@/lib/verifikasi'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const stamp = () => Date.now()
@@ -161,6 +163,10 @@ function kurangUji(u: UjiDraf): string | null {
   if (v === null) return 'Isi hasil pengukuran (ml), mis. -40 bila kurang 40 ml.'
   if (Math.abs(v) > 2000) return 'Hasil di luar wajar untuk bejana 20 L (maks. ±2.000 ml). Periksa kembali.'
   for (const f of FOTO_TAKAR) if (!u.foto[f.key].length) return `Foto ${f.label.toLowerCase()} wajib diunggah.`
+  if (takarStatus(u.hasil) === 'lewat') {
+    const e = cekPenjelasan(u.catatan)
+    if (e) return `Hasil melebihi toleransi, isi Catatan / tindak lanjut. ${e}`
+  }
   return null
 }
 
@@ -172,6 +178,7 @@ function kurangUji(u: UjiDraf): string | null {
 export function UjiTakaran() {
   const app = useApp()
   const konfirmasi = useKonfirmasi()
+  const pic = usePic()
   const keTerkirim = useKeTerkirim()
   useSyncOnOpen()
   const semua = useTakar()
@@ -271,6 +278,7 @@ export function UjiTakaran() {
       catatan: u.catatan.trim(),
       foto: { dudukan: await unggah('dudukan'), hasil: await unggah('hasil'), struk: await unggah('struk'), kembali: await unggah('kembali') },
       ttd: tanda,
+      pic: pic(),
     }
     // Tanggal kalender saat uji (bukan tanggal operasional shift 3), shift tetap dicatat.
     const t = stamp()
@@ -373,7 +381,7 @@ export function UjiTakaran() {
                         <span className="truncate text-body-sm text-on-surface-variant">{u.produk.trim() || '-'}</span>
                       </span>
                       <Pill tone={kurang ? 'neutral' : 'success'} className="shrink-0">
-                        {kurang ? `Foto ${jumlahBagianFoto(u)}/${FOTO_TAKAR.length}` : 'Lengkap'}
+                        {!kurang ? 'Lengkap' : jumlahBagianFoto(u) < FOTO_TAKAR.length ? `Foto ${jumlahBagianFoto(u)}/${FOTO_TAKAR.length}` : 'Cek isian'}
                       </Pill>
                     </button>
                     <Button variant="ghost" size="icon" aria-label={`Hapus uji ${namaUji(u)}`} disabled={busy !== null} onClick={() => void hapusUji(u)}>

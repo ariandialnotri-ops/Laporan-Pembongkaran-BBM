@@ -9,7 +9,11 @@ import { formatTanggalIso } from '@/lib/date'
 import { formatDensity, formatDensitySigned } from '@/lib/format'
 import { acuanD15 } from '@/lib/ringkasan'
 import type { Report } from '@/lib/sop'
+import { ROLES } from '@/lib/roles'
 import { cn } from '@/lib/utils'
+import type { Pic, Verifikasi } from '@/lib/verifikasi'
+
+const labelPeran = (r: string) => ROLES.find((x) => x.key === r)?.label ?? r
 
 /** Kunci satu hasil uji: harian `h.<recordId>.<barisId>` atau pasca penerimaan `p.<reportId>`. */
 export const kunciHarian = (recId: string, kualitasId: string) => `h.${recId}.${kualitasId}`
@@ -29,6 +33,8 @@ type Uji = {
   selisih: number | null
   ok: boolean | null
   catatan: string
+  pic?: Pic
+  verifikasi?: Verifikasi
 }
 
 /**
@@ -76,6 +82,8 @@ export function KualitasHighlight({ kunci }: { kunci: string }) {
         selisih,
         ok: selisih !== null ? Math.abs(selisih) <= app.rules.densityTolerance + 1e-9 : null,
         catatan: rec.data.catatan,
+        pic: k.pic,
+        verifikasi: k.verifikasi,
       }
     }
   } else if (summary?.sample2Jam) {
@@ -95,6 +103,8 @@ export function KualitasHighlight({ kunci }: { kunci: string }) {
       selisih: summary.sample2Jam.selisih,
       ok: summary.sample2Jam.ok,
       catatan: s?.catatan ?? '',
+      pic: s?.pic,
+      verifikasi: s?.verifikasi,
     }
   }
 
@@ -146,6 +156,8 @@ export function KualitasHighlight({ kunci }: { kunci: string }) {
         <Info label="Suhu" value={uji.suhu ? `${uji.suhu} °C` : '-'} />
         <Info label="Acuan" value={`${formatDensity(uji.acuan)} (${uji.acuanLabel})`} />
         <Info label="Petugas" value={uji.petugas || (pasca && report === undefined ? 'memuat…' : '-')} />
+        <Info label="PIC input (akun)" value={uji.pic ? `${uji.pic.nama} · ${labelPeran(uji.pic.peran)}` : 'Belum tercatat (uji lama)'} wide />
+        {uji.verifikasi && <Info label="Angka diverifikasi ulang" value={`${uji.verifikasi.penjelasan} (peringatan: ${uji.verifikasi.peringatan.join(' ')})`} wide />}
         {uji.catatan && <Info label="Catatan" value={uji.catatan} wide />}
       </dl>
 

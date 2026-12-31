@@ -9,6 +9,8 @@ import { bolehParaf, formById, formKategori, formTampil, jatuhTempoAktivitas, ju
 import { jenisPetty, perluSettlement, type PettyRecord } from '@/lib/petty'
 import type { SignerKey } from '@/lib/sop'
 import { useOps } from '@/lib/use-ops'
+import { bolehKirimTemuan, lewatTenggat, menungguSaya, type TemuanData, type TemuanRecord } from '@/lib/temuan'
+import { idSaya } from '@/lib/use-temuan'
 
 export type JenisInbox = 'tugas' | 'berlaku'
 
@@ -50,6 +52,30 @@ export function useInbox(): ItemInbox[] {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- dimuat ulang per SPBU/peran/hari
   }, [app.loaded, app.role, app.backend, app.spbuId, hariIni, kunciPetty])
 
+  const [temuan, setTemuan] = useState<{ kunci: string; recs: TemuanRecord[] } | null>(null)
+  useEffect(() => {
+    if (!app.loaded || !app.role) return
+    app.backend.listCatatan<TemuanData>('temuan', '2020-01-01', '2999-12-31').then(
+      (recs) => setTemuan({ kunci: kunciPetty, recs }),
+      () => setTemuan({ kunci: kunciPetty, recs: [] }),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dimuat ulang per SPBU/peran/hari
+  }, [app.loaded, app.role, app.backend, app.spbuId, kunciPetty])
+  const uid = idSaya(app)
+  for (const r of temuan?.kunci === kunciPetty ? temuan.recs : []) {
+    const tugas = menungguSaya(r.data, uid)
+    if (!tugas && !(r.data.status === 'menunggu' && bolehKirimTemuan(app.role))) continue
+    out.push({
+      id: `temuan:${r.id}`,
+      jenis: 'tugas',
+      judul: tugas ? `Anda PIC: ${r.data.judul}` : `Verifikasi tindak lanjut: ${r.data.judul}`,
+      detail: `${tugas ? r.data.instruksi : 'Semua PIC sudah menindaklanjuti'} · tenggat ${r.data.tenggat.split('-').reverse().join('/')}`,
+      to: `/temuan/${encodeURIComponent(r.id)}`,
+      grup: GRUP_TEMUAN,
+      tingkat: lewatTenggat(r.data, hariIni) ? 'lewat' : 'tugas',
+    })
+  }
+
   for (const g of grup) {
     if (g.key === 'report') continue
     for (const i of g.items) if (i.badge) out.push({ id: `tugas:${i.to}`, jenis: 'tugas', judul: i.title, detail: i.status, to: i.to, grup: g.label, tingkat: 'tugas' })
@@ -84,6 +110,8 @@ export function useInbox(): ItemInbox[] {
 
 /** Grup Inbox untuk semua yang menunggu persetujuan, paraf, atau tanda tangan PIC. */
 export const GRUP_PERSETUJUAN = 'Persetujuan & Paraf'
+/** Temuan pengawas/ABH yang menunggu PIC atau verifikasi. */
+export const GRUP_TEMUAN = 'Temuan & PIC'
 /** Penanda tangan Berita Acara bongkaran per peran. */
 const TTD_PERAN: Partial<Record<string, SignerKey>> = { kashift: 'penerima', security: 'security' }
 

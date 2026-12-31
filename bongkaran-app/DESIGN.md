@@ -472,6 +472,14 @@ Aturan umum: setelah **submit**, aplikasi pindah ke riwayatnya (stok → Catatan
 - Uji Takaran: beberapa nozzle dikerjakan bersamaan di satu halaman (daftar uji + "Tambah nozzle / produk lain"). Hanya uji lengkap yang terkirim, dengan satu tanda tangan petugas & security; sisanya tetap di halaman dan minta tanda tangan baru.
 - Density harian: foto pengembalian minyak wajib per produk dan struk boleh lebih dari satu foto; label produk ikut ke lampiran BA Pump Test (`fotoProduk`).
 
+### 9.12b Verifikasi isian & PIC input
+- `src/lib/verifikasi.ts`: angka di luar batas wajar **ditolak** (suhu 15-45 °C; density 15 °C 0,70-0,79 untuk gasoline, 0,80-0,89 untuk solar/dex; density dokumen depot tidak cocok dengan hitungannya). Angka janggal (di luar toleransi, sama persis dengan uji penerimaan, atau sama persis tiga hari) membuka dialog **Periksa angka ini**: centang sudah diukur ulang + penjelasan. `cekPenjelasan` menolak teks asal-asalan.
+- PIC input = akun yang masuk (`usePic`), disimpan di uji harian per produk, pasca penerimaan, uji takaran, dan tiap tahap bongkaran (`picTahap`). Tampil di detail uji dan Executive Summary.
+
+### 9.12c Temuan & PIC (`/temuan`)
+- ABH/pengawas mengirim temuan ke satu, beberapa, atau seluruh personil ber-akun, dengan tindak lanjut yang diminta dan tenggat. Tombol **Kirim ke PIC** di Executive Summary mengisi form otomatis.
+- Status: belum dikerjakan → dikerjakan sebagian → menunggu verifikasi (semua PIC selesai) → ditutup / dikembalikan. PIC mengisi catatan + foto; tugas muncul di Inbox dan email. Ditulis lewat RPC `bbm_temuan_kirim` & `bbm_temuan_aksi`.
+
 ### 9.13a Lupa password (halaman masuk)
 - "Lupa password?" → email → kode 6 angka dikirim ke email (edge function `bbm-lupa`) → password baru → masuk otomatis. Kode berlaku 15 menit, sekali pakai, maksimal 5 kali salah, 1 kode per menit, 5 kode per hari. Pesannya sama walau email tidak terdaftar. Sesi lama di perangkat lain dikeluarkan.
 

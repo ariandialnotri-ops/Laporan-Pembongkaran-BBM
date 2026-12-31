@@ -1,4 +1,5 @@
 import type { AbsenManualInput, JenisAbsen } from '@/lib/absen'
+import type { IsiTemuan, JenisAksiTemuan } from '@/lib/temuan'
 import type { DailyRecord } from '@/lib/daily'
 import type { OpsRecord } from '@/lib/ops'
 import type { AirRecord } from '@/lib/air'
@@ -205,6 +206,11 @@ export interface Backend {
   signedUrls(photos: Photo[]): Promise<Record<string, string>>
   /** Isi foto sebagai dataURL, untuk PDF/JPG. */
   photoDataUrl(photo: Photo): Promise<string>
+
+  /** Kirim temuan ke PIC (ABH/pengawas); `id` dari perangkat agar kirim ulang tidak menggandakan. */
+  kirimTemuan(id: string, isi: IsiTemuan): Promise<void>
+  /** PIC menindaklanjuti, atau ABH/pengawas menutup/mengembalikan. */
+  aksiTemuan(id: string, jenis: JenisAksiTemuan, catatan: string, foto: Photo[]): Promise<void>
 
   listMembers(): Promise<Member[]>
   addMember(email: string, nama: string, role: Role): Promise<void>

@@ -5,6 +5,7 @@ import { Field, Ladder } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
 import { LogoProduk } from '@/components/bongkaran/logo-produk'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
+import { usePic, useVerifikasi } from '@/components/bongkaran/verifikasi-dialog'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -16,6 +17,7 @@ import { formatDensity, formatDensitySigned } from '@/lib/format'
 import { useKeTerkirim } from '@/lib/terkirim'
 import { evaluateAll, labelDurasi, normalizeReport, PRODUK_OPTIONS, summarize, type ReportSummary, type Sample2Jam as Sample } from '@/lib/sop'
 import { cn } from '@/lib/utils'
+import { cekDensity, tidakWajar } from '@/lib/verifikasi'
 
 /** Jam sekarang (di luar render). */
 const jamSekarang = () => {
@@ -202,6 +204,8 @@ export function Sample2JamForm() {
   }))
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const verif = useVerifikasi()
+  const pic = usePic()
   const guard = useLeaveGuard({ active: true, title: 'Keluar dari uji pasca penerimaan?', detail: 'Hasil uji yang belum dikirim akan hilang.' })
 
   if (!app.loaded) return <Loading />
@@ -228,6 +232,8 @@ export function Sample2JamForm() {
     const selesai = selesaiBongkar(r)
     if (`${s.tanggal} ${s.jam}` < `${selesai.tanggal} ${selesai.jam}`) return setError(`Jam uji harus setelah bongkar selesai (${formatTanggalIso(selesai.tanggal)} ${selesai.jam}).`)
     if (normalizeDensity(s.densityObs) === null || !s.suhu.trim()) return setError('Isi density dan suhu sampel.')
+    const tidak = tidakWajar(r.produk, s.densityObs, s.suhu)
+    if (tidak.length) return setError(tidak.join(' '))
     if (!d15) return setError('Density atau suhu di luar jangkauan tabel ASTM 53.')
     if (!s.petugas.trim()) return setError('Isi nama petugas.')
     setSaving(true)
@@ -235,7 +241,17 @@ export function Sample2JamForm() {
       const raw = await app.backend.getReport(r.id)
       if (!raw) throw new Error('Data bongkaran tidak ditemukan.')
       const report = normalizeReport(raw)
-      const next = { ...report, updatedAt: stamp(), data: { ...report.data, sample2Jam: { ...s, savedAt: new Date(stamp()).toISOString() } } }
+      const { cek } = cekDensity({
+        produk: r.produk,
+        densityObs: s.densityObs,
+        suhu: s.suhu,
+        toleransi: app.rules.densityTolerance,
+        acuan: [{ label: 'dokumen depot', d15: r.d15Depot }],
+        kembar: report.data.densityTests.map((t) => ({ label: 'hasil uji mobil tangki saat penerimaan', densityObs: t.densityObs, suhu: t.suhu })),
+      })
+      const verifikasi = cek.length ? await verif.minta([...new Set(cek)]) : undefined
+      if (verifikasi === null) return setSaving(false)
+      const next = { ...report, updatedAt: stamp(), data: { ...report.data, sample2Jam: { ...s, savedAt: new Date(stamp()).toISOString(), pic: pic(), verifikasi } } }
       const summary = summarize(next, evaluateAll(next, app.rules))
       await app.backend.saveReport(next, summary)
       app.upsertSummary(summary)
@@ -252,6 +268,7 @@ export function Sample2JamForm() {
           ['Selisih vs depot', selisih !== null ? formatDensitySigned(selisih) : '-'],
           ['Selisih vs bongkaran', selisihBongkar !== null ? formatDensitySigned(selisihBongkar) : '-'],
           ['Petugas', s.petugas.trim()],
+          ['PIC input', app.displayName],
         ],
         aksi: [
           { to: '/sample', label: 'Penerimaan lain' },
@@ -341,6 +358,7 @@ export function Sample2JamForm() {
           Kirim hasil uji
         </Button>
       </GlassCard>
+      {verif.dialog}
       {guard.dialog}
     </div>
   )

@@ -44,7 +44,12 @@ export interface Anomali {
   /** Tingkat: tinggi (merah) atau sedang (kuning). */
   tingkat: 'tinggi' | 'sedang'
   ke: string
+  /** Personil yang mengisi data ini (akun, atau nama petugas pada catatan lama). */
+  pic?: { id: string | null; nama: string }
 }
+
+/** Kunci tetap satu temuan otomatis, untuk mengaitkan dengan temuan yang sudah dikirim ke PIC. */
+export const kunciAnomali = (a: Pick<Anomali, 'sub' | 'tanggal' | 'judul' | 'detail'>) => `${a.sub}|${a.tanggal}|${a.judul}|${a.detail}`.slice(0, 300)
 
 export interface DataAnomali {
   dari: string
@@ -72,22 +77,22 @@ export function daftarAnomali(d: DataAnomali): Anomali[] {
   // ================= KUALITAS =================
   const qq = d.daily.filter((x): x is QqRecord => x.kind === 'qq' && dalam((x as QqRecord).tanggal))
   for (const r of qq) {
-    if (r.data.terlambat) out.push({ kategori: 'Kualitas', sub: 'Kualitas harian', tanggal: r.tanggal, judul: 'Uji density harian terlambat', detail: `Selesai setelah batas 10.00${r.data.petugas ? ` · ${r.data.petugas}` : ''}`, tingkat: 'sedang', ke: '/kualitas/density' })
+    if (r.data.terlambat) out.push({ kategori: 'Kualitas', sub: 'Kualitas harian', tanggal: r.tanggal, judul: 'Uji density harian terlambat', detail: `Selesai setelah batas 10.00${r.data.petugas ? ` · ${r.data.petugas}` : ''}`, tingkat: 'sedang', ke: '/kualitas/density', pic: { id: r.createdBy, nama: r.data.petugas } })
     for (const k of r.data.kualitas) {
       const d15 = qqD15(k).d15
       const ref = acuanD15(d.reports, k.produk, r.tanggal)
       if (!d15 || !ref) continue
       const sel = d15.value - ref.d15
       if (Math.abs(sel) > tol + 1e-9)
-        out.push({ kategori: 'Kualitas', sub: 'Kualitas harian', produk: k.produk, tanggal: r.tanggal, judul: `Density ${k.produk} di luar toleransi`, detail: `D15 ${fmtD(d15.value)} vs acuan ${fmtD(ref.d15)} (selisih ${bertanda(sel, 4)}; toleransi ±${fmtD(tol)})`, tingkat: 'tinggi', ke: '/laporan/kualitas' })
+        out.push({ kategori: 'Kualitas', sub: 'Kualitas harian', produk: k.produk, tanggal: r.tanggal, judul: `Density ${k.produk} di luar toleransi`, detail: `D15 ${fmtD(d15.value)} vs acuan ${fmtD(ref.d15)} (selisih ${bertanda(sel, 4)}; toleransi ±${fmtD(tol)})`, tingkat: 'tinggi', ke: '/laporan/kualitas', pic: k.pic ?? { id: r.createdBy, nama: r.data.petugas } })
     }
   }
   const selesai = d.reports.filter((r) => r.status !== 'draft' && dalam(r.tanggal))
   for (const r of selesai) {
     if (r.sample2Jam && r.sample2Jam.ok === false)
-      out.push({ kategori: 'Kualitas', sub: 'Pasca penerimaan', produk: r.produk, tanggal: r.sample2Jam.tanggal || r.tanggal, judul: `Uji pasca penerimaan ${r.produk} tidak sesuai`, detail: `${r.nopol || 'MT'} · selisih D15 ${r.sample2Jam.selisih !== null ? bertanda(r.sample2Jam.selisih, 4) : '-'} terhadap dokumen depot`, tingkat: 'tinggi', ke: `/sample/${encodeURIComponent(r.id)}` })
+      out.push({ kategori: 'Kualitas', sub: 'Pasca penerimaan', produk: r.produk, tanggal: r.sample2Jam.tanggal || r.tanggal, judul: `Uji pasca penerimaan ${r.produk} tidak sesuai`, detail: `${r.nopol || 'MT'} · selisih D15 ${r.sample2Jam.selisih !== null ? bertanda(r.sample2Jam.selisih, 4) : '-'} terhadap dokumen depot`, tingkat: 'tinggi', ke: `/sample/${encodeURIComponent(r.id)}`, pic: r.sample2Jam.pic })
     if (r.densityAnomaly || r.densityOk === false)
-      out.push({ kategori: 'Kualitas', sub: 'Kaleng sample', produk: r.produk, tanggal: r.tanggal, judul: `Density sample MT ${r.produk} tidak sesuai`, detail: `${r.nopol || 'MT'} · D15 ${r.d15 !== null ? fmtD(r.d15) : '-'} vs depot ${r.d15Depot !== null ? fmtD(r.d15Depot) : '-'}`, tingkat: 'tinggi', ke: '/kaleng' })
+      out.push({ kategori: 'Kualitas', sub: 'Kaleng sample', produk: r.produk, tanggal: r.tanggal, judul: `Density sample MT ${r.produk} tidak sesuai`, detail: `${r.nopol || 'MT'} · D15 ${r.d15 !== null ? fmtD(r.d15) : '-'} vs depot ${r.d15Depot !== null ? fmtD(r.d15Depot) : '-'}`, tingkat: 'tinggi', ke: '/kaleng', pic: { id: r.createdBy, nama: r.petugas ?? '' } })
   }
   for (const produk of [...new Set(selesai.map((r) => r.produk).filter(Boolean))]) {
     const xs = selesai.filter((r) => r.produk === produk)
@@ -99,7 +104,7 @@ export function daftarAnomali(d: DataAnomali): Anomali[] {
   const takar = d.daily.filter((x): x is TakarRecord => x.kind === 'takar' && dalam((x as TakarRecord).tanggal))
   for (const r of takar)
     if (takarStatus(r.data.hasilMl) === 'lewat')
-      out.push({ kategori: 'Kuantitas', sub: 'Uji tera / takaran', tanggal: r.tanggal, judul: `Uji takaran nozzle ${r.data.nozzle} ${r.data.produk} di luar toleransi`, detail: `Selisih ${r.data.hasilMl} ml per 20 L${r.data.petugas ? ` · ${r.data.petugas}` : ''}`, tingkat: 'tinggi', ke: '/laporan/takaran' })
+      out.push({ kategori: 'Kuantitas', sub: 'Uji tera / takaran', tanggal: r.tanggal, judul: `Uji takaran nozzle ${r.data.nozzle} ${r.data.produk} di luar toleransi`, detail: `Selisih ${r.data.hasilMl} ml per 20 L${r.data.petugas ? ` · ${r.data.petugas}` : ''}`, tingkat: 'tinggi', ke: '/laporan/takaran', pic: r.data.pic ?? { id: r.createdBy, nama: r.data.petugas } })
   for (const r of qq)
     for (const k of r.data.kuantitas)
       if (bejanaStatus(k.selisihMl) === 'lewat')

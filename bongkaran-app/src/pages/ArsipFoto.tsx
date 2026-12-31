@@ -24,6 +24,7 @@ const MODUL: Record<string, { label: string; ikon: NamaIlustrasi }> = {
   'totalizer-': { label: 'Totalizer', ikon: 'totalizer' },
   'grounding-': { label: 'Pengukuran Grounding', ikon: 'grounding' },
   'ops-': { label: 'Operasional SPBU', ikon: 'perawatan' },
+  'temuan-': { label: 'Temuan & PIC', ikon: 'kejadian' },
   'gts-': { label: 'Sampling Penyaluran Subsidi', ikon: 'patrol' },
   lainnya: { label: 'Lainnya', ikon: 'arsip' },
 }

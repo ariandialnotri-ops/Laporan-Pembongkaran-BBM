@@ -5,6 +5,7 @@
 import { BEJANA_LIMIT_ML, bejanaStatus } from '@/lib/daily'
 import { formatSigned, parseAngka } from '@/lib/format'
 import type { Photo, Signature } from '@/lib/sop'
+import type { Pic } from '@/lib/verifikasi'
 
 export type OpsiTakar = 'P' | 'M'
 
@@ -42,6 +43,8 @@ export interface TakarData {
   /** Struk & pengembalian wajib sejak versi BA pump test; catatan lama hanya punya dudukan & hasil. */
   foto: Record<'dudukan' | 'hasil', Photo[]> & Partial<Record<'struk' | 'kembali', Photo[]>>
   ttd?: TtdUji
+  /** Akun yang mengirim hasil. */
+  pic?: Pic
 }
 
 /** Foto satu bagian; aman untuk catatan lama yang belum punya bagian tersebut. */

@@ -154,6 +154,9 @@ export function bolehBuka(role: Role, path: string) {
   if (path === '/personil' || path.startsWith('/personil/')) return true
   // Absensi: semua anggota absen; rekap untuk pengawas, kepala shift, admin; lokasi oleh pengawas.
   if (path === '/absen') return true
+  // Temuan & PIC: PIC melihat yang ditugaskan kepadanya; membuat temuan hanya ABH/pengawas.
+  if (path === '/temuan/baru') return role === 'pengawas'
+  if (path === '/temuan' || path.startsWith('/temuan/')) return true
   // Performance: setiap anggota melihat miliknya sendiri; hanya ABH melihat semua personil.
   if (path === '/performa') return true
   // Asesmen SOP & 360 feedback: semua peran (ABH melihat rekap).

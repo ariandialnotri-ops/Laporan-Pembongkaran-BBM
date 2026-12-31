@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, ChevronRight, Plus, ClipboardList, FilePlus2, FileSpreadsheet, FileText, HandCoins, LoaderCircle, PackageCheck, ReceiptText, Send, Trash2, X } from 'lucide-react'
 import { ChipFilter } from '@/components/bongkaran/chip-filter'
 import { Choice, Field } from '@/components/bongkaran/form-bits'
+import { FotoList } from '@/components/bongkaran/foto-list'
 import { FotoWajib, type FotoLokal } from '@/components/bongkaran/foto-lokal'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { Loading } from '@/components/bongkaran/load-state'
@@ -32,7 +33,6 @@ import { MAKS_FOTO_PETTY, useFotoList } from '@/lib/use-foto-list'
 import { BATAS_ABH, itemPetty, perluAbh, ringkasItem, type ItemPetty, KATEGORI_PETTY, kategoriPetty, bolehLihatAnggaran, bolehLihatNominal, bolehLihatPetty, bolehRealisasi, coaPetty, JENIS_PETTY, jenisPetty, labelStatus, namaModulPetty, nomorPetty, PERAN_PENGAJU, perluSettlement, pettyId, rekapCoa, rupiah, voucherBulan, voucherRentang, type JenisPetty, type PettyRecord, type Settlement, type StatusPetty, type Tanda } from '@/lib/petty'
 import type { Photo } from '@/lib/sop'
 import { useKeTerkirim } from '@/lib/terkirim'
-import { usePhotoSrc } from '@/lib/use-photo-src'
 import { cn } from '@/lib/utils'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -473,25 +473,6 @@ function Baris({ k, v }: { k: string; v: React.ReactNode }) {
     <div className="flex justify-between gap-space-sm py-1 text-body-sm">
       <span className="text-on-surface-variant">{k}</span>
       <span className="text-right font-semibold text-on-surface">{v}</span>
-    </div>
-  )
-}
-
-function FotoList({ fotos, alt }: { fotos: Photo[]; alt: string }) {
-  const srcOf = usePhotoSrc(fotos)
-  if (!fotos.length) return null
-  return (
-    <div className="flex flex-wrap gap-space-xs">
-      {fotos.map((p) => {
-        const src = srcOf(p)
-        return src ? (
-          <a key={p.id} href={src} target="_blank" rel="noreferrer">
-            <img src={src} alt={alt} className="size-24 rounded-md object-cover" />
-          </a>
-        ) : (
-          <span key={p.id} className="size-24 rounded-md bg-surface-container" />
-        )
-      })}
     </div>
   )
 }

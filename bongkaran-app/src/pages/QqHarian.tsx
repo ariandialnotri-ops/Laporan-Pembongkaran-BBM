@@ -29,12 +29,15 @@ import {
   type QqRecord,
 } from '@/lib/daily'
 import { formatTanggalIso, nowHm, todayIso } from '@/lib/date'
-import { formatDensity, formatDensitySigned, formatNumber } from '@/lib/format'
+import { formatDensity, formatDensitySigned, formatNumber, parseAngka } from '@/lib/format'
 import { namaSpbuWa } from '@/lib/gts'
 import { BATAS_HARIAN, lewatBatas, statusHarian } from '@/lib/harian'
 import { simpanFotoHarian } from '@/lib/foto-harian'
 import { capWaktu, compressImage, genId } from '@/lib/image'
 import { acuanD15 } from '@/lib/ringkasan'
+import { normalizeDensity } from '@/lib/density'
+import { cekDensity, tidakWajar } from '@/lib/verifikasi'
+import { usePic, useVerifikasi } from '@/components/bongkaran/verifikasi-dialog'
 import { PRODUK_OPTIONS, type Photo } from '@/lib/sop'
 import { cn } from '@/lib/utils'
 import { useKeTerkirim } from '@/lib/terkirim'
@@ -79,6 +82,8 @@ export function QqHarianMenu() {
 
 /** Foto struk pump test (umum) & pengembalian minyak (per produk), masing-masing boleh lebih dari satu: disimpan di riwayat aplikasi (lampiran BA), tidak ikut kolase WhatsApp grup SPBU. */
 const FOTO_STRUK = 'struk'
+/** Density & suhu dua uji sama persis. */
+const samaPersis = (a?: QqKualitas, b?: QqKualitas) => !!a && !!b && normalizeDensity(a.densityObs) !== null && normalizeDensity(a.densityObs) === normalizeDensity(b.densityObs) && parseAngka(a.suhu) === parseAngka(b.suhu)
 const kunciKembali = (rowId: string) => `kembali-${rowId}`
 
 /**
@@ -111,6 +116,8 @@ export function QqHarian() {
   const data: QqData = draft?.id === id ? draft.data : (existing?.data ?? fresh())
   // Foto hanya di HP sampai dikirim ke WhatsApp: per baris produk + struk pump test.
   const [foto, setFoto] = useState<Record<string, FotoLokal>>({})
+  const verif = useVerifikasi()
+  const pic = usePic()
   const [bukti, setBukti] = useState<Record<string, FotoLokal[]>>({})
   const [waktuFoto, setWaktuFoto] = useState<Record<string, string>>({})
   const [ttd, setTtd] = useState(() => ttdUjiAwal(app.settings.namaSecurityDefault ?? ''))
@@ -166,9 +173,22 @@ export function QqHarian() {
   const simpanKualitas = async (i: number) => {
     const row = data.kualitas[i]
     const adaNozzle = (app.settings.nozzles ?? []).some((n) => n.produk === row.produk)
-    const err = kualitasValid(row) ?? (adaNozzle && !row.nozzleId ? 'Pilih nozzle tempat sampel pump test diambil.' : null)
+    const err = (tidakWajar(row.produk, row.densityObs, row.suhu).join(' ') || null) ?? kualitasValid(row) ?? (adaNozzle && !row.nozzleId ? 'Pilih nozzle tempat sampel pump test diambil.' : null)
     if (err) return setRowError({ ...rowError, [row.id]: err })
-    const saved = { ...row, savedAt: isoNow() }
+    const ref = acuanD15(app.reports, row.produk, key.tanggal)
+    const lalu = records.filter((r) => r.data.selesaiAt && r.tanggal < key.tanggal).sort((a, b) => b.tanggal.localeCompare(a.tanggal)).slice(0, 2).map((r) => r.data.kualitas.find((k) => k.produk === row.produk))
+    const h = cekDensity({
+      produk: row.produk,
+      densityObs: row.densityObs,
+      suhu: row.suhu,
+      toleransi: app.rules.densityTolerance,
+      acuan: [{ label: `uji pasca penerimaan ${ref ? formatTanggalIso(ref.tanggal) : ''}`.trim(), d15: ref?.d15 }],
+      // Sama persis tiga hari berturut-turut: kemungkinan menyalin angka lama.
+      kembar: lalu.length === 2 && samaPersis(lalu[0], lalu[1]) ? [{ label: 'dua uji harian sebelumnya', densityObs: lalu[0]?.densityObs, suhu: lalu[0]?.suhu }] : [],
+    })
+    const verifikasi = h.cek.length ? await verif.minta(h.cek) : undefined
+    if (verifikasi === null) return
+    const saved: QqKualitas = { ...row, savedAt: isoNow(), pic: pic(), verifikasi }
     setBusy(row.id)
     try {
       await persist((b) => ({ ...b, kualitas: upsert(b.kualitas, saved) }))
@@ -517,6 +537,7 @@ export function QqHarian() {
       </GlassCard>
       </fieldset>
 
+      {verif.dialog}
       {guard.dialog}
     </div>
   )

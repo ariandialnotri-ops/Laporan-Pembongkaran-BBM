@@ -10,6 +10,7 @@ import type { Photo } from '@/lib/sop'
 import type { AparData } from '@/lib/apar'
 import type { InsidenData } from '@/lib/insiden'
 import type { TakarData, TtdUji } from '@/lib/takar'
+import type { Pic, Verifikasi } from '@/lib/verifikasi'
 
 export interface StokItem {
   /** Ketinggian ATG/deepstick (mm). */
@@ -39,6 +40,9 @@ export interface QqKualitas {
   nozzle?: string
   /** Waktu baris ini terakhir disimpan; kosong bila belum/berubah setelah disimpan. */
   savedAt?: string
+  /** Akun yang menyimpan baris ini, dan penjelasan bila angkanya janggal. */
+  pic?: Pic
+  verifikasi?: Verifikasi
 }
 
 export interface QqKuantitas {

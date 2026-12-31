@@ -8,7 +8,7 @@ import { useKpiHsse, useKpiOperation, type HasilKpi } from '@/components/dashboa
 import { labelPeriode, periodeDari, PilihPeriode, titikPeriode, type PeriodeDashboard } from '@/components/dashboard/periode'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
-import { BATAS_DISCHARGE_PCT, daftarAnomali, KATEGORI_ANOMALI, kualitasPerProduk, statusApar, stopPerProduk, trenDischarge, type Anomali, type KategoriAnomali, type KualitasProduk, type StatusAparUnit } from '@/lib/anomali'
+import { BATAS_DISCHARGE_PCT, daftarAnomali, KATEGORI_ANOMALI, kunciAnomali, kualitasPerProduk, statusApar, stopPerProduk, trenDischarge, type Anomali, type KategoriAnomali, type KualitasProduk, type StatusAparUnit } from '@/lib/anomali'
 import { useApp } from '@/lib/app-state'
 import { formatTanggalIso, todayIso } from '@/lib/date'
 import { ekspor } from '@/lib/ekspor'
@@ -17,6 +17,8 @@ import { grupLoss, ringkasLoss, tripLoss } from '@/lib/losses'
 import { formKategori } from '@/lib/ops'
 import { labelMenit } from '@/lib/insiden'
 import { useOps } from '@/lib/use-ops'
+import { useCatatan } from '@/lib/use-catatan'
+import { bolehKirimTemuan, STATUS_TEMUAN, type TemuanData, type TemuanRecord } from '@/lib/temuan'
 import { profilSpbu, rincianManPower, type ProfilSpbu } from '@/lib/profil-spbu'
 import { cn } from '@/lib/utils'
 
@@ -52,6 +54,8 @@ export function ExecutiveSummary() {
   const op = useKpiOperation(periode)
   const hsse = useKpiHsse(periode)
   const { recs: ops } = useOps(periode.dari, periode.sampai)
+  const { recs: temuan } = useCatatan<TemuanData>('temuan', '2020-01-01', '2999-12-31')
+  const terkirim = useMemo(() => (bolehKirimTemuan(app.role) && temuan ? new Map(temuan.filter((t) => t.data.sumber).map((t) => [t.data.sumber, t])) : null), [app.role, temuan])
   const hariIni = todayIso()
 
   const dasar = useMemo(
@@ -138,7 +142,7 @@ export function ExecutiveSummary() {
     }
   }
 
-  const daftar = (k: KategoriAnomali, sub?: string[]) => <DaftarAnomali isi={anomali.filter((a) => a.kategori === k && (!sub || sub.includes(a.sub)))} />
+  const daftar = (k: KategoriAnomali, sub?: string[]) => <DaftarAnomali isi={anomali.filter((a) => a.kategori === k && (!sub || sub.includes(a.sub)))} terkirim={terkirim} />
 
   return (
     <div className="flex flex-col gap-space-md">
@@ -431,7 +435,7 @@ function UbinApar({ u }: { u: StatusAparUnit }) {
   )
 }
 
-function DaftarAnomali({ isi }: { isi: Anomali[] }) {
+function DaftarAnomali({ isi, terkirim }: { isi: Anomali[]; terkirim: Map<string, TemuanRecord> | null }) {
   const [semua, setSemua] = useState(false)
   if (!isi.length)
     return (
@@ -453,10 +457,12 @@ function DaftarAnomali({ isi }: { isi: Anomali[] }) {
                 <span className="text-xs text-on-surface-variant">
                   {a.sub} · {a.detail}
                 </span>
+                {a.pic?.nama && <span className="text-xs font-semibold text-on-surface">PIC input: {a.pic.nama}</span>}
               </span>
               <span className="tabular shrink-0 text-xs text-on-surface-variant">{formatTanggalIso(a.tanggal)}</span>
               <ArrowRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-on-surface-variant" />
             </Link>
+            {terkirim && <KirimPic a={a} sudah={terkirim.get(kunciAnomali(a))} />}
           </li>
         ))}
       </ul>
@@ -466,6 +472,23 @@ function DaftarAnomali({ isi }: { isi: Anomali[] }) {
         </button>
       )}
     </div>
+  )
+}
+
+/** Kirim temuan otomatis ke PIC, atau status tindak lanjutnya bila sudah dikirim. */
+function KirimPic({ a, sudah }: { a: Anomali; sudah?: TemuanRecord }) {
+  if (sudah)
+    return (
+      <Link to={`/temuan/${encodeURIComponent(sudah.id)}`} className="mb-2 ml-5 inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-primary">
+        Sudah dikirim ke PIC · {STATUS_TEMUAN[sudah.data.status].label}
+      </Link>
+    )
+  const q = new URLSearchParams({ judul: a.judul, detail: `${formatTanggalIso(a.tanggal)} · ${a.sub} · ${a.detail}${a.pic?.nama ? ` · diinput ${a.pic.nama}` : ''}`, kategori: a.kategori, tingkat: a.tingkat, sumber: kunciAnomali(a), ke: a.ke, ...(a.pic?.id ? { pic: a.pic.id } : {}) })
+  return (
+    <Link to={`/temuan/baru?${q}`} className="mb-2 ml-5 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary px-3 text-xs font-semibold text-primary">
+      <UserRound aria-hidden="true" className="size-3.5" />
+      Kirim ke PIC
+    </Link>
   )
 }
 

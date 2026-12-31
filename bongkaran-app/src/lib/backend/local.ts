@@ -10,6 +10,7 @@ import type { AirRecord } from '@/lib/air'
 import type { PettyRecord } from '@/lib/petty'
 import type { Role } from '@/lib/roles'
 import type { Catatan } from '@/lib/catatan'
+import { bolehKirimTemuan, prosesTemuan, type TemuanData, type TemuanRecord } from '@/lib/temuan'
 import { rekapLokal, type FeedbackInput } from '@/lib/asesmen'
 import { absensiSiap, cekArea, prosesAbsen, prosesAbsenManual, teksQr, tokenBaru, type AbsenRecord } from '@/lib/absen'
 import type { GtsRecord } from '@/lib/gts'
@@ -17,7 +18,7 @@ import type { WbsRecord } from '@/lib/wbs'
 import { normalizePlan } from '@/lib/plan'
 import type { Photos, Plan, Report, ReportSummary, Settings } from '@/lib/sop'
 import { TANK_BAWAAN, type TankDef } from '@/lib/tank'
-import type { Backend, RingkasanUnit, Spbu } from './types'
+import type { Backend, Member, RingkasanUnit, Spbu } from './types'
 
 const DB_NAME = 'pantas-bongkaran'
 const STORE = 'kv'
@@ -74,6 +75,17 @@ function upsertById<T extends { id: string }>(list: T[], item: T) {
 // Objek foto terakhir yang disimpan per laporan: mengetik di form tidak
 // perlu menulis ulang belasan foto setiap kali.
 const savedPhotos = new Map<string, Photos>()
+
+const PERAN_JABATAN: Record<string, Role> = { Pengawas: 'pengawas', 'Kepala Shift': 'kashift', Operator: 'operator', Security: 'security', 'Cleaning Service': 'cs', 'Admin / Cashier': 'admin', Kasir: 'admin' }
+async function backendLokalAnggota(): Promise<Member[]> {
+  return ((await get<Settings>('settings'))?.personil ?? []).filter((p) => p.aktif).map((p) => ({ user_id: p.id, email: '', nama: p.nama, role: PERAN_JABATAN[p.jabatan] ?? 'operator', created_at: '' }) as Member)
+}
+/** Pengguna uji: personil pertama dengan peran `floq-peran`. */
+async function penggunaLokal() {
+  const peran = (localStorage.getItem('floq-peran') || 'abh') as Role
+  const m = (await backendLokalAnggota()).find((x) => x.role === peran)
+  return { id: m?.user_id ?? 'lokal', nama: m?.nama ?? peran.toUpperCase(), peran }
+}
 
 export const localBackend: Backend = {
   mode: 'local',
@@ -292,7 +304,23 @@ export const localBackend: Backend = {
   signedUrls: async () => ({}),
   photoDataUrl: async (photo) => photo.dataUrl ?? '',
 
-  listMembers: async () => [],
+  // Mode lokal: anggota = personil di pengaturan; pengguna = personil dengan jabatan sesuai peran uji.
+  async kirimTemuan(id, isi) {
+    const u = await penggunaLokal()
+    if (!bolehKirimTemuan(u.peran)) throw new Error('Hanya ABH atau pengawas SPBU ini yang dapat mengirim temuan')
+    const orang = await backendLokalAnggota()
+    const at = new Date().toISOString()
+    const data: TemuanData = { ...isi, status: 'terbuka', picNama: Object.fromEntries(orang.filter((m) => isi.pic.includes(m.user_id)).map((m) => [m.user_id, { nama: m.nama ?? '', peran: m.role }])), riwayat: [{ jenis: 'kirim', id: u.id, nama: u.nama, peran: u.peran, at, catatan: isi.instruksi, foto: [] }] }
+    await set('catatan-temuan', upsertById((await get<TemuanRecord[]>('catatan-temuan')) ?? [], { id, tanggal: at.slice(0, 10), shift: 0, data, createdAt: Date.now(), updatedAt: Date.now(), createdBy: u.id }))
+  },
+  async aksiTemuan(id, jenis, catatan, foto) {
+    const u = await penggunaLokal()
+    const recs = (await get<TemuanRecord[]>('catatan-temuan')) ?? []
+    const r = recs.find((x) => x.id === id)
+    if (!r) throw new Error('Temuan tidak ditemukan')
+    await set('catatan-temuan', upsertById(recs, { ...r, updatedAt: Date.now(), data: prosesTemuan(r.data, { jenis, id: u.id, nama: u.nama, peran: u.peran, at: new Date().toISOString(), catatan, foto }) }))
+  },
+  listMembers: () => backendLokalAnggota(),
   addMember: async () => {
     throw new Error('Anggota hanya tersedia bila Supabase dikonfigurasi.')
   },
