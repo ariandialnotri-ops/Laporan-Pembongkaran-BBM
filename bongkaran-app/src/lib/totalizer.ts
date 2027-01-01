@@ -7,6 +7,7 @@
  */
 import { parseAngka } from '@/lib/format'
 import type { Catatan } from '@/lib/catatan'
+import type { Pic, Verifikasi } from '@/lib/verifikasi'
 import { addDays, todayIso } from '@/lib/date'
 import type { Shift } from '@/lib/shift'
 import { PRODUK_OPTIONS, type Dispenser, type Nozzle, type Photo } from '@/lib/sop'
@@ -29,7 +30,18 @@ export interface TotalizerNozzle {
   fotoManual?: Photo[]
   /** Penginput totalisator digital akhir (kepala shift). */
   akhirOleh?: string
+  /** Akun yang mengirim tiap langkah, dan penjelasan bila angkanya janggal. */
+  picManual?: Pic
+  picAkhir?: Pic
+  verifikasiManual?: Verifikasi
+  verifikasiAkhir?: Verifikasi
 }
+
+/**
+ * Penjualan satu nozzle dalam satu shift di atas batas ini janggal (salah ketik atau angka terketik dua kali).
+ * Catatan Okt-Des 2026: penjualan digital terbesar 2.597 L per nozzle per shift.
+ */
+export const BATAS_JUAL_NOZZLE_L = 5000
 
 export type LangkahTotalizer = 'awal' | 'akhir'
 /** Langkah form: totalisator manual (security) lalu digital akhir shift (kepala shift). */

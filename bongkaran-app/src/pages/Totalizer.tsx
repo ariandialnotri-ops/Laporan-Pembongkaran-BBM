@@ -2,14 +2,20 @@ import { useState } from 'react'
 import { TandaRevisi } from '@/components/ui/tanda-revisi'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Camera, CircleCheck, Gauge, LoaderCircle, Lock, Send, Trash2 } from 'lucide-react'
+import { Camera, CircleCheck, Gauge, LoaderCircle, Send, Trash2, TriangleAlert } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
+import { BilahAksi, DiisiOtomatis, Kolom, Tersimpan } from '@/components/bongkaran/form-ringkas'
+import { InputLiter } from '@/components/bongkaran/input-liter'
+import { usePic, useVerifikasi } from '@/components/bongkaran/verifikasi-dialog'
+import { KELAS_BELUM, keIsian } from '@/lib/form-ringkas'
+import { literDariSimpan } from '@/lib/ketik-liter'
+import type { Verifikasi } from '@/lib/verifikasi'
 import type { FotoLokal } from '@/components/bongkaran/foto-lokal'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { PilihShift, useKunciShift } from '@/components/bongkaran/pilih-shift'
-import { ProdukChip, RecordTable, type Col } from '@/components/bongkaran/record-table'
+import { RecordTable, type Col } from '@/components/bongkaran/record-table'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
@@ -24,8 +30,7 @@ import { formatLiter, formatNumber, parseAngka } from '@/lib/format'
 import { shiftLabel, type Shift } from '@/lib/shift'
 import { statusShift } from '@/lib/status-isi'
 import { capWaktu, compressImage, genId } from '@/lib/image'
-import type { Photo } from '@/lib/sop'
-import { catatanLama, jualManual, jualNozzle, jualPerProduk, manualTerkirim, nextShift, nozzlePerDispenser, nozzleTerkirim, prevShift, totalizerLengkap, type LangkahForm, type TotalizerData, type TotalizerNozzle, type TotalizerRecord } from '@/lib/totalizer'
+import { BATAS_JUAL_NOZZLE_L, catatanLama, jualManual, jualNozzle, jualPerProduk, manualTerkirim, nextShift, nozzlePerDispenser, nozzleTerkirim, prevShift, totalizerLengkap, type LangkahForm, type TotalizerData, type TotalizerNozzle, type TotalizerRecord } from '@/lib/totalizer'
 import { usePhotoSrc } from '@/lib/use-photo-src'
 import { useCatatan } from '@/lib/use-catatan'
 import { useKeTerkirim } from '@/lib/terkirim'
@@ -109,7 +114,7 @@ const JUDUL_LANGKAH: Record<LangkahForm, { judul: string; oleh: string }> = {
 }
 
 /**
- * Form totalizer satu shift dalam 2 langkah per nozzle:
+ * Form totalizer satu shift dalam 2 langkah; semua nozzle yang sudah terisi dikirim dengan satu tombol:
  * (1) totalisator manual/mekanik oleh security: angka + foto wajib yang dicap tanggal-jam, waktu submit tercatat;
  * (2) totalisator digital akhir shift oleh kepala shift: awal otomatis dari akhir shift sebelumnya.
  * Penjualan digital dibandingkan dengan penjualan manual (selisih manual antarshift) per nozzle.
@@ -120,7 +125,6 @@ export function TotalizerForm() {
   const pumpTest = usePumpTestShift()
   const keTerkirim = useKeTerkirim()
   const konfirmasi = useKonfirmasi()
-  const toast = useToast()
   const [params, setParams] = useSearchParams()
   const { tanggal, shift, valid } = useKunciShift()
   const id = idShift(tanggal, shift)
@@ -128,21 +132,24 @@ export function TotalizerForm() {
   const sesudah = valid ? nextShift({ tanggal, shift }) : { tanggal, shift }
   const { recs } = useCatatan<TotalizerData>('totalizer', sebelum.tanggal, sesudah.tanggal)
   const prev = recs?.find((r) => r.id === idShift(sebelum.tanggal, sebelum.shift))
-  // Catatan terbaru shift ini dan shift berikutnya (diperbarui setiap submit nozzle).
+  const verif = useVerifikasi()
+  const pic = usePic()
+  // Catatan terbaru shift ini dan shift berikutnya (diperbarui setiap kirim).
   const [rec, setRec] = useState<TotalizerRecord | null>(null)
-  const [recNext, setRecNext] = useState<TotalizerRecord | null>(null)
   const [isian, setIsian] = useState<Record<string, string>>({})
   const [foto, setFoto] = useState<Record<string, FotoLokal | undefined>>({})
   const [petugas, setPetugas] = useState<Record<LangkahForm, string | null>>({ manual: null, digital: null })
   const [catatan, setCatatan] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [error, setError] = useState<{ nid: string; teks: string } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [info, setInfo] = useState<string | null>(null)
+  const [fokus, setFokus] = useState<string | null>(null)
   const namaShift = shiftLabel(shift).split(' (')[0]
   const lama = rec ?? recs?.find((r) => r.id === id)
-  const lanjut = recNext ?? recs?.find((r) => r.id === idShift(sesudah.tanggal, sesudah.shift))
+  const lanjut = recs?.find((r) => r.id === idShift(sesudah.tanggal, sesudah.shift))
   const srcOf = usePhotoSrc(Object.values(lama?.data.nozzle ?? {}).flatMap((n) => [...(n.fotoManual ?? []), ...(n.fotoAwal ?? []), ...(n.fotoAkhir ?? [])]))
   const adaIsian = Object.keys(isian).length > 0 || Object.values(foto).some(Boolean)
-  const guard = useLeaveGuard({ active: adaIsian, title: `Keluar dari totalizer ${namaShift}?`, detail: 'Angka nozzle yang belum disubmit akan hilang.' })
+  const guard = useLeaveGuard({ active: adaIsian, title: `Keluar dari totalizer ${namaShift}?`, detail: 'Angka dan foto yang belum dikirim akan hilang.' })
 
   if (!app.loaded || !recs) return <Loading />
   if (!valid) return <GlassCard className="p-space-md">Shift tidak dikenal.</GlassCard>
@@ -171,10 +178,11 @@ export function TotalizerForm() {
     const n = nozzles.find((x) => x.id === nid)!
     return lama?.data.nozzle[nid] ?? { nama: n.nama, produk: n.produk, awal: prevAkhir(nid), akhir: '' }
   }
+  const asli = (nid: string) => (langkah === 'manual' ? (tersimpan(nid).manual ?? '') : tersimpan(nid).akhir)
   // Awal digital: akhir shift sebelumnya (dikunci); diisi sendiri hanya bila shift sebelumnya kosong.
   const awalDariPrev = (nid: string) => prevAkhir(nid) !== ''
-  const nilaiAwal = (nid: string) => (awalDariPrev(nid) ? prevAkhir(nid) : (isian[kunci(nid, 'awal')] ?? tersimpan(nid).awal))
-  const nilai = (nid: string) => isian[kunci(nid)] ?? (langkah === 'manual' ? (tersimpan(nid).manual ?? '') : tersimpan(nid).akhir)
+  const nilaiAwal = (nid: string) => (awalDariPrev(nid) ? prevAkhir(nid) : (isian[kunci(nid, 'awal')] ?? literDariSimpan(tersimpan(nid).awal)))
+  const nilai = (nid: string) => isian[kunci(nid)] ?? literDariSimpan(asli(nid))
   const namaDefault = app.displayName === 'Mode lokal' ? '' : app.displayName
   const namaPetugas = (l: LangkahForm) =>
     petugas[l] ?? (l === 'manual' ? lama?.data.petugasManual : lama?.data.petugas) ?? (boleh(l) ? namaDefault || (l === 'digital' ? app.settings.namaPetugasDefault : '') : '')
@@ -188,105 +196,139 @@ export function TotalizerForm() {
     return d === null || m === null ? null : { digital: d, manual: m, selisih: d - m }
   }
 
-  const simpan = async (nid: string, patch: Partial<TotalizerNozzle>, l: LangkahForm) => {
-    const n = nozzles.find((x) => x.id === nid)!
+  const fotoLama = (nid: string) => tersimpan(nid).fotoManual ?? []
+  const adaFoto = (nid: string) => !!foto[kunci(nid)] || fotoLama(nid).length > 0
+  const diubah = (nid: string) =>
+    (isian[kunci(nid)] !== undefined && parseAngka(isian[kunci(nid)]) !== parseAngka(asli(nid))) ||
+    (langkah === 'digital' && isian[kunci(nid, 'awal')] !== undefined && parseAngka(isian[kunci(nid, 'awal')]) !== parseAngka(tersimpan(nid).awal)) ||
+    !!foto[kunci(nid)]
+
+  /** Hasil periksa langsung satu nozzle pada langkah ini. */
+  const periksa = (nid: string): { liter: number | null; tolak?: string; janggal?: string; kurang?: string } => {
+    const v = parseAngka(nilai(nid))
+    const nama = labelNozzle(nozzles.find((x) => x.id === nid)!.nama)
+    const shiftLalu = shiftLabel(sebelum.shift).split(' (')[0]
+    const dasar = langkah === 'manual' ? parseAngka(prev?.data.nozzle[nid]?.manual ?? '') : parseAngka(nilaiAwal(nid))
+    if (v === null) return { liter: null, kurang: 'angka' }
+    if (langkah === 'digital' && dasar === null) return { liter: null, kurang: 'angka awal' }
+    const liter = dasar === null ? null : v - dasar
+    // Masih mengetik: jangan ditegur sebelum jumlah angkanya cukup.
+    if (liter !== null && liter < 0 && fokus === nid && String(Math.trunc(v)).length < String(Math.trunc(dasar!)).length) return { liter: null, kurang: 'angka' }
+    if (liter !== null && liter < 0) return { liter, tolak: `Lebih kecil dari ${shiftLalu} (${formatNumber(dasar!, langkah === 'manual' ? 0 : 2)}). Periksa lagi angkanya. Bila angka ${shiftLalu} yang salah, hubungi pengawas.` }
+    return {
+      liter,
+      janggal: liter !== null && liter > BATAS_JUAL_NOZZLE_L ? `${nama}: penjualan ${formatLiter(liter, 0)} dalam satu shift, terlalu besar. Mungkin ada angka yang terketik dua kali atau koma yang terlewat.` : undefined,
+      kurang: langkah === 'manual' && !adaFoto(nid) ? 'foto' : undefined,
+    }
+  }
+
+  /** Simpan beberapa nozzle sekaligus di atas catatan terbaru, supaya isian petugas lain tidak tertimpa. */
+  const simpan = async (patch: Record<string, Partial<TotalizerNozzle>>, l: LangkahForm) => {
+    const terbaru = await app.backend.listCatatan<TotalizerData>('totalizer', tanggal, sesudah.tanggal)
+    const kini = terbaru.find((r) => r.id === id)
     const jam = nowHm()
-    const isiNozzle: TotalizerNozzle = { ...tersimpan(nid), nama: n.nama, produk: n.produk, ...patch }
-    const semua: TotalizerData['nozzle'] = { ...(lama?.data.nozzle ?? {}), [nid]: isiNozzle }
-    const akhirLengkap = nozzles.every((x) => nozzleTerkirim(semua[x.id], 'akhir', lamaFormat))
+    const semua: TotalizerData['nozzle'] = { ...(kini?.data.nozzle ?? {}) }
+    for (const [nid, p] of Object.entries(patch)) {
+      const n = nozzles.find((x) => x.id === nid)!
+      semua[nid] = { ...(semua[nid] ?? { awal: prevAkhir(nid), akhir: '' }), nama: n.nama, produk: n.produk, ...p }
+    }
+    const akhirLengkap = nozzles.every((x) => nozzleTerkirim(semua[x.id], 'akhir', catatanLama(kini)))
     const baru: TotalizerRecord = {
       id,
       tanggal,
       shift,
       data: {
         nozzle: semua,
-        petugas: (l === 'digital' ? namaPetugas('digital') : lama?.data.petugas ?? '').trim(),
-        petugasManual: (l === 'manual' ? namaPetugas('manual') : lama?.data.petugasManual ?? '').trim(),
-        jamAwal: lama?.data.jamAwal || jam,
-        jamAkhir: akhirLengkap ? lama?.data.jamAkhir || jam : '',
-        catatan: isiCatatan.trim(),
+        petugas: (l === 'digital' ? namaPetugas('digital') : (kini?.data.petugas ?? '')).trim(),
+        petugasManual: (l === 'manual' ? namaPetugas('manual') : (kini?.data.petugasManual ?? '')).trim(),
+        jamAwal: kini?.data.jamAwal || jam,
+        jamAkhir: akhirLengkap ? kini?.data.jamAkhir || jam : '',
+        catatan: (catatan ?? kini?.data.catatan ?? '').trim(),
       },
-      createdAt: lama?.createdAt ?? stamp(),
+      createdAt: kini?.createdAt ?? stamp(),
       updatedAt: stamp(),
-      createdBy: lama?.createdBy ?? app.session.user?.id ?? null,
+      createdBy: kini?.createdBy ?? app.session.user?.id ?? null,
     }
     await app.backend.saveCatatan('totalizer', baru)
     setRec(baru)
     // Akhir shift ini menjadi awal shift berikutnya: bila catatan shift berikutnya sudah ada, awalnya ikut diperbarui.
-    if (l === 'digital' && lanjut?.data.nozzle[nid] && lanjut.data.nozzle[nid].awal !== isiNozzle.akhir) {
-      const nx: TotalizerRecord = { ...lanjut, data: { ...lanjut.data, nozzle: { ...lanjut.data.nozzle, [nid]: { ...lanjut.data.nozzle[nid], awal: isiNozzle.akhir } } }, updatedAt: stamp() }
-      await app.backend.saveCatatan('totalizer', nx)
-      setRecNext(nx)
+    const nx = terbaru.find((r) => r.id === idShift(sesudah.tanggal, sesudah.shift))
+    if (l === 'digital' && nx) {
+      const ganti = Object.entries(patch).filter(([nid, p]) => nx.data.nozzle[nid] && nx.data.nozzle[nid].awal !== p.akhir)
+      if (ganti.length) {
+        const r: TotalizerRecord = { ...nx, data: { ...nx.data, nozzle: { ...nx.data.nozzle, ...Object.fromEntries(ganti.map(([nid, p]) => [nid, { ...nx.data.nozzle[nid], awal: p.akhir! }])) } }, updatedAt: stamp() }
+        await app.backend.saveCatatan('totalizer', r)
+      }
     }
     return baru
   }
 
-  const bersihkan = (nid: string) => {
-    const f = foto[kunci(nid)]
-    if (f) URL.revokeObjectURL(f.url)
-    setIsian((x) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== kunci(nid) && k !== kunci(nid, 'awal'))))
-    setFoto((x) => ({ ...x, [kunci(nid)]: undefined }))
-  }
+  const ubahan = nozzles.filter((n) => diubah(n.id))
+  const ditolak = ubahan.filter((n) => periksa(n.id).tolak)
+  const siap = ubahan.filter((n) => !periksa(n.id).tolak && !periksa(n.id).kurang)
+  const tertahan = ubahan.filter((n) => periksa(n.id).kurang)
+  const sisa = nozzles.filter((n) => !sudahPada(n.id, langkah) && !siap.includes(n)).length
 
-  const submitManual = async (nid: string) => {
-    const n = nozzles.find((x) => x.id === nid)!
-    const t = tersimpan(nid)
-    const v = nilai(nid).trim()
-    const salah = (teks: string) => setError({ nid, teks })
-    const angkaV = parseAngka(v)
-    if (angkaV === null) return salah(`Isi angka totalisator manual ${labelNozzle(n.nama).toLowerCase()}.`)
-    const pm = parseAngka(prev?.data.nozzle[nid]?.manual ?? '')
-    if (pm !== null && angkaV < pm) return salah(`Totalisator manual lebih kecil dari ${shiftLabel(sebelum.shift).split(' (')[0]} (${angka(prev!.data.nozzle[nid].manual!)}).`)
-    const f = foto[kunci(nid)]
-    if (!f && !(t.fotoManual ?? []).length) return salah('Foto totalisator manual wajib dilampirkan.')
-    if (!namaPetugas('manual').trim()) return salah('Isi nama security di atas.')
-    if (manualSudah(nid) && v !== (t.manual ?? '').trim() && !(await konfirmasi({ jenis: 'ubah', judul: `Ubah totalisator manual ${labelNozzle(n.nama).toLowerCase()}?`, pesan: <>Angka manual yang sudah disubmit akan diganti.</>, ya: 'Ya, ubah' }))) return
-    setBusy(nid)
-    setError(null)
-    try {
-      const fotoBaru: Photo[] = f ? [await app.backend.uploadPhoto(`totalizer-${id}`, f.blob, `totalisator-manual-${n.nama}.jpg`)] : (t.fotoManual ?? [])
-      const baru = await simpan(nid, { manual: v, manualAt: new Date().toISOString(), manualOleh: namaPetugas('manual').trim(), fotoManual: fotoBaru }, 'manual')
-      bersihkan(nid)
-      const selesai = nozzles.every((x) => manualTerkirim(baru.data.nozzle[x.id]))
-      toast(`${labelNozzle(n.nama)}: totalisator manual tersimpan${selesai ? ' · semua nozzle manual lengkap' : ''}`)
-    } catch (e) {
-      setError({ nid, teks: pesan(e) })
-    } finally {
-      setBusy(null)
+  const kirim = async () => {
+    const l = langkah
+    if (!namaPetugas(l).trim()) {
+      setError(l === 'manual' ? 'Isi nama security di atas.' : 'Isi nama kepala shift di atas.')
+      return keIsian('tot-petugas')
     }
-  }
-
-  const submitDigital = async (nid: string) => {
-    const n = nozzles.find((x) => x.id === nid)!
-    const t = tersimpan(nid)
-    const v = nilai(nid).trim()
-    const awal = nilaiAwal(nid).trim()
-    const salah = (teks: string) => setError({ nid, teks })
-    const a = parseAngka(awal)
-    const b = parseAngka(v)
-    if (a === null) return salah(`Isi totalisator awal ${labelNozzle(n.nama).toLowerCase()} (shift sebelumnya belum tercatat).`)
-    if (b === null) return salah(`Isi totalisator digital akhir ${labelNozzle(n.nama).toLowerCase()}.`)
-    if (b < a) return salah('Totalisator akhir lebih kecil dari awal.')
-    if (!namaPetugas('digital').trim()) return salah('Isi nama kepala shift di atas.')
-    if (digitalSudah(nid) && (v !== t.akhir.trim() || awal !== t.awal.trim()) && !(await konfirmasi({ jenis: 'ubah', judul: `Ubah totalisator digital ${labelNozzle(n.nama).toLowerCase()}?`, pesan: <>Angka yang sudah disubmit akan diganti dan memengaruhi penjualan shift ini{lanjut ? ' serta awal shift berikutnya' : ''}.</>, ya: 'Ya, ubah' }))) return
-    setBusy(nid)
+    const ganti = siap.filter((n) => sudahPada(n.id, l) && parseAngka(nilai(n.id)) !== parseAngka(asli(n.id)))
+    if (ganti.length && !(await konfirmasi({ jenis: 'ubah', judul: `Ubah ${ganti.length} angka yang sudah terkirim?`, pesan: <>{ganti.map((n) => labelNozzle(n.nama)).join(', ')} akan diganti{l === 'digital' ? <> dan memengaruhi penjualan shift ini{lanjut ? ' serta awal shift berikutnya' : ''}</> : null}.</>, ya: 'Ya, ubah' }))) return
+    const janggal = siap.flatMap((n) => periksa(n.id).janggal ?? [])
+    const verifikasi: Verifikasi | null | undefined = janggal.length ? await verif.minta(janggal) : undefined
+    if (verifikasi === null) return
     setError(null)
+    setInfo(null)
+    setBusy('Menyimpan…')
     try {
       const at = new Date().toISOString()
-      const baru = await simpan(nid, { awal, akhir: v, awalAt: t.awalAt ?? at, akhirAt: at, akhirOleh: namaPetugas('digital').trim() }, 'digital')
-      bersihkan(nid)
-      const selesai = nozzles.every((x) => nozzleTerkirim(baru.data.nozzle[x.id], 'akhir', false) || (lamaFormat && digitalSudah(x.id)))
-      if (selesai) {
-        guard.bypass()
+      const oleh = namaPetugas(l).trim()
+      const patch: Record<string, Partial<TotalizerNozzle>> = {}
+      let ke = 0
+      const nFoto = siap.filter((n) => foto[kunci(n.id)]).length
+      for (const n of siap) {
+        const v = nilai(n.id)
+        const cat = periksa(n.id).janggal ? verifikasi : undefined
+        if (l === 'digital') {
+          patch[n.id] = { awal: nilaiAwal(n.id).trim(), akhir: v, awalAt: tersimpan(n.id).awalAt ?? at, akhirAt: at, akhirOleh: oleh, picAkhir: pic(), verifikasiAkhir: cat }
+          continue
+        }
+        const f = foto[kunci(n.id)]
+        if (f) setBusy(`Mengirim foto ${++ke} dari ${nFoto}…`)
+        patch[n.id] = { manual: v, manualAt: at, manualOleh: oleh, fotoManual: f ? [await app.backend.uploadPhoto(`totalizer-${id}`, f.blob, `totalisator-manual-${n.nama}.jpg`)] : fotoLama(n.id), picManual: pic(), verifikasiManual: cat }
+      }
+      setBusy('Menyimpan…')
+      const baru = await simpan(patch, l)
+      for (const n of siap) if (foto[kunci(n.id)]) URL.revokeObjectURL(foto[kunci(n.id)]!.url)
+      const terkirim = new Set(siap.flatMap((n) => [kunci(n.id), kunci(n.id, 'awal')]))
+      setIsian((x) => Object.fromEntries(Object.entries(x).filter(([k]) => !terkirim.has(k))))
+      setFoto((x) => Object.fromEntries(Object.entries(x).filter(([k]) => !terkirim.has(k))))
+      const beres = nozzles.every((x) => (l === 'manual' ? manualTerkirim(baru.data.nozzle[x.id]) : nozzleTerkirim(baru.data.nozzle[x.id], 'akhir', false) || (lamaFormat && digitalSudah(x.id))))
+      if (!beres || tertahan.length || ditolak.length) return setInfo(`${siap.map((n) => labelNozzle(n.nama)).join(', ')} tersimpan.`)
+      guard.bypass()
+      const arsip = app.can('/laporan/totalizer') ? [{ to: '/laporan/totalizer', label: 'Arsip totalizer' }] : []
+      if (l === 'manual')
+        keTerkirim({
+          judul: `Totalisator manual ${namaShift} lengkap`,
+          detail: `${formatTanggalIso(tanggal)}, ${nowHm()} · ${oleh}`,
+          baris: nozzles.map((n): [string, string] => {
+            const j = jualManual(prev?.data.nozzle[n.id], baru.data.nozzle[n.id])
+            return [`${labelNozzle(n.nama)} ${n.produk}`, j === null ? angka(baru.data.nozzle[n.id].manual!) : formatLiter(j, 0)]
+          }),
+          aksi: [...(boleh('digital') && !digitalSelesai ? [{ to: `/totalizer/${tanggal}/${shift}?langkah=digital`, label: 'Lanjut totalisator digital' }] : []), { to: '/totalizer', label: 'Pilih shift lain' }],
+        })
+      else
         keTerkirim({
           judul: `Totalizer ${namaShift} lengkap`,
           detail: `${formatTanggalIso(tanggal)}, ${shiftLabel(shift)} · akhir shift ini menjadi awal ${shiftLabel(sesudah.shift).split(' (')[0]}`,
           baris: [...jualPerProduk([baru], pumpTest).map((x): [string, string] => [x.produk, formatLiter(x.liter, 2)]), ['Kepala shift', baru.data.petugas], ['Security (manual)', baru.data.petugasManual || '-']],
-          aksi: [{ to: '/totalizer', label: 'Pilih shift lain' }, ...(app.can('/laporan/totalizer') ? [{ to: '/laporan/totalizer', label: 'Arsip totalizer' }] : [])],
+          aksi: [{ to: '/totalizer', label: 'Pilih shift lain' }, ...arsip],
         })
-      } else toast(`${labelNozzle(n.nama)}: totalisator digital akhir tersimpan`)
     } catch (e) {
-      setError({ nid, teks: pesan(e) })
+      setError(`Belum tersimpan: ${pesan(e)}. Isian Anda masih ada, coba kirim lagi.`)
     } finally {
       setBusy(null)
     }
@@ -304,7 +346,7 @@ export function TotalizerForm() {
             <h2 className="text-headline-md font-bold text-on-surface">{shiftLabel(shift)}</h2>
             <span className="text-body-sm text-on-surface-variant">{formatTanggalIso(tanggal)}</span>
           </div>
-          {digitalSelesai ? <Pill tone="success">Lengkap</Pill> : manualSelesai ? <Pill>Digital belum</Pill> : <Pill tone="error">Manual belum</Pill>}
+          {digitalSelesai ? <Pill tone="success">Lengkap</Pill> : manualSelesai ? <Pill>Digital belum</Pill> : <Pill>Manual belum</Pill>}
         </div>
         <TandaRevisi dari={lama} />
         <div role="tablist" aria-label="Langkah pengisian" className="inset-field grid grid-cols-2 gap-1 rounded-md p-1">
@@ -326,16 +368,10 @@ export function TotalizerForm() {
             </button>
           ))}
         </div>
-        <Field label={langkah === 'manual' ? 'Nama security' : 'Nama kepala shift'} htmlFor="tot-petugas">
-          <Input id="tot-petugas" value={namaPetugas(langkah)} disabled={!bolehUbah} onChange={(e) => setPetugas((x) => ({ ...x, [langkah]: e.target.value }))} />
-        </Field>
-        <span className="text-body-sm text-on-surface-variant">
-          {langkah === 'manual'
-            ? 'Security: baca totalisator manual (mekanik) tiap nozzle saat pergantian shift, foto angkanya (tanggal & jam otomatis tercetak di foto), lalu Submit per nozzle.'
-            : `Kepala shift: cukup isi totalisator digital akhir shift tiap nozzle. Awal otomatis dari akhir ${shiftLabel(sebelum.shift).split(' (')[0]}, dan akhir shift ini otomatis menjadi awal ${shiftLabel(sesudah.shift).split(' (')[0]}.`}
-        </span>
-        {!bolehUbah && (
-          <span className="rounded-md bg-amber-50 px-space-sm py-space-xs text-body-sm text-amber-900">
+        {bolehUbah ? (
+          <DiisiOtomatis key={langkah} id="tot-petugas" label={langkah === 'manual' ? 'Nama security' : 'Nama kepala shift'} teks={langkah === 'digital' ? `Jam, dan awal dari akhir ${shiftLabel(sebelum.shift).split(' (')[0]}` : 'Jam pengiriman'} nama={namaPetugas(langkah)} onNama={(v) => setPetugas((x) => ({ ...x, [langkah]: v }))} />
+        ) : (
+          <span className="rounded-md bg-amber-50 px-space-sm py-space-xs text-body-md text-amber-900">
             Langkah ini diisi oleh {JUDUL_LANGKAH[langkah].oleh.toLowerCase()} (atau pengawas/ABH). Anda dapat melihat datanya.
           </span>
         )}
@@ -344,162 +380,145 @@ export function TotalizerForm() {
       {nozzlePerDispenser(nozzles, app.settings.dispensers ?? []).map((g, gi) => (
         <section key={g.judul} aria-label={g.judul} className={cn('flex flex-col gap-space-xs', gi === 0 ? 'animate-entrance-2' : 'animate-entrance-3')}>
           <SectionHeader id={`tot-${gi}`} title={g.judul} />
-          {g.nozzles.map((n) => {
-            const t = tersimpan(n.id)
-            const sudah = sudahPada(n.id, langkah)
-            const asli = langkah === 'manual' ? (t.manual ?? '') : t.akhir
-            const berubah = (isian[kunci(n.id)] !== undefined && isian[kunci(n.id)].trim() !== asli.trim()) || (isian[kunci(n.id, 'awal')] !== undefined && isian[kunci(n.id, 'awal')].trim() !== t.awal.trim())
-            const v = nilai(n.id)
-            const fl = foto[kunci(n.id)]
-            const at = langkah === 'manual' ? t.manualAt : t.akhirAt
-            const oleh = langkah === 'manual' ? t.manualOleh : t.akhirOleh
-            const cek = langkah === 'digital' ? banding(n.id, v) : banding(n.id, undefined, v)
-            const lebih = cek !== null && Math.abs(cek.selisih) > batas
-            const jm = langkah === 'manual' ? jualManual(prev?.data.nozzle[n.id], { ...t, manual: v }) : null
-            const jd = langkah === 'digital' ? jualNozzle({ awal: nilaiAwal(n.id), akhir: v }) : null
-            const fotoTersimpan = langkah === 'manual' ? (t.fotoManual ?? []) : [...(t.fotoAwal ?? []), ...(t.fotoAkhir ?? [])]
-            return (
-              <GlassCard key={n.id} level={2} className={cn('flex flex-col gap-space-sm p-space-md', sudah && !berubah && !fl && 'ring-1 ring-emerald-300', lebih && 'ring-2 ring-error')}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2">
-                    <span className="text-body-md font-bold text-on-surface">{labelNozzle(n.nama)}</span>
-                    <ProdukChip produk={n.produk} />
-                  </span>
-                  {sudah && !berubah && !fl ? (
-                    <span className="flex items-center gap-1 text-right text-body-sm font-semibold text-emerald-700">
-                      <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
-                      {at ? `${new Date(at).toTimeString().slice(0, 5)}${oleh ? ` · ${oleh}` : ''}` : 'Terkirim'}
-                    </span>
-                  ) : (
-                    <span className="text-body-sm font-semibold text-orange-700">{berubah && sudah ? 'Diubah, belum disubmit' : 'Belum disubmit'}</span>
-                  )}
-                </div>
-
-                {langkah === 'digital' &&
-                  (awalDariPrev(n.id) ? (
-                    <span className="tabular flex items-center gap-1.5 text-body-sm text-on-surface-variant">
-                      <Lock aria-hidden="true" className="size-3.5" />
-                      Awal {angka(nilaiAwal(n.id))} · akhir {shiftLabel(sebelum.shift).split(' (')[0]}
-                    </span>
-                  ) : (
-                    <Field label="Totalisator awal (shift sebelumnya belum tercatat)" htmlFor={`tot-awal-${n.id}`}>
-                      <Input
-                        id={`tot-awal-${n.id}`}
-                        numeric
-                        inputMode="decimal"
-                        suffix="L"
-                        disabled={!bolehUbah || busy === n.id}
-                        value={nilaiAwal(n.id)}
-                        onChange={(e) => {
-                          setError(null)
-                          setIsian((x) => ({ ...x, [kunci(n.id, 'awal')]: e.target.value }))
-                        }}
-                      />
-                    </Field>
-                  ))}
-
-                <div className="flex items-end gap-space-sm">
-                  <Field label={langkah === 'manual' ? 'Totalisator manual (mekanik)' : 'Totalisator digital akhir'} htmlFor={`tot-${langkah}-${n.id}`} className="min-w-0 flex-1">
-                    <Input
-                      id={`tot-${langkah}-${n.id}`}
-                      numeric
-                      inputMode="decimal"
-                      suffix="L"
-                      disabled={!bolehUbah || busy === n.id}
-                      value={v}
-                      onChange={(e) => {
-                        setError(null)
-                        setIsian((x) => ({ ...x, [kunci(n.id)]: e.target.value }))
-                      }}
-                    />
-                  </Field>
-                  {langkah === 'manual' && (
-                    <label className={cn(buttonVariants({ variant: fl || fotoTersimpan.length ? 'soft' : 'primary' }), 'h-12 shrink-0 cursor-pointer', (!bolehUbah || busy === n.id) && 'pointer-events-none opacity-50')}>
-                      <Camera aria-hidden="true" />
-                      <span>{fl || fotoTersimpan.length ? 'Ganti foto' : 'Foto'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        className="sr-only"
-                        aria-label={`Foto totalisator manual ${labelNozzle(n.nama).toLowerCase()}`}
-                        onChange={(e) => {
-                          const file = e.target.files?.[0]
-                          e.target.value = ''
-                          if (!file) return
-                          // Tanggal & jam dicap ke foto sebagai bukti waktu pembacaan.
-                          void compressImage(file, { cap: [capWaktu(), namaSpbu, `${labelNozzle(n.nama)} · ${n.produk} · totalisator manual`] }).then((blob) => {
-                            if (fl) URL.revokeObjectURL(fl.url)
-                            setFoto((x) => ({ ...x, [kunci(n.id)]: { id: genId('f'), blob, url: URL.createObjectURL(blob) } }))
-                          })
-                        }}
-                      />
+          <GlassCard level={2} className="flex flex-col divide-y divide-outline-variant/50 px-space-md">
+            {g.nozzles.map((n) => {
+              const t = tersimpan(n.id)
+              const c = periksa(n.id)
+              const ubah = diubah(n.id)
+              const beres = sudahPada(n.id, langkah) && !ubah
+              const fl = foto[kunci(n.id)]
+              const fotoSimpan = langkah === 'manual' ? fotoLama(n.id) : []
+              const at = langkah === 'manual' ? t.manualAt : t.akhirAt
+              const oleh = langkah === 'manual' ? t.manualOleh : t.akhirOleh
+              const banding2 = langkah === 'digital' ? banding(n.id, nilai(n.id)) : banding(n.id, undefined, nilai(n.id))
+              const lebih = banding2 !== null && Math.abs(banding2.selisih) > batas
+              const nama = labelNozzle(n.nama)
+              return (
+                <div key={n.id} className="flex flex-col gap-space-xs py-space-md">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={`tot-${langkah}-${n.id}`} className="text-body-lg font-bold text-on-surface">
+                      {nama} <span className="font-medium text-on-surface-variant">{n.produk}</span>
                     </label>
-                  )}
-                </div>
-
-                {(fl || fotoTersimpan.length > 0) && (
-                  <div className="flex items-center gap-space-xs">
-                    {fl ? (
-                      <>
-                        <img src={fl.url} alt={`Foto totalisator manual ${n.nama} (belum disubmit)`} className="size-16 rounded-md object-cover ring-2 ring-orange-300" />
-                        <Button variant="ghost" size="sm" onClick={() => (URL.revokeObjectURL(fl.url), setFoto((x) => ({ ...x, [kunci(n.id)]: undefined })))}>
-                          Hapus foto
-                        </Button>
-                      </>
-                    ) : (
-                      fotoTersimpan.map((p) =>
-                        srcOf(p) ? (
-                          <a key={p.id} href={srcOf(p)} target="_blank" rel="noreferrer">
-                            <img src={srcOf(p)} alt={`Foto totalisator manual ${n.nama}`} className="size-16 rounded-md object-cover" />
-                          </a>
-                        ) : (
-                          <span key={p.id} className="size-16 animate-pulse rounded-md bg-surface-container" />
-                        ),
-                      )
+                    {beres && (
+                      <span className="flex items-center gap-1 text-right text-body-md font-semibold text-emerald-800">
+                        <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
+                        {at ? `${new Date(at).toTimeString().slice(0, 5)}${oleh ? ` ${oleh}` : ''}` : 'Terkirim'}
+                      </span>
                     )}
-                    <span className="text-body-sm text-on-surface-variant">{fl ? 'Foto bercap waktu, belum disubmit' : 'Foto totalisator manual'}</span>
                   </div>
-                )}
-
-                {jm !== null && <span className={cn('tabular text-body-sm', jm < 0 ? 'font-semibold text-error' : 'text-on-surface-variant')}>Penjualan menurut manual: {formatLiter(jm, 0)}</span>}
-                {jd !== null && <span className={cn('tabular text-body-sm', jd < 0 ? 'font-semibold text-error' : 'text-on-surface-variant')}>Penjualan digital: {formatLiter(jd, 2)}</span>}
-                {cek !== null && (
-                  <span className={cn('tabular rounded-md px-space-sm py-1.5 text-body-sm', lebih ? 'bg-error-container/50 font-semibold text-on-error-container' : 'bg-emerald-50 text-emerald-800')}>
-                    {lebih ? 'Selisih digital vs manual ' : 'Digital vs manual sesuai · selisih '}
-                    {formatNumber(cek.selisih, 1)} L{lebih ? ` (batas ±${formatNumber(batas)} L). Periksa ulang angka & foto.` : ''}
-                  </span>
-                )}
-                {error?.nid === n.id && <ErrorBox text={error.teks} />}
-                {bolehUbah && (
-                  <Button variant={sudah && !berubah && !fl ? 'glass' : 'primary'} disabled={busy !== null} onClick={() => void (langkah === 'manual' ? submitManual(n.id) : submitDigital(n.id))}>
-                    {busy === n.id ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
-                    {sudah && !berubah && !fl ? `Submit ulang ${labelNozzle(n.nama).toLowerCase()}` : `Submit ${labelNozzle(n.nama).toLowerCase()}`}
-                  </Button>
-                )}
-              </GlassCard>
-            )
-          })}
+                  {langkah === 'digital' &&
+                    (awalDariPrev(n.id) ? (
+                      <span className="tabular text-body-md text-on-surface-variant">Awal {angka(nilaiAwal(n.id))}</span>
+                    ) : (
+                      <Kolom label="Angka awal (shift lalu belum tercatat)" htmlFor={`tot-awal-${n.id}`}>
+                        <InputLiter id={`tot-awal-${n.id}`} disabled={!bolehUbah || busy !== null} value={nilaiAwal(n.id)} onChange={(v) => (setError(null), setIsian((x) => ({ ...x, [kunci(n.id, 'awal')]: v })))} />
+                      </Kolom>
+                    ))}
+                  <div className="flex items-center gap-space-sm">
+                    <InputLiter id={`tot-${langkah}-${n.id}`} className={cn('h-14 min-w-0 flex-1 [&_input]:text-numeric-lg', c.tolak && ubah && 'ring-2 ring-error')} disabled={!bolehUbah || busy !== null} value={nilai(n.id)} onFocus={() => setFokus(n.id)} onBlur={() => setFokus(null)} onChange={(v) => (setError(null), setIsian((x) => ({ ...x, [kunci(n.id)]: v })))} />
+                    {langkah === 'manual' && bolehUbah && (
+                      <label className={cn('relative flex h-14 w-24 shrink-0 cursor-pointer items-center justify-center gap-1 overflow-hidden rounded-md border-[1.5px] text-body-md font-semibold', fl || fotoSimpan.length ? 'border-emerald-400 bg-emerald-50 text-emerald-900' : 'border-dashed border-primary text-primary', busy !== null && 'pointer-events-none opacity-50')}>
+                        {fl ? <img src={fl.url} alt={`Foto totalisator manual ${nama.toLowerCase()} (belum dikirim)`} className="absolute inset-0 size-full object-cover" /> : <Camera aria-hidden="true" className="size-5" />}
+                        <span className={cn(fl && 'absolute inset-x-0 bottom-0 bg-black/65 text-center text-white')}>{fl || fotoSimpan.length ? 'Ganti' : 'Foto'}</span>
+                        <input
+                          id={`tot-foto-${n.id}`}
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          className="sr-only"
+                          aria-label={`Foto totalisator manual ${nama.toLowerCase()}`}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0]
+                            e.target.value = ''
+                            if (!file) return
+                            // Tanggal & jam dicap ke foto sebagai bukti waktu pembacaan.
+                            compressImage(file, { cap: [capWaktu(), namaSpbu, `${nama} · ${n.produk} · totalisator manual`] }).then(
+                              (blob) => {
+                                if (fl) URL.revokeObjectURL(fl.url)
+                                setError(null)
+                                setFoto((x) => ({ ...x, [kunci(n.id)]: { id: genId('f'), blob, url: URL.createObjectURL(blob) } }))
+                              },
+                              () => setError(`Foto ${nama} tidak terbaca. Ambil ulang fotonya.`),
+                            )
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                  <div role="status" className="tabular flex flex-col gap-1 text-body-md">
+                    {c.tolak ? (
+                      <span className="rounded-md bg-error-container/70 px-space-sm py-2 font-semibold text-on-error-container">{c.tolak}</span>
+                    ) : c.janggal ? (
+                      <span className="rounded-md bg-amber-50 px-space-sm py-2 font-semibold text-amber-950">Penjualan {formatLiter(c.liter!, 0)}, terlalu besar untuk satu shift. Periksa lagi angkanya.</span>
+                    ) : c.liter !== null ? (
+                      <span className="font-semibold text-on-surface-variant">Terjual {formatLiter(c.liter, langkah === 'manual' ? 0 : 2)}</span>
+                    ) : null}
+                    {lebih && banding2 && !c.tolak && !c.janggal && (
+                      <span className="rounded-md bg-amber-50 px-space-sm py-2 font-semibold text-amber-950">
+                        Selisih digital dan manual {formatNumber(banding2.selisih, 1)} L (batas ±{formatNumber(batas)} L). Periksa ulang angka dan foto.
+                      </span>
+                    )}
+                    {ubah && c.kurang === 'foto' && <span className="font-semibold text-amber-900">Foto belum diambil</span>}
+                    {!fl && fotoSimpan.map((p) => srcOf(p) && (
+                      <a key={p.id} href={srcOf(p)} target="_blank" rel="noreferrer" className="flex min-h-11 items-center self-start font-semibold text-primary">
+                        Lihat foto
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </GlassCard>
         </section>
       ))}
 
       <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-        {langkah === 'manual' && manualSelesai && !digitalSelesai && boleh('digital') && <Button onClick={() => pilihLangkah('digital')}>Lanjut ke langkah 2 · Digital akhir shift</Button>}
         {ringkas.length > 0 && (
-          <div className="flex flex-col gap-1 rounded-md bg-surface-container-low p-space-sm">
-            <span className="text-tag uppercase text-on-surface-variant">Penjualan tercatat (digital)</span>
+          <div className="flex flex-col gap-1">
+            <span className="text-body-lg font-bold text-on-surface">Penjualan tercatat (digital)</span>
             {ringkas.map((x) => (
-              <span key={x.produk} className="tabular flex justify-between text-body-sm">
+              <span key={x.produk} className="tabular flex justify-between text-body-md">
                 <span className="text-on-surface-variant">{x.produk}</span>
                 <b className="text-on-surface">{formatLiter(x.liter, 2)}</b>
               </span>
             ))}
           </div>
         )}
-        <Field label="Catatan shift (opsional, ikut tersimpan saat submit nozzle)" htmlFor="tot-catatan">
-          <Input id="tot-catatan" autoComplete="off" value={isiCatatan} disabled={!boleh('manual') && !boleh('digital')} placeholder="Mis. display nozzle 3 mati" onChange={(e) => setCatatan(e.target.value)} />
-        </Field>
+        <Kolom label="Catatan shift (opsional)" htmlFor="tot-catatan">
+          <Input id="tot-catatan" autoComplete="off" value={isiCatatan} disabled={!bolehUbah || busy !== null} placeholder="Mis. display nozzle 3 mati" onChange={(e) => setCatatan(e.target.value)} />
+        </Kolom>
       </GlassCard>
+
+      <ErrorBox text={error} />
+      <Tersimpan teks={info} />
+      {bolehUbah && (
+        <BilahAksi catatan={!ditolak.length && siap.length && (tertahan.length || sisa) ? `${sisa || tertahan.length} nozzle lain belum lengkap, bisa dikirim menyusul.` : undefined}>
+          {ditolak.length ? (
+            <Button size="lg" className={KELAS_BELUM} onClick={() => keIsian(`tot-${langkah}-${ditolak[0].id}`)}>
+              <TriangleAlert aria-hidden="true" />
+              Perbaiki {labelNozzle(ditolak[0].nama)}
+            </Button>
+          ) : siap.length ? (
+            <Button size="lg" disabled={busy !== null} onClick={() => void kirim()}>
+              {busy ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
+              {busy ?? `Kirim ${siap.length} nozzle`}
+            </Button>
+          ) : tertahan.length ? (
+            <Button size="lg" className={KELAS_BELUM} onClick={() => keIsian(periksa(tertahan[0].id).kurang === 'foto' ? `tot-foto-${tertahan[0].id}` : periksa(tertahan[0].id).kurang === 'angka awal' ? `tot-awal-${tertahan[0].id}` : `tot-${langkah}-${tertahan[0].id}`)}>
+              Kurang: {periksa(tertahan[0].id).kurang} {labelNozzle(tertahan[0].nama)}
+            </Button>
+          ) : langkah === 'manual' && manualSelesai && !digitalSelesai && boleh('digital') ? (
+            <Button size="lg" onClick={() => pilihLangkah('digital')}>
+              Lanjut totalisator digital
+            </Button>
+          ) : (
+            <Button size="lg" className={KELAS_BELUM} disabled={!sisa} onClick={() => keIsian(`tot-${langkah}-${nozzles.find((n) => !sudahPada(n.id, langkah))?.id}`)}>
+              {sisa ? `Isi ${sisa} nozzle` : 'Semua nozzle sudah terkirim'}
+            </Button>
+          )}
+        </BilahAksi>
+      )}
+      {verif.dialog}
       {guard.dialog}
     </div>
   )

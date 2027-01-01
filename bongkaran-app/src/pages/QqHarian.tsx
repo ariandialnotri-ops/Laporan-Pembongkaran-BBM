@@ -1,23 +1,20 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Beaker, Camera, ChevronRight, CircleCheck, Flag, Lock, Plus, Send, Trash2, TriangleAlert } from 'lucide-react'
+import { CircleCheck, LoaderCircle, Lock, Send, TriangleAlert } from 'lucide-react'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
-import { Field, Ladder } from '@/components/bongkaran/form-bits'
-import { FotoWajib, type FotoLokal } from '@/components/bongkaran/foto-lokal'
+import { BilahAksi, DiisiOtomatis, FotoRingkas, Kelompok, Kolom, PilihanKetuk, Tersimpan } from '@/components/bongkaran/form-ringkas'
+import type { FotoLokal } from '@/components/bongkaran/foto-lokal'
 import { PilihHarian } from '@/components/bongkaran/pilih-harian'
 import { useKunciShift } from '@/components/bongkaran/pilih-shift'
 import { Loading } from '@/components/bongkaran/load-state'
-import { SectionHeader } from '@/components/bongkaran/section-header'
-import { SimpanBaris } from '@/components/bongkaran/simpan-baris'
 import { StokGate, useStokShift } from '@/components/bongkaran/stok-gate'
 import { TtdUjiFields } from '@/components/bongkaran/ttd-uji'
 import { cekTtdUji, simpanTtdUji, ttdUjiAwal } from '@/lib/ttd-uji'
+import { KELAS_BELUM, keIsian, teksKurang } from '@/lib/form-ringkas'
+import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
-import { Pill } from '@/components/ui/pill'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { useToast } from '@/components/ui/toast'
 import { useApp } from '@/lib/app-state'
 import {
   newQqKualitas,
@@ -48,6 +45,12 @@ const stamp = () => Date.now()
 const isoNow = () => new Date().toISOString()
 const jamDari = (iso?: string) => (iso ? new Date(iso).toTimeString().slice(0, 5) : '')
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/** Volume sampel pump test uji density: 1 L (standar yang dipakai petugas). */
+const VOLUME_SAMPEL = '1'
+/** Id baris tetap per produk & tanggal, supaya foto dan isian selalu berpasangan. */
+const idBaris = (produk: string, tanggal: string) => `qk_${produk.toLowerCase().replace(/[^a-z0-9]+/g, '-')}_${tanggal.replace(/-/g, '')}`
+const AKHIR = 'akhir'
 
 const kualitasValid = (k: QqKualitas) => (!qqD15(k).d15 ? 'Lengkapi density dan suhu.' : null)
 
@@ -87,13 +90,12 @@ const samaPersis = (a?: QqKualitas, b?: QqKualitas) => !!a && !!b && normalizeDe
 const kunciKembali = (rowId: string) => `kembali-${rowId}`
 
 /**
- * Halaman form Density Harian (hari ini, shift 1, paling lambat 10:00): density per produk (disimpan
- * per baris), foto hydrometer tiap produk (kolase WhatsApp) dan struk pump test (disimpan
+ * Halaman form Density Harian (hari ini, shift 1, paling lambat 10:00): satu produk per layar (disimpan
+ * per produk, lalu pindah ke produk berikutnya), bagian Kirim di akhir; foto hydrometer tiap produk (kolase WhatsApp) dan struk pump test (disimpan
  * di riwayat aplikasi). Foto kolase juga disimpan sementara di HP untuk laporan gabungan Kualitas Harian.
  */
 export function QqHarian() {
   const app = useApp()
-  const toast = useToast()
   const { tanggal, shift, valid } = useKunciShift()
   const bolehIsi = tanggal === todayIso() && shift === 1
   const key = { tanggal, shift }
@@ -109,7 +111,7 @@ export function QqHarian() {
   const fresh = (): QqData => ({
     petugas: app.displayName === 'Mode lokal' ? app.settings.namaPetugasDefault : app.displayName,
     jam: nowHm(),
-    kualitas: [newQqKualitas(PRODUK_OPTIONS[0])],
+    kualitas: [],
     kuantitas: [],
     catatan: '',
   })
@@ -122,13 +124,15 @@ export function QqHarian() {
   const [waktuFoto, setWaktuFoto] = useState<Record<string, string>>({})
   const [ttd, setTtd] = useState(() => ttdUjiAwal(app.settings.namaSecurityDefault ?? ''))
   const keTerkirim = useKeTerkirim()
+  const [pilih, setPilih] = useState<string | null>(null)
+  const [info, setInfo] = useState<string | null>(null)
   const belumSimpan = draft?.id === id && !data.selesaiAt ? data.kualitas.filter((k) => !k.savedAt).length + data.kuantitas.filter((n) => !n.savedAt).length : 0
   const guard = useLeaveGuard({
     active: bolehIsi,
     title: 'Keluar dari density harian?',
     detail: belumSimpan
-      ? `${belumSimpan} baris uji belum disimpan dan akan hilang. Simpan tiap baris dengan tombol Simpan sebelum keluar.`
-      : 'Baris yang sudah disimpan tetap ada; uji baru dianggap selesai setelah dikirim. Foto yang sudah diambil akan hilang.',
+      ? `${belumSimpan} produk belum disimpan dan akan hilang.`
+      : 'Produk yang sudah disimpan tetap ada; uji baru dianggap selesai setelah dikirim. Foto yang sudah diambil akan hilang.',
   })
 
   if (!app.loaded) return <Loading />
@@ -150,8 +154,29 @@ export function QqHarian() {
     setError(null)
     setDraft({ id, data: { ...data, ...patch } })
   }
-  // Mengubah baris membatalkan tanda "tersimpan" sampai disimpan lagi.
-  const setK = (i: number, patch: Partial<QqKualitas>) => setData({ kualitas: data.kualitas.map((k, j) => (j === i ? { ...k, ...patch, savedAt: undefined } : k)) })
+  const nozzles = app.settings.nozzles ?? []
+  const dijual = PRODUK_OPTIONS.filter((p) => (nozzles.length ? nozzles.some((n) => n.produk === p) : !app.tanks.length || app.tanks.some((t) => t.produk === p)))
+  const produk = [...dijual, ...[...new Set(data.kualitas.map((k) => k.produk))].filter((p) => !dijual.includes(p))]
+  const nozzleProduk = (p: string) => nozzles.filter((n) => n.produk === p)
+  const barisProduk = (p: string): QqKualitas => {
+    const ada = data.kualitas.find((k) => k.produk === p)
+    if (ada) return ada
+    const satu = nozzleProduk(p).length === 1 ? nozzleProduk(p)[0] : undefined
+    return { ...newQqKualitas(p), id: idBaris(p, tanggal), pumpTest: VOLUME_SAMPEL, nozzleId: satu?.id, nozzle: satu?.nama }
+  }
+  const fotoLengkap = (k: QqKualitas) => !!foto[k.id] && !!bukti[kunciKembali(k.id)]?.length
+  const beres = (k: QqKualitas | undefined) => !!k?.savedAt && fotoLengkap(k)
+  const sudahKirim = !!existing?.data.selesaiAt && !draft
+  const berikut = (kecuali?: string) => produk.find((p) => p !== kecuali && !beres(data.kualitas.find((k) => k.produk === p))) ?? AKHIR
+  const aktif = pilih ?? (sudahKirim ? AKHIR : berikut())
+  const row = barisProduk(aktif === AKHIR ? produk[0] : aktif)
+  // Mengubah isian membatalkan tanda "tersimpan" sampai disimpan lagi.
+  const setRow = (patch: Partial<QqKualitas>) => {
+    setPilih(aktif)
+    setRowError({ ...rowError, [row.id]: '' })
+    setInfo(null)
+    setData({ kualitas: upsert(data.kualitas, { ...row, ...patch, savedAt: undefined, verifikasi: undefined }) })
+  }
 
   /** Simpan ke server berdasar data yang sudah tersimpan (baris lain yang belum disimpan tidak ikut). */
   const persist = async (mutate: (base: QqData) => QqData) => {
@@ -170,9 +195,8 @@ export function QqHarian() {
     await app.saveDaily(rec)
   }
 
-  const simpanKualitas = async (i: number) => {
-    const row = data.kualitas[i]
-    const adaNozzle = (app.settings.nozzles ?? []).some((n) => n.produk === row.produk)
+  const simpanKualitas = async () => {
+    const adaNozzle = nozzleProduk(row.produk).length > 0
     const err = (tidakWajar(row.produk, row.densityObs, row.suhu).join(' ') || null) ?? kualitasValid(row) ?? (adaNozzle && !row.nozzleId ? 'Pilih nozzle tempat sampel pump test diambil.' : null)
     if (err) return setRowError({ ...rowError, [row.id]: err })
     const ref = acuanD15(app.reports, row.produk, key.tanggal)
@@ -186,15 +210,19 @@ export function QqHarian() {
       // Sama persis tiga hari berturut-turut: kemungkinan menyalin angka lama.
       kembar: lalu.length === 2 && samaPersis(lalu[0], lalu[1]) ? [{ label: 'dua uji harian sebelumnya', densityObs: lalu[0]?.densityObs, suhu: lalu[0]?.suhu }] : [],
     })
-    const verifikasi = h.cek.length ? await verif.minta(h.cek) : undefined
+    // Baris tersimpan yang tidak diubah (mis. hanya melengkapi foto) tidak ditanya lagi.
+    const verifikasi = row.savedAt ? row.verifikasi : h.cek.length ? await verif.minta(h.cek) : undefined
     if (verifikasi === null) return
     const saved: QqKualitas = { ...row, savedAt: isoNow(), pic: pic(), verifikasi }
     setBusy(row.id)
     try {
       await persist((b) => ({ ...b, kualitas: upsert(b.kualitas, saved) }))
-      setDraft({ id, data: { ...data, kualitas: data.kualitas.map((k) => (k.id === row.id ? saved : k)) } })
+      setDraft({ id, data: { ...data, kualitas: upsert(data.kualitas, saved) } })
       setRowError({ ...rowError, [row.id]: '' })
-      toast(`Uji ${row.produk} tersimpan`)
+      const lanjut = berikut(row.produk)
+      setPilih(lanjut)
+      setInfo(`${row.produk} tersimpan. ${lanjut === AKHIR ? 'Semua produk selesai diukur.' : `Lanjut ${lanjut}.`}`)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (e) {
       setRowError({ ...rowError, [row.id]: pesan(e) })
     } finally {
@@ -202,24 +230,21 @@ export function QqHarian() {
     }
   }
 
-  const hapusBaris = async (kind: 'kualitas' | 'kuantitas', rowId: string) => {
-    const tersimpan = (existing?.data[kind] as { id: string }[] | undefined)?.some((x) => x.id === rowId)
-    if (kind === 'kualitas') {
-      setData({ kualitas: data.kualitas.filter((x) => x.id !== rowId) })
-      buangFoto(rowId)
-      buangBukti(kunciKembali(rowId))
-    }
-    else setData({ kuantitas: data.kuantitas.filter((x) => x.id !== rowId) })
-    if (tersimpan) {
-      try {
-        await persist((b) => ({ ...b, [kind]: (b[kind] as { id: string }[]).filter((x) => x.id !== rowId) }) as QqData)
-      } catch (e) {
-        setError(pesan(e))
-      }
+  const hapusBaris = async (rowId: string) => {
+    const tersimpan = existing?.data.kualitas.some((x) => x.id === rowId)
+    setData({ kualitas: data.kualitas.filter((x) => x.id !== rowId) })
+    buangFoto(rowId)
+    buangBukti(kunciKembali(rowId))
+    if (!tersimpan) return
+    try {
+      await persist((b) => ({ ...b, kualitas: b.kualitas.filter((x) => x.id !== rowId) }))
+    } catch (e) {
+      setError(pesan(e))
     }
   }
 
   const ambilFoto = async (key: string, files: File[]) => {
+    setPilih(aktif)
     setBusy(`foto-${key}`)
     try {
       // Satu foto per bagian: foto baru menggantikan yang lama. Cap ditulis saat kolase dibuat.
@@ -245,6 +270,7 @@ export function QqHarian() {
     })
   // Struk & pengembalian minyak: foto baru menambah, tidak menggantikan yang lama.
   const tambahBukti = async (key: string, files: File[]) => {
+    setPilih(aktif)
     setBusy(`foto-${key}`)
     try {
       const baru: FotoLokal[] = []
@@ -268,10 +294,11 @@ export function QqHarian() {
       return { ...x, [key]: (x[key] ?? []).filter((f) => !buang.includes(f)) }
     })
   const buktiSlot = (key: string, label: string, hint: string) => (
-    <FotoWajib
+    <FotoRingkas
       key={key}
       label={label}
       hint={hint}
+      banyak
       fotos={bukti[key] ?? []}
       busy={busy === `foto-${key}`}
       disabled={busy === 'selesai'}
@@ -280,7 +307,7 @@ export function QqHarian() {
     />
   )
   const fotoSlot = (key: string, label: string, hint: string) => (
-    <FotoWajib
+    <FotoRingkas
       key={key}
       label={label}
       hint={hint}
@@ -303,7 +330,8 @@ export function QqHarian() {
 
   const selesaikan = async () => {
     if (!data.kualitas.length) return setError('Isi minimal satu uji kualitas.')
-    if (data.kualitas.some((k) => !k.savedAt)) return setError('Simpan dulu setiap baris uji (tombol Simpan di tiap produk).')
+    const belum = data.kualitas.filter((k) => !k.savedAt).map((k) => k.produk)
+    if (belum.length) return setError(`Simpan dulu uji ${belum.join(', ')}.`)
     const tanpaFoto = data.kualitas.filter((k) => !foto[k.id]).map((k) => k.produk)
     if (tanpaFoto.length) return setError(`Foto hydrometer belum ada: ${tanpaFoto.join(', ')}.`)
     const tanpaKembali = data.kualitas.filter((k) => !bukti[kunciKembali(k.id)]?.length).map((k) => k.produk)
@@ -347,6 +375,7 @@ export function QqHarian() {
         peringatan: lewat.length ? `${lewat.join(', ')} melebihi toleransi density` : undefined,
         aksi: [
           { to: '/kualitas', label: 'Kirim laporan ke grup WA' },
+          ...(app.can('/takaran') ? [{ to: '/takaran', label: 'Lanjut uji takaran' }] : []),
           { to: `/laporan/kualitas?baru=${encodeURIComponent(`h.${id}.`)}`, label: 'Lihat arsip kualitas' },
         ],
       })
@@ -358,183 +387,173 @@ export function QqHarian() {
 
   const pump = totalPumpTest(data)
   const isNow = key.tanggal === now.tanggal && key.shift === now.shift
-  const selesai = !!existing?.data.selesaiAt && !draft
   // Sama dengan Input Bongkaran: form shift berjalan dikunci sampai stok awal shift diisi.
   const kunci = isNow && stokKosong
+  const nBeres = produk.filter((p) => beres(data.kualitas.find((k) => k.produk === p))).length
+  const telat = lewatBatas(nowHm()) && !existing?.data.selesaiAt
+
+  // Hasil langsung satu produk.
+  const { d15 } = qqD15(row)
+  const ref = acuanD15(app.reports, row.produk, key.tanggal)
+  const selisih = d15 && ref ? Math.round((d15.value - ref.d15) * 10000) / 10000 : null
+  const ok = selisih === null ? null : Math.abs(selisih) <= app.rules.densityTolerance + 1e-9
+  // Masih mengetik (angka belum lengkap): belum ditegur; tetap diperiksa lagi saat disimpan.
+  const nAngka = (x: string) => x.replace(/\D/g, '').length
+  const terisi = nAngka(row.densityObs) >= 3 && nAngka(row.suhu) >= 2
+  const tolak = terisi ? tidakWajar(row.produk, row.densityObs, row.suhu) : []
+  const pilihanNozzle = nozzleProduk(row.produk)
+  const kurang: { teks: string; id: string }[] = [
+    ...(pilihanNozzle.length && !row.nozzleId ? [{ teks: 'nozzle', id: 'qk-nozzle' }] : []),
+    ...(!row.densityObs.trim() ? [{ teks: 'density', id: 'qk-d' }] : []),
+    ...(!row.suhu.trim() ? [{ teks: 'suhu', id: 'qk-s' }] : []),
+    ...(!foto[row.id] ? [{ teks: 'foto hydrometer', id: 'qk-foto' }] : []),
+    ...(!bukti[kunciKembali(row.id)]?.length ? [{ teks: 'foto pengembalian', id: 'qk-foto' }] : []),
+  ]
+  const kurangAkhir: { teks: string; id: string }[] = [
+    ...data.kualitas.filter((k) => !beres(k)).map((k) => ({ teks: k.produk, id: 'qq-hasil' })),
+    ...(!data.kualitas.length ? [{ teks: 'uji produk', id: 'qq-hasil' }] : []),
+    ...(!bukti[FOTO_STRUK]?.length ? [{ teks: 'foto struk', id: 'qq-struk' }] : []),
+    ...(!data.petugas.trim() ? [{ teks: 'nama petugas', id: 'qq-petugas' }] : []),
+    ...(cekTtdUji(ttd) ? [{ teks: 'tanda tangan', id: 'qq-ttd' }] : []),
+  ]
+  const belumDiuji = produk.filter((p) => !data.kualitas.some((k) => k.produk === p))
 
   return (
     <div className="flex flex-col gap-space-md">
       {isNow && <StokGate action="uji Q&Q" />}
 
       <fieldset disabled={kunci} className="flex min-w-0 flex-col gap-space-md disabled:*:not-last:[filter:opacity(0.6)]">
-
-      <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-col">
-            <h2 className="text-headline-md font-bold text-on-surface">Density harian</h2>
-            <span className="text-body-sm text-on-surface-variant">
-              {formatTanggalIso(key.tanggal)} · Shift 1 · batas {BATAS_HARIAN}
+        <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-headline-md font-bold text-on-surface">{aktif === AKHIR ? 'Periksa dan kirim' : `Uji ${row.produk}`}</h2>
+            <span className="tabular shrink-0 text-body-md text-on-surface-variant">
+              {nBeres} dari {produk.length} selesai
             </span>
-            {lewatBatas(nowHm()) && !existing?.data.selesaiAt && <span className="text-body-sm font-semibold text-error">Sudah lewat pukul {BATAS_HARIAN}: laporan dicatat terlambat.</span>}
           </div>
-          {existing?.data.selesaiAt ? <Pill tone="success">Selesai</Pill> : existing ? <Pill tone="cyan">Sebagian tersimpan</Pill> : <Pill>Belum diuji</Pill>}
-        </div>
-        <Field label="Jam uji" htmlFor="qq-jam">
-          <Input id="qq-jam" type="time" value={data.jam} onChange={(e) => setData({ jam: e.target.value })} />
-        </Field>
-        <Field label="Petugas" htmlFor="qq-petugas">
-          <Input id="qq-petugas" value={data.petugas} onChange={(e) => setData({ petugas: e.target.value })} />
-        </Field>
-      </GlassCard>
-
-      <section aria-labelledby="uji-kualitas" className="flex flex-col gap-space-sm">
-        <SectionHeader id="uji-kualitas" title="Uji kualitas (density)" />
-        {data.kualitas.map((k, i) => {
-          const { obs, d15 } = qqD15(k)
-          const ref = acuanD15(app.reports, k.produk, key.tanggal)
-          const selisih = d15 && ref ? Math.round((d15.value - ref.d15) * 10000) / 10000 : null
-          const ok = selisih === null ? null : Math.abs(selisih) <= app.rules.densityTolerance + 1e-9
-          return (
-            <GlassCard key={k.id} level={2} className={cn('flex flex-col gap-space-sm p-space-md', !k.savedAt && 'border border-amber-300')}>
-              <div className="grid grid-cols-[1fr_auto] items-end gap-space-xs">
-                <Field label="Produk" htmlFor={`qk-p-${k.id}`}>
-                  <Select value={k.produk} onValueChange={(v) => setK(i, { produk: v, nozzleId: undefined, nozzle: undefined })}>
-                    <SelectTrigger id={`qk-p-${k.id}`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PRODUK_OPTIONS.map((p) => (
-                        <SelectItem key={p} value={p}>
-                          {p}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Button variant="ghost" size="icon" aria-label={`Hapus uji ${k.produk}`} onClick={() => void hapusBaris('kualitas', k.id)}>
-                  <Trash2 aria-hidden="true" />
-                </Button>
-              </div>
-              {(() => {
-                const pilihan = (app.settings.nozzles ?? []).filter((n) => n.produk === k.produk)
-                return pilihan.length ? (
-                  <Field label="Nozzle pump test" htmlFor={`qk-n-${k.id}`}>
-                    <Select
-                      value={pilihan.some((n) => n.id === k.nozzleId) ? k.nozzleId : undefined}
-                      onValueChange={(v) => setK(i, { nozzleId: v, nozzle: pilihan.find((n) => n.id === v)?.nama })}
-                    >
-                      <SelectTrigger id={`qk-n-${k.id}`}>
-                        <SelectValue placeholder="Pilih nozzle sampel" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {pilihan.map((n) => (
-                          <SelectItem key={n.id} value={n.id}>
-                            Nozzle {n.nama}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                ) : null
-              })()}
-              <div className="grid grid-cols-3 gap-space-sm">
-                <Field label="Density" htmlFor={`qk-d-${k.id}`} hint="Contoh: 0,7450">
-                  <Input id={`qk-d-${k.id}`} numeric inputMode="decimal" value={k.densityObs} onChange={(e) => setK(i, { densityObs: e.target.value })} />
-                </Field>
-                <Field label="Suhu" htmlFor={`qk-s-${k.id}`}>
-                  <Input id={`qk-s-${k.id}`} numeric inputMode="decimal" suffix="°C" value={k.suhu} onChange={(e) => setK(i, { suhu: e.target.value })} />
-                </Field>
-                <Field label="Pump test" htmlFor={`qk-v-${k.id}`}>
-                  <Input id={`qk-v-${k.id}`} numeric inputMode="decimal" suffix="L" value={k.pumpTest} onChange={(e) => setK(i, { pumpTest: e.target.value })} />
-                </Field>
-              </div>
-              <Ladder
-                rows={[
-                  ['Density observasi', formatDensity(obs)],
-                  ['Density std. 15 °C', d15 ? formatDensity(d15.value) : '-'],
-                  [`Acuan Density std. 15 °C pasca penerimaan ${ref ? formatTanggalIso(ref.tanggal) : 'terbaru'}`, ref ? formatDensity(ref.d15) : 'belum ada'],
-                ]}
-                total={['Selisih', selisih !== null ? formatDensitySigned(selisih) : '-']}
-              />
-              {fotoSlot(k.id, `Foto hydrometer ${k.produk}`, 'Hydrometer & termometer di gelas ukur, angka density dan suhu terbaca.')}
-              {buktiSlot(kunciKembali(k.id), `Foto pengembalian ${k.produk} ke tangki`, 'Sisa sampel BBM dituang kembali ke tangki pendam, disaksikan security. Boleh lebih dari satu foto.')}
-              <SimpanBaris
-                ok={ok}
-                okText={ok ? 'Sesuai toleransi' : `Melebihi toleransi ${formatDensity(app.rules.densityTolerance)}`}
-                savedAt={k.savedAt}
-                busy={busy === k.id}
-                error={rowError[k.id]}
-                onSave={() => void simpanKualitas(i)}
-                label={`Simpan uji ${k.produk}`}
-              />
-            </GlassCard>
-          )
-        })}
-        <Button variant="glass" size="pill" className="self-center" onClick={() => setData({ kualitas: [...data.kualitas, newQqKualitas(PRODUK_OPTIONS[0])] })}>
-          <Plus aria-hidden="true" />
-          Uji produk lain
-        </Button>
-      </section>
-
-
-      {data.kualitas.length > 0 && (
-        <GlassCard level={1} className="flex flex-col gap-space-sm p-space-md">
-          <span className="flex items-center gap-space-xs text-body-sm font-bold text-on-surface">
-            <Flag aria-hidden="true" className="size-4 text-primary" />
-            Langkah terakhir
-          </span>
-          {buktiSlot(FOTO_STRUK, 'Foto struk pump test', 'Struk pump test uji kualitas terbaca, boleh lebih dari satu foto. Disimpan di arsip aplikasi, tidak ikut kolase WhatsApp grup SPBU.')}
-          <Field label="Catatan (opsional)" htmlFor="qq-catatan">
-            <Input id="qq-catatan" autoComplete="off" value={data.catatan ?? ''} onChange={(e) => setData({ catatan: e.target.value })} />
-          </Field>
-          <span className="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
-            <Camera aria-hidden="true" className="size-4 shrink-0" />
-            Foto hydrometer tiap produk digabung otomatis menjadi satu kolase bercap jam, SPBU, dan hasil untuk WhatsApp grup SPBU. Foto struk & pengembalian minyak tidak ikut kolase: disimpan di aplikasi sebagai lampiran BA pump test.
-          </span>
-          <TtdUjiFields idPrefix="qq" value={ttd} petugas={data.petugas} disabled={busy === 'selesai'} onChange={(v) => (setError(null), setTtd(v))} />
+          {telat && <span className="text-body-md font-semibold text-amber-900">Batas {BATAS_HARIAN} sudah lewat. Laporan tetap bisa dikirim dan dicatat terlambat.</span>}
+          <Tersimpan teks={info} />
+          <PilihanKetuk label="Produk" value={aktif} onChange={(v) => (setError(null), setInfo(null), setPilih(v))} opsi={[...produk.map((p) => ({ value: p, label: p, selesai: beres(data.kualitas.find((k) => k.produk === p)) })), { value: AKHIR, label: 'Periksa dan kirim' }]} />
         </GlassCard>
-      )}
 
-      {/* Tera takaran bejana 20 L kini modul tersendiri: Input > Uji Takaran. */}
-      {app.can('/takaran') && (
-        <Link to="/takaran" className="glass-1 flex min-h-14 items-center gap-space-sm rounded-lg p-space-sm active:scale-[0.99]">
-          <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-primary">
-            <Beaker className="size-5" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-body-md font-semibold text-on-surface">Tera takaran bejana 20 L</span>
-            <span className="text-body-sm text-on-surface-variant">Buka di Operation › Uji Takaran</span>
-          </span>
-          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
-        </Link>
-      )}
-
-      <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-        <Ladder rows={[['Pump test uji kualitas', `${formatNumber(pump.kualitas, 1)} L`]]} total={['Total pump test', `${formatNumber(pump.kualitas + pump.kuantitas, 1)} L`]} />
-        {error && (
-          <div role="alert" className="flex items-start gap-space-sm rounded-md bg-error-container/70 p-space-sm">
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-error" />
-            <span className="text-body-sm font-semibold text-on-error-container">{error}</span>
-          </div>
-        )}
-        {selesai && (
-          <span className="flex items-center gap-1.5 text-body-sm font-semibold text-primary">
-            <CircleCheck aria-hidden="true" className="size-4" />
-            Uji selesai {jamDari(existing?.data.selesaiAt)}; kirim ulang bila ada koreksi (ambil foto lagi). Laporan WA dikirim dari menu Kualitas Harian.
-          </span>
-        )}
-        {kunci ? (
-          <Button size="lg" variant="soft" className="w-full bg-neutral-200 text-neutral-700 shadow-none disabled:opacity-100" disabled>
-            <Lock aria-hidden="true" />
-            Isi stok awal dulu
-          </Button>
+        {aktif !== AKHIR ? (
+          <GlassCard key={row.id} level={2} className="flex flex-col gap-space-md p-space-md">
+            <Kelompok judul="1. Sampel">
+              {pilihanNozzle.length > 0 && (
+                <div id="qk-nozzle" tabIndex={-1} className="flex flex-col gap-1.5">
+                  <span className="text-body-md font-semibold text-on-surface">Nozzle</span>
+                  <PilihanKetuk label="Nozzle" value={row.nozzleId} onChange={(v) => setRow({ nozzleId: v, nozzle: pilihanNozzle.find((n) => n.id === v)?.nama })} opsi={pilihanNozzle.map((n) => ({ value: n.id, label: n.nama }))} />
+                </div>
+              )}
+              <Kolom label="Volume pump test" htmlFor="qk-v" className="max-w-40">
+                <Input id="qk-v" numeric inputMode="decimal" suffix="L" value={row.pumpTest} onChange={(e) => setRow({ pumpTest: e.target.value })} />
+              </Kolom>
+            </Kelompok>
+            <Kelompok judul="2. Hasil ukur">
+              <div className="grid grid-cols-2 gap-space-sm">
+                <Kolom label="Density" htmlFor="qk-d">
+                  <Input id="qk-d" className="h-14 [&_input]:text-numeric-lg" numeric inputMode="decimal" autoComplete="off" placeholder="0,000" value={row.densityObs} onChange={(e) => setRow({ densityObs: e.target.value })} />
+                </Kolom>
+                <Kolom label="Suhu" htmlFor="qk-s">
+                  <Input id="qk-s" className="h-14 [&_input]:text-numeric-lg" numeric inputMode="decimal" autoComplete="off" suffix="°C" value={row.suhu} onChange={(e) => setRow({ suhu: e.target.value })} />
+                </Kolom>
+              </div>
+              <div role="status" className={cn('flex flex-col rounded-md px-space-sm py-2.5 text-body-md', tolak.length ? 'bg-error-container/70 text-on-error-container' : ok === false ? 'bg-amber-50 text-amber-950' : ok ? 'bg-emerald-50 text-emerald-900' : 'bg-surface-container-low text-on-surface-variant')}>
+                {tolak.length ? (
+                  tolak.map((t) => <b key={t}>{t}</b>)
+                ) : d15 ? (
+                  <>
+                    <b className="text-body-lg">{ok === null ? 'Belum ada acuan' : ok ? 'Sesuai toleransi' : `Di luar toleransi ±${formatDensity(app.rules.densityTolerance)}`}</b>
+                    <span className="tabular">
+                      Density 15 °C {formatDensity(d15.value)}
+                      {selisih !== null && ref ? `, selisih ${formatDensitySigned(selisih)} dari pasca penerimaan ${formatTanggalIso(ref.tanggal)}` : '. Uji pasca penerimaan produk ini belum ada.'}
+                    </span>
+                    {ok === false && !row.savedAt && <span className="font-semibold">Ukur ulang dulu. Saat disimpan, Anda diminta menulis penjelasan.</span>}
+                  </>
+                ) : (
+                  'Hasil langsung muncul setelah density dan suhu diisi.'
+                )}
+              </div>
+            </Kelompok>
+            <Kelompok judul="3. Foto bukti">
+              <div id="qk-foto" tabIndex={-1} className="flex flex-col gap-space-sm">
+                {fotoSlot(row.id, 'Foto hydrometer', 'Angka density dan suhu terbaca.')}
+                {buktiSlot(kunciKembali(row.id), 'Foto pengembalian ke tangki', 'Sisa sampel dituang, disaksikan security.')}
+              </div>
+            </Kelompok>
+            {data.kualitas.some((k) => k.id === row.id) && (
+              <button type="button" disabled={busy !== null} className="min-h-11 self-start text-body-md font-semibold text-error" onClick={() => void hapusBaris(row.id)}>
+                Hapus uji {row.produk}
+              </button>
+            )}
+          </GlassCard>
         ) : (
-          <Button size="lg" className="w-full" disabled={busy !== null} onClick={selesaikan}>
-            <Send aria-hidden="true" />
-            {busy === 'selesai' ? 'Menyimpan…' : selesai ? 'Kirim ulang hasil uji' : 'Kirim hasil uji'}
-          </Button>
+          <GlassCard level={2} className="flex flex-col gap-space-md p-space-md">
+            {sudahKirim && (
+              <span className="flex items-start gap-1.5 text-body-md font-semibold text-emerald-800">
+                <CircleCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                Sudah dikirim {jamDari(existing?.data.selesaiAt)}. Untuk koreksi, ubah produknya dan ambil foto lagi.
+              </span>
+            )}
+            <Kelompok judul="Hasil uji">
+              <ul id="qq-hasil" tabIndex={-1} className="flex flex-col divide-y divide-outline-variant/50">
+                {data.kualitas.map((k) => {
+                  const b = barisWa().find((x) => x.produk === k.produk)
+                  const catat = sudahKirim ? null : !k.savedAt ? 'Belum disimpan' : !fotoLengkap(k) ? 'Foto belum lengkap' : null
+                  return (
+                    <li key={k.id} className="flex min-h-14 items-center gap-space-sm py-1.5">
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-body-md font-bold text-on-surface">{k.produk}</span>
+                        <span className={cn('tabular text-body-md', catat || b?.ok === false ? 'font-semibold text-amber-900' : 'text-on-surface-variant')}>
+                          {catat ?? `${formatDensity(b?.d15)}${b?.selisih === null || b?.selisih === undefined ? '' : `, selisih ${formatDensitySigned(b.selisih)}`}${b?.ok === false ? ' (di luar toleransi)' : ''}`}
+                        </span>
+                      </span>
+                      <button type="button" aria-label={`Ubah ${k.produk}`} className="min-h-11 px-1 text-body-md font-semibold text-primary" onClick={() => setPilih(k.produk)}>
+                        Ubah
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              {belumDiuji.length > 0 && <span className="text-body-md font-semibold text-amber-900">Belum diuji: {belumDiuji.join(', ')}.</span>}
+              <span className="tabular text-body-md text-on-surface-variant">Total pump test {formatNumber(pump.kualitas + pump.kuantitas, 1)} L</span>
+            </Kelompok>
+            <Kelompok judul="Bukti dan catatan">
+              <DiisiOtomatis id="qq-petugas" label="Petugas" teks={`${formatTanggalIso(key.tanggal)}, Shift 1, jam saat dikirim`} nama={data.petugas} onNama={(v) => setData({ petugas: v })} />
+              <div id="qq-struk" tabIndex={-1}>{buktiSlot(FOTO_STRUK, 'Foto struk pump test', 'Semua struk uji hari ini.')}</div>
+              <Kolom label="Catatan (opsional)" htmlFor="qq-catatan">
+                <Input id="qq-catatan" autoComplete="off" value={data.catatan ?? ''} onChange={(e) => setData({ catatan: e.target.value })} />
+              </Kolom>
+            </Kelompok>
+            <div id="qq-ttd" tabIndex={-1}>
+              <TtdUjiFields idPrefix="qq" value={ttd} petugas={data.petugas} disabled={busy === 'selesai'} onChange={(v) => (setError(null), setTtd(v))} />
+            </div>
+          </GlassCard>
         )}
-      </GlassCard>
+
+        <ErrorBox text={aktif === AKHIR ? error : rowError[row.id] || error} />
+        <BilahAksi>
+          {kunci ? (
+            <Button size="lg" variant="soft" className={KELAS_BELUM} disabled>
+              <Lock aria-hidden="true" />
+              Isi stok awal dulu
+            </Button>
+          ) : aktif !== AKHIR ? (
+            <Button
+              size="lg"
+              disabled={busy !== null}
+              className={cn(busy !== row.id && (tolak.length || kurang.length) && KELAS_BELUM)}
+              onClick={() => (tolak.length ? keIsian(/^Suhu/.test(tolak[0]) ? 'qk-s' : 'qk-d') : kurang.length ? keIsian(kurang[0].id) : void simpanKualitas())}
+            >
+              {busy === row.id ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : tolak.length ? <TriangleAlert aria-hidden="true" /> : null}
+              {busy === row.id ? 'Menyimpan…' : tolak.length ? 'Perbaiki angka dulu' : kurang.length ? teksKurang(kurang.map((k) => k.teks)) : `Simpan ${row.produk}`}
+            </Button>
+          ) : (
+            <Button size="lg" disabled={busy !== null} className={cn(busy !== 'selesai' && kurangAkhir.length && KELAS_BELUM)} onClick={() => (kurangAkhir.length ? keIsian(kurangAkhir[0].id) : void selesaikan())}>
+              {busy === 'selesai' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : kurangAkhir.length ? null : <Send aria-hidden="true" />}
+              {busy === 'selesai' ? 'Mengirim…' : kurangAkhir.length ? teksKurang(kurangAkhir.map((k) => k.teks)) : sudahKirim ? 'Kirim ulang hasil uji' : 'Kirim hasil uji'}
+            </Button>
+          )}
+        </BilahAksi>
       </fieldset>
 
       {verif.dialog}
