@@ -1,6 +1,6 @@
 /**
  * Uji Kualitas Pasca Penerimaan: setiap bongkaran selesai wajib diikuti uji
- * density tangki pendam. Jam uji diatur sendiri oleh petugas.
+ * density tangki pendam. Boleh langsung setelah bongkar; jam uji dicatat otomatis saat dikirim.
  */
 import { addDays, todayIso } from '@/lib/date'
 import type { ReportSummary } from '@/lib/sop'

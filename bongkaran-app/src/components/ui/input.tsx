@@ -9,8 +9,9 @@ export function Input({
   className,
   numeric = false,
   suffix,
+  akhir,
   ...props
-}: React.ComponentProps<'input'> & { numeric?: boolean; suffix?: string }) {
+}: React.ComponentProps<'input'> & { numeric?: boolean; suffix?: string; /** Tombol di ujung kanan kolom. */ akhir?: React.ReactNode }) {
   return (
     // Sentuhan di padding atau satuan (mm, °C) tetap memfokuskan input.
     <div
@@ -41,6 +42,7 @@ export function Input({
           {suffix}
         </span>
       ) : null}
+      {akhir}
     </div>
   )
 }

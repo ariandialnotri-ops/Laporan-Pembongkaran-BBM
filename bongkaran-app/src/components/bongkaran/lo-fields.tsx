@@ -9,7 +9,7 @@ export function ErrorBox({ text }: { text: string | null }) {
   return (
     <div role="alert" className="flex items-start gap-space-sm rounded-md bg-error-container/70 p-space-sm">
       <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-error" />
-      <span className="text-body-sm font-semibold text-on-error-container">{text}</span>
+      <span className="text-body-sm font-semibold whitespace-pre-line text-on-error-container">{text}</span>
     </div>
   )
 }

@@ -8,6 +8,9 @@ import { genId } from '@/lib/image'
 import type { Shift } from '@/lib/shift'
 import type { Photo } from '@/lib/sop'
 import type { AparData } from '@/lib/apar'
+import type { InsidenData } from '@/lib/insiden'
+import type { TakarData, TtdUji } from '@/lib/takar'
+import type { Pic, Verifikasi } from '@/lib/verifikasi'
 
 export interface StokItem {
   /** Ketinggian ATG/deepstick (mm). */
@@ -32,8 +35,14 @@ export interface QqKualitas {
   suhu: string
   /** Volume pump test untuk sampel uji kualitas (L). */
   pumpTest: string
+  /** Nozzle tempat sampel pump test diambil (riwayat pump test per nozzle). */
+  nozzleId?: string
+  nozzle?: string
   /** Waktu baris ini terakhir disimpan; kosong bila belum/berubah setelah disimpan. */
   savedAt?: string
+  /** Akun yang menyimpan baris ini, dan penjelasan bila angkanya janggal. */
+  pic?: Pic
+  verifikasi?: Verifikasi
 }
 
 export interface QqKuantitas {
@@ -64,8 +73,14 @@ export interface QqData {
   kuantitas: QqKuantitas[]
   catatan: string
   foto?: Partial<Record<QqFotoKey, Photo[]>>
+  /** Produk pada foto pengembalian minyak (id foto → produk); catatan lama: satu foto untuk semua produk. */
+  fotoProduk?: Record<string, string>
+  /** Tanda tangan petugas uji & security (saksi pengembalian minyak). */
+  ttd?: TtdUji
   /** Diisi saat uji diselesaikan (semua baris & foto lengkap). */
   selesaiAt?: string
+  /** Diselesaikan setelah batas harian pukul 10:00. */
+  terlambat?: boolean
 }
 
 interface DailyBase {
@@ -79,7 +94,9 @@ interface DailyBase {
 export type StokRecord = DailyBase & { kind: 'stok'; data: StokData }
 export type QqRecord = DailyBase & { kind: 'qq'; data: QqData }
 export type AparRecord = DailyBase & { kind: 'apar'; data: AparData }
-export type DailyRecord = StokRecord | QqRecord | AparRecord
+export type InsidenRecord = DailyBase & { kind: 'insiden'; data: InsidenData }
+export type TakarRecord = DailyBase & { kind: 'takar'; data: TakarData }
+export type DailyRecord = StokRecord | QqRecord | AparRecord | InsidenRecord | TakarRecord
 
 /** Toleransi uji bejana 20 liter: selisih di bawah -60 ml ditandai. */
 export const BEJANA_LIMIT_ML = -60
