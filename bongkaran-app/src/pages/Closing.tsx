@@ -18,6 +18,7 @@ import { Pill } from '@/components/ui/pill'
 import { useToast } from '@/components/ui/toast'
 import { InfoHalaman } from '@/components/ui/info-pop'
 import { useApp } from '@/lib/app-state'
+import { kirimKeDrive } from '@/lib/drive'
 import { idShift } from '@/lib/catatan'
 import {
   hitungCash,
@@ -227,6 +228,7 @@ function ClosingForm({ tanggal, shift, totalizer }: { tanggal: string; shift: Sh
       }
       const rec: ClosingRecord = { id: idShift(tanggal, shift), tanggal, shift, data, createdAt: Date.now(), updatedAt: Date.now(), createdBy: app.session.user?.id ?? null }
       await app.backend.saveCatatan('closing', rec)
+      kirimKeDrive(app, `closing:${rec.id}`, rec.updatedAt)
       guard.bypass()
       const spbu = namaSpbuWa(app.settings)
       const kolase = await buatKolaseGrid(foto.map((f, i) => ({ blob: f.blob, cap: [waktuFoto[f.id] ?? capWaktu(), spbu, `Closing ${namaShift} · struk ${i + 1}`] })))

@@ -62,7 +62,8 @@ function imageSize(src: string) {
   })
 }
 
-export async function exportBaXlsx(report: Report, x: Derived, settings: Settings, filename: string, lapor: Lapor = diam) {
+/** Excel Berita Acara dari template asli (dipakai unduhan & arsip Google Drive). */
+export async function buatBaXlsx(report: Report, x: Derived, settings: Settings, lapor: Lapor = diam): Promise<Blob> {
   lapor(30, 'Mengisi data Berita Acara')
   const ba = buildBa(report, x, settings)
   lapor(40, 'Memuat template Excel')
@@ -101,7 +102,11 @@ export async function exportBaXlsx(report: Report, x: Derived, settings: Setting
   })
   await wb.cleanup()
   lapor(85, 'Menyusun file Excel')
-  downloadBlob(await wb.toBlob(), filename)
+  return wb.toBlob()
+}
+
+export async function exportBaXlsx(report: Report, x: Derived, settings: Settings, filename: string, lapor: Lapor = diam) {
+  downloadBlob(await buatBaXlsx(report, x, settings, lapor), filename)
 }
 
 export interface PersediaanExport {
@@ -291,12 +296,19 @@ async function lampiranFoto(doc: jsPDF, report: Report, photoData: Record<string
 export type ExportKind = 'pdf' | 'pdf-ba' | 'jpg' | 'xlsx'
 
 /** PDF Berita Acara; `photoData` null = tanpa lampiran foto evidence. */
-export async function exportBaPdf(report: Report, x: Derived, settings: Settings, photoData: Record<string, string> | null, filename: string, lapor: Lapor = diam) {
+async function susunBaPdf(report: Report, x: Derived, settings: Settings, photoData: Record<string, string> | null, lapor: Lapor) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' })
   lapor(photoData ? 52 : 30, 'Menggambar Berita Acara')
   await jeda()
   placeCanvas(doc, await baRender(report, x, settings))
   if (photoData) await lampiranFoto(doc, report, photoData, lapor, 62, 92)
+  return doc
+}
+
+export const buatBaPdf = async (report: Report, x: Derived, settings: Settings, photoData: Record<string, string> | null): Promise<Blob> => (await susunBaPdf(report, x, settings, photoData, diam)).output('blob')
+
+export async function exportBaPdf(report: Report, x: Derived, settings: Settings, photoData: Record<string, string> | null, filename: string, lapor: Lapor = diam) {
+  const doc = await susunBaPdf(report, x, settings, photoData, lapor)
   lapor(95, 'Menyimpan file PDF')
   await jeda()
   cekBatal()

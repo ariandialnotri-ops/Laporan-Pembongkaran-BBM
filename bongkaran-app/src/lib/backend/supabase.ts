@@ -3,6 +3,7 @@
  * Tabel bbm_* & aturan akses ada di supabase/migrations/. Foto disimpan di
  * bucket privat "bbm-evidence"; database hanya menyimpan metadata foto.
  */
+import type { ArsipDrive, StatusDrive } from '@/lib/drive'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DailyRecord } from '@/lib/daily'
 import type { OpsRecord } from '@/lib/ops'
@@ -126,6 +127,17 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
       throw new Error(translateError(detail || error.message))
     }
     if ((data as { error?: string } | null)?.error) throw new Error((data as { error: string }).error)
+  }
+
+  // Edge function bbm-drive: pengaturan (JSON) atau kirim satu file (isi base64).
+  const drive = async (body: string | Record<string, unknown>, headers?: Record<string, string>) => {
+    const { data, error } = await sb.functions.invoke('bbm-drive', { body, headers })
+    if (error) {
+      const res = (error as { context?: Response }).context
+      const detail = res && typeof res.json === 'function' ? ((await res.json().catch(() => null)) as { error?: string } | null)?.error : null
+      throw new Error(translateError(detail || error.message))
+    }
+    return (data ?? {}) as { skrip?: string; jumlah?: number }
   }
 
   const toPlan = (r: PlanRow): Plan =>
@@ -503,6 +515,27 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
     async deletePetty(id) {
       const rows = check(await sb.from('bbm_petty').delete().eq('spbu_id', aktif()).eq('id', id).select('id'))
       if (!rows?.length) throw new Error('Pengajuan hanya dapat dihapus ABH, atau pengaju selagi menunggu pengawas.')
+    },
+    async driveStatus() {
+      return (check(await sb.rpc('bbm_drive_status', { p_spbu: aktif() })) as StatusDrive | null) ?? null
+    },
+    async driveArsip() {
+      const rows = check(await sb.from('bbm_drive_arsip').select('kunci,jenis,tanggal,versi,status,file,galat,percobaan,updated_at').eq('spbu_id', aktif()).order('updated_at', { ascending: false }).limit(1000)) as (Omit<ArsipDrive, 'updatedAt'> & { updated_at: string })[]
+      return rows.map(({ updated_at, ...r }) => ({ ...r, updatedAt: Date.parse(updated_at) }))
+    },
+    async driveKlaim(kunci, versi) {
+      return check(await sb.rpc('bbm_drive_klaim', { p_spbu: aktif(), p_kunci: kunci, p_versi: versi })) as unknown as boolean
+    },
+    async driveGagal(kunci, galat) {
+      check(await sb.rpc('bbm_drive_gagal', { p_spbu: aktif(), p_kunci: kunci, p_galat: galat }))
+    },
+    async driveKirim(x, isi) {
+      const spbuId = aktif()
+      const url = await blobToDataUrl(isi)
+      await drive(url.slice(url.indexOf(',') + 1), { 'x-hermes-file': encodeURIComponent(JSON.stringify({ spbuId, ...x })) })
+    },
+    async driveAtur(x) {
+      return drive({ spbuId: aktif(), ...x })
     },
     async fotoArsip() {
       const rows = check(await sb.rpc('bbm_foto_arsip', { p_spbu: aktif() })) as { name: string; ukuran: number; dibuat: string; batas: string }[] | null

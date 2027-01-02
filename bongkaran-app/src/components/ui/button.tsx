@@ -37,7 +37,10 @@ export function Button({
   size,
   ...props
 }: React.ComponentProps<'button'> & VariantProps<typeof buttonVariants>) {
-  return <button data-slot="button" className={cn(buttonVariants({ variant, size, className }))} {...props} />
+  const kelas = cn(buttonVariants({ variant, size, className }))
+  // Warna latar khusus (mis. merah untuk hapus, abu untuk belum lengkap) menggantikan gradien kobalt.
+  const khusus = /(^|\s)bg-/.test(className ?? '')
+  return <button data-slot="button" className={khusus ? kelas.replace(/(^|\s)kobalt(?=\s|$)/, '') : kelas} {...props} />
 }
 
 export { buttonVariants }

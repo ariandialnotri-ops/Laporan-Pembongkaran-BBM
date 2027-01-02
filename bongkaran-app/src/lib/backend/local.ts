@@ -294,6 +294,15 @@ export const localBackend: Backend = {
     await set('petty', ((await get<PettyRecord[]>('petty')) ?? []).filter((r) => r.id !== id))
   },
   // Mode lokal: foto tersimpan di perangkat, tidak ada cut-off.
+  // Google Drive hanya tersedia saat terhubung ke server.
+  driveStatus: async () => null,
+  driveArsip: async () => [],
+  driveKlaim: async () => false,
+  driveGagal: async () => {},
+  driveKirim: async () => {},
+  driveAtur: async () => {
+    throw new Error('Google Drive tersedia saat aplikasi terhubung ke server.')
+  },
   fotoArsip: async () => [],
   fotoRingkas: async () => [],
   fotoBulan: async () => [],

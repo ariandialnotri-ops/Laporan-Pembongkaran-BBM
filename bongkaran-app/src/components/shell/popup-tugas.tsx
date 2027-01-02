@@ -44,12 +44,26 @@ export function PopupTugas() {
   useEffect(() => {
     if (!siap || sudahTampil(k)) return
     // Tunggu sebentar agar data modul (ops, petty, dll.) selesai dimuat sebelum daftar dihitung.
-    const t = setTimeout(() => {
+    // Jangan menyela orang yang sedang mengisi: ditunda sampai 10 detik tanpa ketikan dan tidak ada kolom yang aktif.
+    let ketik = 0
+    const catat = () => (ketik = Date.now())
+    document.addEventListener('input', catat, true)
+    let t = 0
+    const coba = () => {
+      const el = document.activeElement
+      if (Date.now() - ketik < 10_000 || el?.matches('input, textarea, select, [contenteditable=true]') || document.querySelector('[role=dialog]')) {
+        t = window.setTimeout(coba, 3000)
+        return
+      }
       tandai(k)
       const tugas = latest.current.filter((x) => x.jenis === 'tugas' || x.tingkat === 'lewat')
       if (tugas.length) setDaftar(tugas)
-    }, 2500)
-    return () => clearTimeout(t)
+    }
+    t = window.setTimeout(coba, 2500)
+    return () => {
+      window.clearTimeout(t)
+      document.removeEventListener('input', catat, true)
+    }
   }, [siap, k])
 
   const tutup = () => setDaftar(null)

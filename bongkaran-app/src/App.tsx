@@ -60,6 +60,7 @@ const IdentitasSpbu = lazy(() => import('@/pages/Pengaturan').then((m) => ({ def
 const FasilitasSpbu = lazy(() => import('@/pages/Pengaturan').then((m) => ({ default: m.FasilitasSpbu })))
 const AturanPemeriksaan = lazy(() => import('@/pages/Pengaturan').then((m) => ({ default: m.AturanPemeriksaan })))
 const DataAcuan = lazy(() => import('@/pages/Pengaturan').then((m) => ({ default: m.DataAcuan })))
+const PengaturanDrive = lazy(() => import('@/pages/PengaturanDrive').then((m) => ({ default: m.PengaturanDrive })))
 const DataDispenser = lazy(() => import('@/pages/PengaturanAlat').then((m) => ({ default: m.DataDispenser })))
 const DispenserEdit = lazy(() => import('@/pages/PengaturanAlat').then((m) => ({ default: m.DispenserEdit })))
 const NozzleEdit = lazy(() => import('@/pages/PengaturanAlat').then((m) => ({ default: m.NozzleEdit })))
@@ -308,6 +309,7 @@ function Gate() {
           <Route path="/pengaturan/nozzle/:id" element={<NozzleEdit />} />
           <Route path="/pengaturan/sold-ship-to" element={<SoldShipTo />} />
           <Route path="/pengaturan/aturan" element={<AturanPemeriksaan />} />
+          <Route path="/pengaturan/drive" element={<PengaturanDrive />} />
           <Route path="/pengaturan/acuan" element={<DataAcuan />} />
           <Route path="/anggota" element={<Anggota />} />
           <Route path="/anggota/baru" element={<AnggotaBaru />} />

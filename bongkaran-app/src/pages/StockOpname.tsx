@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { ekspor, tahap, dibatalkan } from '@/lib/ekspor'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
+import { kirimKeDrive } from '@/lib/drive'
 import { PECAHAN } from '@/lib/closing'
 import type { ClosingData } from '@/lib/closing'
 import { formatTanggalIso, todayIso } from '@/lib/date'
@@ -489,6 +490,7 @@ export function LaporanStockOpname() {
         lapor(95, 'Menyimpan file')
         downloadBlob(blob, `${drafSaja ? 'DRAF ' : ''}BA Laporan Bulanan ${s.namaSpbu || 'SPBU'} ${labelBulan(bulan)}.${jenis === 'pdf' ? 'pdf' : 'xlsx'}`)
       })
+      if (!drafSaja) kirimKeDrive(app, `so:${bulan}`)
       toast(`Laporan SO ${labelBulan(bulan)} ${jenis === 'pdf' ? 'PDF' : 'Excel'} terunduh`)
     } catch (e) {
       if (dibatalkan(e)) return

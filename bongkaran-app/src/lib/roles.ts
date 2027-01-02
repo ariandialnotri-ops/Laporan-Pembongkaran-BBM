@@ -63,6 +63,7 @@ const AKSES: Record<Exclude<Role, 'abh'>, string[]> = {
     '/pengaturan/nozzle',
     '/pengaturan/nozzle/',
     '/pengaturan/tangki',
+    '/pengaturan/drive',
     '/pengaturan/tangki/',
     '/siapkan',
     '/kaleng',

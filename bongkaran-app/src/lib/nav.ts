@@ -138,6 +138,7 @@ const PAGES: { href: string; title: string; parent: string }[] = [
   { href: '/pengaturan/nozzle/', title: 'Form Nozzle', parent: '/pengaturan/nozzle' },
   { href: '/pengaturan/sold-ship-to', title: 'Sold To & Ship To', parent: '/profil' },
   { href: '/pengaturan/aturan', title: 'Aturan Pemeriksaan', parent: '/pengaturan' },
+  { href: '/pengaturan/drive', title: 'Google Drive', parent: '/pengaturan' },
   { href: '/pengaturan/acuan', title: 'Data Acuan', parent: '/pengaturan' },
   { href: '/anggota', title: 'Anggota SPBU', parent: '/profil' },
   { href: '/anggota/baru', title: 'Buat Akun Baru', parent: '/anggota' },

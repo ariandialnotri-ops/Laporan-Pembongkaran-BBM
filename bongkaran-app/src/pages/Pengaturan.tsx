@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { LucideIcon } from 'lucide-react'
-import { BookOpen, Building2, ChevronRight, Cylinder, FireExtinguisher, Fuel, Gauge, ImagePlus, LayoutGrid, Lock, Receipt, SlidersHorizontal, Warehouse, X } from 'lucide-react'
+import { BookOpen, Building2, ChevronRight, Cylinder, FireExtinguisher, Fuel, Gauge, HardDriveUpload, ImagePlus, LayoutGrid, Lock, Receipt, SlidersHorizontal, Warehouse, X } from 'lucide-react'
 import { Field, JumlahField } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
 import { SectionHeader } from '@/components/bongkaran/section-header'
@@ -46,6 +46,7 @@ export function Pengaturan() {
     { to: '/pengaturan/sold-ship-to', icon: Receipt, title: 'Sold To & Ship To', desc: s.soldTo ? `Sold To ${s.soldTo}, Ship To per produk` : 'Belum diisi; dipakai otomatis di form bongkaran' },
     { to: '/apar/data', icon: FireExtinguisher, title: 'Data utama APAR & APAB', desc: `${(s.apar ?? []).length + (s.apab ?? []).length} unit, ${(s.aparArea ?? []).length} area` },
     { to: '/pengaturan/aturan', icon: SlidersHorizontal, title: 'Aturan Pemeriksaan', desc: 'Toleransi density, batas tera, tunggu ATG, batas peringatan bongkaran, PIN (Admin Aplikasi)' },
+    { to: '/pengaturan/drive', icon: HardDriveUpload, title: 'Google Drive', desc: 'Simpan BA, closing & stock opname otomatis' },
     { to: '/pengaturan/acuan', icon: BookOpen, title: 'Data Acuan', desc: 'Tabel ASTM 53 dan ringkasan kalibrasi tangki' },
   ]
   return (

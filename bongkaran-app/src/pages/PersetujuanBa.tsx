@@ -16,6 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
+import { kirimKeDrive } from '@/lib/drive'
 import { formatTanggalIso } from '@/lib/date'
 import { ekspor, muatFoto, dibatalkan } from '@/lib/ekspor'
 import { formatSigned } from '@/lib/format'
@@ -234,6 +235,7 @@ export function DetailPersetujuanBa() {
         },
       }
       await simpan(next)
+      if (statusBa(ringkasReport(next)) === 'closed') kirimKeDrive(app, `ba:${next.id}`, next.updatedAt)
       toast(peran === 'pengawas' ? 'Verifikasi terkirim ke ABH' : 'BA disetujui · Closed')
       setImg('')
     } catch (e) {

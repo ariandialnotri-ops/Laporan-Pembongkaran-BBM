@@ -504,6 +504,13 @@ Aturan (pedoman, bukan hukum kaku): **Jakob** pola yang sudah dikenal; **Hick** 
 - **Stok BBM**: gauge setengah lingkaran berwarna produk dengan volume liter di tengah dan persen di ujung jarum; tanda batas kritis 20% dan rendah 40% lebih tegas.
 - **Batalkan unduhan**: `eksporStore.batal()`; setiap penyimpanan file wajib didahului `cekBatal()`, dan halaman mengabaikan galatnya lewat `dibatalkan(e)`.
 
+### 9.12a-4 Arsip Google Drive (`/pengaturan/drive`)
+
+- ABH menyambungkan sekali: salin skrip Google Apps Script, pasang sebagai aplikasi web di akun Google-nya, tempel URL-nya. Kunci & URL hanya ada di server (`bbm_drive`, tanpa akses klien).
+- Dikirim otomatis (PDF + Excel): BA setelah disetujui ABH, closing shift setelah dikunci, stock opname saat ABH/pengawas/admin mengunduh versi final (bukan draf).
+- Folder: `HERMES / SPBU / YYYY-MM Bulan / jenis`. Versi baru menggantikan yang lama (lama ke Sampah), kecuali PDF BA yang fotonya sudah terhapus cut-off.
+- Alur kode: `kirimKeDrive` (pemicu) → `SinkronDrive` (latar belakang) → `jalankanDrive` → RPC `bbm_drive_klaim` → `drive-berkas.ts` → fungsi server `bbm-drive` → skrip Google.
+
 ### 9.12b Verifikasi isian & PIC input
 - `src/lib/verifikasi.ts`: angka di luar batas wajar **ditolak** (suhu 15-45 °C; density 15 °C 0,70-0,79 untuk gasoline, 0,80-0,89 untuk solar/dex; density dokumen depot tidak cocok dengan hitungannya). Angka janggal (di luar toleransi, sama persis dengan uji penerimaan, atau sama persis tiga hari) membuka dialog **Periksa angka ini**: centang sudah diukur ulang + penjelasan. `cekPenjelasan` menolak teks asal-asalan.
 - PIC input = akun yang masuk (`usePic`), disimpan di uji harian per produk, pasca penerimaan, uji takaran, dan tiap tahap bongkaran (`picTahap`). Tampil di detail uji dan Executive Summary.

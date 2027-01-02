@@ -5,6 +5,7 @@ import type { OpsRecord } from '@/lib/ops'
 import type { AirRecord } from '@/lib/air'
 import type { PettyRecord } from '@/lib/petty'
 import type { Catatan, JenisCatatan } from '@/lib/catatan'
+import type { ArsipDrive, StatusDrive } from '@/lib/drive'
 import type { FeedbackInput, RekapFeedback } from '@/lib/asesmen'
 import type { GtsRecord } from '@/lib/gts'
 import type { StatusWbs, WbsData, WbsInput, WbsRecord } from '@/lib/wbs'
@@ -192,6 +193,15 @@ export interface Backend {
   /** Teks QR absensi SPBU aktif (ABH/pengawas); `baru` mengganti token sehingga QR lama tidak berlaku. */
   absenQr(baru?: boolean): Promise<string>
   /** Foto yang akan terhapus pada cut-off tanggal 5 berikutnya (mode Supabase; lokal: kosong). */
+  /** Arsip Google Drive: status sambungan (null = belum tersambung / peran tidak berhak). */
+  driveStatus(): Promise<StatusDrive | null>
+  driveArsip(): Promise<ArsipDrive[]>
+  /** Ambil giliran mengirim satu laporan; false = sudah terkirim atau sedang dikirim HP lain. */
+  driveKlaim(kunci: string, versi: number): Promise<boolean>
+  driveGagal(kunci: string, galat: string): Promise<void>
+  driveKirim(x: { kunci: string; ext: 'pdf' | 'xlsx'; nama: string; terakhir: boolean; simpanLama: boolean }, isi: Blob): Promise<void>
+  /** Pengaturan sambungan (ABH): siapkan, sambung, ubah, putus. */
+  driveAtur(x: { aksi: 'siapkan' | 'sambung' | 'ubah' | 'putus'; url?: string; sejak?: string; foto?: boolean; semua?: boolean }): Promise<{ skrip?: string; jumlah?: number }>
   fotoArsip(): Promise<FotoArsip[]>
   /** Ringkasan semua foto di server per bulan & modul (mode Supabase; lokal: kosong). */
   fotoRingkas(): Promise<FotoRingkas[]>

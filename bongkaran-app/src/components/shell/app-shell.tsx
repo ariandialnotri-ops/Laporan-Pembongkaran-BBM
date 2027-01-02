@@ -6,6 +6,7 @@ import { AppHeader } from './app-header'
 import { DockNav } from './dock-nav'
 import { PeringatanRuang } from './peringatan-ruang'
 import { PlanReminder } from './plan-reminder'
+import { SinkronDrive } from './sinkron-drive'
 import { PopupTugas } from './popup-tugas'
 import { IndikatorSegarkan } from './pull-segarkan'
 import { usePullSegarkan } from './use-pull-segarkan'
@@ -82,6 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <DockNav />
+      <SinkronDrive />
       <PlanReminder />
       <VersiBaru />
       <PopupTugas />

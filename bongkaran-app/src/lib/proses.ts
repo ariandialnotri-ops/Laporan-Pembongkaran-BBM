@@ -62,6 +62,20 @@ let berjalan = 0
 let senyap = 0
 let tundaSelesai: ReturnType<typeof setTimeout> | null = null
 let tundaTampil: ReturnType<typeof setTimeout> | null = null
+let mulaiSesi = 0
+/** Terakhir kali pengguna masuk ke / mengetik di kolom isian. */
+let terakhirIsi = 0
+if (typeof document !== 'undefined')
+  for (const jenis of ['focusin', 'input'] as const)
+    document.addEventListener(
+      jenis,
+      (e) => {
+        if ((e.target as Element | null)?.matches?.('input:not([type=file]):not([type=checkbox]):not([type=radio]), textarea')) terakhirIsi = performance.now()
+      },
+      true,
+    )
+/** Pengguna sudah lanjut mengisi kolom lain sejak penyimpanan dimulai: lembar tidak boleh merebut kursornya. */
+const lanjutMengisi = () => terakhirIsi > mulaiSesi
 
 const ubah = (patch: Partial<KeadaanProses>) => {
   keadaan = { ...keadaan, ...patch }
@@ -101,10 +115,11 @@ function mulai(jenis: JenisProses) {
   set.add(jenis)
   ubah({ fase: 'proses', jenis: set, aktif: jenis, ...(baru ? { unggah: 0, gagal: false, tampil: false } : {}) })
   if (baru) {
+    mulaiSesi = performance.now()
     if (tundaTampil) clearTimeout(tundaTampil)
     tundaTampil = setTimeout(() => {
       tundaTampil = null
-      if (keadaan.fase === 'proses') ubah({ tampil: true })
+      if (keadaan.fase === 'proses' && !lanjutMengisi()) ubah({ tampil: true })
     }, 400)
   }
 }
@@ -117,7 +132,7 @@ function selesai(jenis: JenisProses, ok: boolean) {
   tundaSelesai = setTimeout(() => {
     tundaSelesai = null
     if (berjalan > 0) return
-    if (keadaan.gagal) prosesStore.tutup()
+    if (keadaan.gagal || (!keadaan.tampil && lanjutMengisi())) prosesStore.tutup()
     else ubah({ fase: 'sukses', aktif: null })
   }, 350)
 }
