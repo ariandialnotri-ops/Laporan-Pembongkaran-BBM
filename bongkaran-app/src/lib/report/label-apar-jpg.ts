@@ -5,6 +5,7 @@
  */
 import QRCode from 'qrcode'
 import { aparUnitUrl, jenisLengkap, tipeLabel, warnaLabel, type AparTipe, type AparUnit } from '@/lib/apar'
+import { cekBatal } from '@/lib/ekspor'
 
 export type LabelApar = { u: AparUnit; tipe: AparTipe }
 
@@ -192,6 +193,7 @@ async function keJpg(c: HTMLCanvasElement) {
 const amanNama = (s: string) => s.replace(/[^0-9A-Za-z_-]+/g, '_').replace(/^_+|_+$/g, '') || 'label'
 
 function unduh(blob: Blob, filename: string) {
+  cekBatal()
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

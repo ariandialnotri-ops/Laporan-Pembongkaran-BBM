@@ -42,11 +42,11 @@ export function LembarProses() {
         >
           <div aria-hidden="true" className="mb-space-lg h-1.5 w-10 rounded-full bg-outline-variant" />
           {k.fase === 'proses' ? (
-            <span aria-hidden="true" className={cn('ikon-proses mb-space-md flex size-24 items-center justify-center', k.aktif === 'hapus' ? 'text-red-500' : 'text-emerald-500')}>
+            <span aria-hidden="true" className={cn('ikon-proses mb-space-md flex size-24 items-center justify-center', k.aktif === 'hapus' ? 'text-error' : 'text-emerald-800')}>
               {k.aktif === 'unggah' ? <CloudUpload className="size-20" strokeWidth={1.6} /> : k.aktif === 'hapus' ? <Trash2 className="size-16" strokeWidth={1.6} /> : <Send className="size-20 -rotate-12" strokeWidth={1.6} fill="currentColor" fillOpacity={0.2} />}
             </span>
           ) : (
-            <span aria-hidden="true" className="ikon-sukses mb-space-md flex size-24 items-center justify-center text-emerald-500">
+            <span aria-hidden="true" className="ikon-sukses mb-space-md flex size-24 items-center justify-center text-emerald-800">
               <BadgeCheck className="size-24" strokeWidth={1.5} fill="currentColor" stroke="white" />
             </span>
           )}
@@ -57,7 +57,7 @@ export function LembarProses() {
               <div className="garis-proses h-full w-1/3 rounded-full bg-emerald-500" />
             </div>
           ) : (
-            <Button className="mt-space-md min-w-36 rounded-full bg-on-surface text-surface hover:bg-on-surface/90" onClick={prosesStore.tutup} autoFocus>
+            <Button size="lg" className="mt-space-md w-full max-w-xs" onClick={prosesStore.tutup} autoFocus>
               Oke, mengerti
             </Button>
           )}

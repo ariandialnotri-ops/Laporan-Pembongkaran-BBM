@@ -132,7 +132,7 @@ export function LayarKirimWa({
         ))}
         <PratinjauWa teks={teks} />
         <ErrorBox text={error} />
-        <Button size="lg" className="bg-[#1fa855] text-white hover:bg-[#1a9149]" disabled={busy} onClick={() => void keWa()}>
+        <Button size="lg" variant="wa" disabled={busy} onClick={() => void keWa()}>
           {busy ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           {dibagikan ? 'Kirim ulang ke WhatsApp' : 'Kirim ke WhatsApp (kolase foto + teks)'}
         </Button>

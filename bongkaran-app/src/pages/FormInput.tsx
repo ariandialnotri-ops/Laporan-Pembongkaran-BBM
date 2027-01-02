@@ -54,7 +54,7 @@ export function FormInput() {
         <div className="flex flex-col">
           <span className="text-body-md font-bold text-on-surface">Bongkaran baru</span>
           <span className="text-body-sm text-on-surface-variant">
-            {STEPS.length} tahap SOP: Bongkaran, Quality, lalu Quantity. Berita Acara dibuat otomatis di akhir.
+            {STEPS.length} tahap SOP: Bongkaran, Quality, Quantity. BA dibuat otomatis.
           </span>
         </div>
         <div className="flex flex-wrap gap-space-xs">
@@ -68,7 +68,7 @@ export function FormInput() {
         <TangkiBelumAda detail="Bongkaran tetap bisa dicatat; volume dari tinggi deepstick/ATG belum dihitung otomatis sampai tabel kalibrasi tangki diisi." />
         {stok.missing ? (
           // Terkunci: abu-abu netral + gembok, alasannya tertulis di tombol.
-          <Button size="lg" variant="soft" className="w-full bg-neutral-200 text-neutral-700 shadow-none disabled:opacity-100" disabled>
+          <Button size="lg" variant="soft" className="w-full bg-surface-container-high text-on-surface-variant shadow-none disabled:opacity-100" disabled>
             <Lock aria-hidden="true" />
             Isi stok awal dulu
           </Button>
@@ -84,7 +84,7 @@ export function FormInput() {
               Bongkaran paralel (1 MT, 2 produk)
             </Button>
             <span className="text-xs text-on-surface-variant">
-              Paralel: data administrasi MT (foto MT, nopol, driver, dokumen LO, buku tera, safety) diisi sekali dan tersalin ke tiap produk. Produk ketiga dan seterusnya dapat ditambah dari dalam form.
+              Paralel: data administrasi MT diisi sekali untuk semua produk. Produk berikutnya ditambah dari dalam form.
             </span>
           </>
         )}

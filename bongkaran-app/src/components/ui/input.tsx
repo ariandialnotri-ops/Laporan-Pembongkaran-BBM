@@ -24,7 +24,7 @@ export function Input({
       }}
       className={cn(
         'inset-field flex h-12 cursor-text items-center gap-2 rounded-md px-3.5 transition-shadow duration-200',
-        'focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/40',
+        'focus-within:ring-2 focus-within:ring-primary',
         className,
       )}
     >

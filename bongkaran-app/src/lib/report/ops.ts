@@ -9,6 +9,7 @@ import { penindakTerakhir } from '@/lib/insiden'
 import { FORM_OIL, FORM_SUMUR, formTangki, OPS_FORMS, OPS_KEPALA, opsId, PER_TANGKI, tangkiOps, type OpsRecord, type TangkiOps } from '@/lib/ops'
 import type { Settings } from '@/lib/sop'
 import { Workbook, type CellSpec } from './xlsx'
+import { cekBatal } from '@/lib/ekspor'
 
 const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 const BULAN = ['JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER']
@@ -327,6 +328,7 @@ function siapkanBreakdown(doc: Document, slot: number) {
 }
 
 export async function exportOpsXlsx(input: OpsExportInput) {
+  cekBatal()
   const url = URL.createObjectURL(await buatOpsXlsx(input))
   const a = document.createElement('a')
   a.href = url

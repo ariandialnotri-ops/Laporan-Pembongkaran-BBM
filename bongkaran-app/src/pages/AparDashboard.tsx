@@ -105,7 +105,7 @@ export function AparDashboard() {
 
       {n.total === 0 ? (
         <GlassCard level={1} className="p-space-md text-center text-body-sm text-on-surface-variant">
-          Belum ada unit. ABH mengisi jumlah pulau di Pengaturan SPBU, lalu area, APAR, APAR cadangan, dan APAB di Data utama.
+          Belum ada unit. ABH mendaftarkannya di Data utama.
         </GlassCard>
       ) : (
         <>
@@ -199,8 +199,8 @@ function Tile({ label, value, sub, tone, className }: { label: string; value: st
         tone === 'ok' ? 'bg-emerald-50' : tone === 'bad' ? 'bg-error-container/60' : tone === 'wait' ? 'bg-amber-50' : 'bg-surface-container-lowest/80',
       )}
     >
-      <span className="text-tag uppercase text-on-surface-variant">{label}</span>
-      <span className={cn('tabular text-numeric-lg font-bold', tone === 'bad' ? 'text-error' : tone === 'ok' ? 'text-emerald-700' : tone === 'wait' ? 'text-amber-700' : 'text-on-surface')}>
+      <span className="text-body-sm font-semibold text-on-surface-variant">{label}</span>
+      <span className={cn('tabular text-numeric-lg font-bold', tone === 'bad' ? 'text-error' : tone === 'ok' ? 'text-emerald-800' : tone === 'wait' ? 'text-amber-900' : 'text-on-surface')}>
         {value}
       </span>
       <span className="truncate text-body-sm text-on-surface-variant">{sub}</span>
@@ -220,14 +220,14 @@ function UnitRow({ k }: { k: KondisiUnit }) {
           {k.unit.lokasi || 'Tanpa lokasi'}, {k.terakhir ? `diperiksa ${formatTanggalIso(k.terakhir.tanggal)}` : 'belum pernah diperiksa'}
         </span>
         {(k.isiUlang === 'lewat' || k.isiUlang === 'segera') && (
-          <span className={cn('tabular flex items-center gap-1 text-body-sm font-semibold', k.isiUlang === 'lewat' ? 'text-error' : 'text-amber-700')}>
+          <span className={cn('tabular flex items-center gap-1 text-body-sm font-semibold', k.isiUlang === 'lewat' ? 'text-error' : 'text-amber-900')}>
             <CalendarClock aria-hidden="true" className="size-3.5" />
             Isi ulang {formatTanggalIso(k.unit.kedaluwarsa)}
             {k.isiUlang === 'lewat' ? ' (lewat)' : ''}
           </span>
         )}
         {(k.instansi === 'lewat' || k.instansi === 'segera') && (
-          <span className={cn('tabular flex items-center gap-1 text-body-sm font-semibold', k.instansi === 'lewat' ? 'text-error' : 'text-amber-700')}>
+          <span className={cn('tabular flex items-center gap-1 text-body-sm font-semibold', k.instansi === 'lewat' ? 'text-error' : 'text-amber-900')}>
             <ShieldCheck aria-hidden="true" className="size-3.5" />
             Uji instansi s/d {formatTanggalIso(berlakuInstansi(k.unit.periksaInstansi))}
             {k.instansi === 'lewat' ? ' (lewat)' : ''}
@@ -254,7 +254,7 @@ function Jumlah({ label, value, sub }: { label: string; value: number; sub: stri
     <div className="flex min-w-0 flex-col items-start gap-0.5 rounded-md bg-primary-fixed/50 p-space-sm">
       <FireExtinguisher aria-hidden="true" className="size-4 text-primary" />
       <span className="tabular text-numeric-lg font-bold leading-none text-on-surface">{value}</span>
-      <span className="text-tag uppercase leading-tight text-on-surface">{label}</span>
+      <span className="text-body-sm font-semibold leading-tight text-on-surface">{label}</span>
       <span className="truncate text-body-sm text-on-surface-variant">{sub}</span>
     </div>
   )

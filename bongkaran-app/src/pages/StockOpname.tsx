@@ -1,18 +1,22 @@
 import { useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, CircleAlert, CircleCheck, FileSpreadsheet, FileText, LoaderCircle, Save, Sparkles, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, ChevronRight, CircleAlert, CircleCheck, FileSpreadsheet, FileText, ChevronDown, LoaderCircle, Save, TriangleAlert } from 'lucide-react'
 import { Tanya } from '@/components/insiden/form-ui'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
+import { InputLiter } from '@/components/bongkaran/input-liter'
+import { literDariSimpan } from '@/lib/ketik-liter'
 import { IkonIlustrasi, type NamaIlustrasi } from '@/components/ui/ikon-ilustrasi'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Input } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
-import { ekspor, tahap } from '@/lib/ekspor'
+import { ekspor, tahap, dibatalkan } from '@/lib/ekspor'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
 import { PECAHAN } from '@/lib/closing'
 import type { ClosingData } from '@/lib/closing'
@@ -46,6 +50,7 @@ import { TANKS, volumeTank, type Tank } from '@/lib/tank'
 import type { TotalizerData } from '@/lib/totalizer'
 import { useAir } from '@/lib/use-air'
 import { useCatatan } from '@/lib/use-catatan'
+import { warnaProduk } from '@/lib/warna-produk'
 import { cn } from '@/lib/utils'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -91,11 +96,25 @@ const LEMBAR: { slug: string; no: number; judul: string; ikon: NamaIlustrasi; da
 ]
 const lembarDari = (x: ItemCek) => LEMBAR.find((l) => (x.bagian ? l.no === x.bagian : l.dari?.includes(x.key)))?.no ?? null
 
+/** Bilah kemajuan tipis. */
+const Kemajuan = ({ nilai, maks }: { nilai: number; maks: number }) => (
+  <span aria-hidden="true" className="mt-space-xs block h-2 overflow-hidden rounded-full bg-surface-container">
+    <span className="block h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${maks ? (nilai / maks) * 100 : 0}%` }} />
+  </span>
+)
+
 /** Daftar lembar di halaman utama: ikon, status kelengkapan, ketuk untuk membuka lembar. */
 function DaftarLembar({ cek }: { cek: CekSo }) {
+  const beres = LEMBAR.filter((l) => ![...cek.wajib, ...cek.saran].some((x) => !x.ok && lembarDari(x) === l.no)).length
   return (
     <GlassCard level={2} className="animate-entrance-2 flex flex-col p-space-md">
-      <span className="text-body-lg font-bold text-on-surface">Lembar BA Laporan Bulanan</span>
+      <span className="flex items-baseline justify-between gap-space-sm">
+        <span className="text-body-lg font-bold text-on-surface">Lembar laporan</span>
+        <span className="tabular text-body-md text-on-surface-variant">
+          {beres} dari {LEMBAR.length} lengkap
+        </span>
+      </span>
+      <Kemajuan nilai={beres} maks={LEMBAR.length} />
       <ul className="mt-space-xs flex flex-col divide-y divide-outline-variant/40">
         {LEMBAR.map((l) => {
           const wajib = cek.wajib.filter((x) => !x.ok && lembarDari(x) === l.no).length
@@ -111,8 +130,7 @@ function DaftarLembar({ cek }: { cek: CekSo }) {
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-body-md font-semibold leading-tight text-on-surface">
-                    <span className="tabular text-on-surface-variant">{l.no}. </span>
-                    {l.judul}
+                                        {l.judul}
                   </span>
                   {wajib > 0 ? (
                     <span className="flex items-center gap-1 text-body-sm font-semibold text-error">
@@ -120,7 +138,7 @@ function DaftarLembar({ cek }: { cek: CekSo }) {
                       {wajib} data wajib belum diisi
                     </span>
                   ) : saran > 0 ? (
-                    <span className="flex items-center gap-1 text-body-sm font-semibold text-amber-800">
+                    <span className="flex items-center gap-1 text-body-sm font-semibold text-amber-900">
                       <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
                       {saran} data disarankan belum diisi
                     </span>
@@ -144,7 +162,7 @@ function DaftarLembar({ cek }: { cek: CekSo }) {
 /** Satu kelompok isian (mis. satu tangki/nozzle/produk): judul, lalu isian tersusun ke bawah. */
 function Kelompok({ judul, kanan, children }: { judul: string; kanan?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-space-sm rounded-lg bg-surface-container-low p-space-md">
+    <section className="flex flex-col gap-space-sm border-b border-outline-variant/50 pb-space-lg pt-space-xs last:border-0 last:pb-0">
       <span className="flex items-center justify-between gap-space-sm">
         <span className="text-body-lg font-bold text-on-surface">{judul}</span>
         {kanan}
@@ -155,14 +173,17 @@ function Kelompok({ judul, kanan, children }: { judul: string; kanan?: ReactNode
 }
 
 /** Sub-judul kecil di dalam kelompok. */
-const SubJudul = ({ children }: { children: ReactNode }) => <span className="pt-space-xs text-body-sm font-bold text-primary">{children}</span>
+const SubJudul = ({ children }: { children: ReactNode }) => <span className="pt-space-xs text-body-md font-semibold text-on-surface-variant">{children}</span>
 
 /** Kotak hasil hitungan di akhir kelompok. */
-const Hasil = ({ children }: { children: ReactNode }) => <div className="flex flex-col gap-1.5 rounded-md bg-surface-container-lowest p-space-sm">{children}</div>
+const Hasil = ({ children }: { children: ReactNode }) => <div className="flex flex-col gap-1.5 rounded-md bg-surface-container-low p-space-sm">{children}</div>
+
+/** Dua isian berpasangan (cm & liter, awal & akhir) bersebelahan. */
+const Pasang = ({ children }: { children: ReactNode }) => <div className="grid grid-cols-2 gap-space-sm">{children}</div>
 
 function Nilai({ k, v, tebal, merah }: { k: string; v: string; tebal?: boolean; merah?: boolean }) {
   return (
-    <span className="flex justify-between gap-space-sm text-body-sm">
+    <span className="flex justify-between gap-space-sm text-body-md">
       <span className="text-on-surface-variant">{k}</span>
       <span className={cn('tabular text-right text-on-surface', tebal && 'font-bold', merah && 'font-bold text-error')}>{v}</span>
     </span>
@@ -175,11 +196,11 @@ type CekSo = ReturnType<typeof cekSo>
 function BarisCek({ x, wajib, keBagian }: { x: ItemCek; wajib: boolean; keBagian: (no: BagianSo) => void }) {
   const [semua, setSemua] = useState(false)
   const Ikon = x.ok ? CircleCheck : wajib ? CircleAlert : TriangleAlert
-  const tampil = semua ? x.kurang : x.kurang.slice(0, 8)
-  const aksi = 'inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-primary px-3 text-body-sm font-semibold text-on-primary'
+  const tampil = semua ? x.kurang : x.kurang.slice(0, 4)
+  const aksi = 'inline-flex min-h-11 shrink-0 items-center gap-0.5 text-body-md font-semibold text-primary'
   return (
     <li className="flex items-start gap-space-sm py-space-sm">
-      <Ikon aria-hidden="true" className={cn('mt-0.5 size-5 shrink-0', x.ok ? 'text-tertiary' : wajib ? 'text-error' : 'text-amber-600')} />
+      <Ikon aria-hidden="true" className={cn('mt-0.5 size-5 shrink-0', x.ok ? 'text-tertiary' : wajib ? 'text-error' : 'text-amber-900')} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-body-md font-semibold text-on-surface">{x.judul}</span>
         <span className="text-body-sm text-on-surface-variant">
@@ -192,9 +213,9 @@ function BarisCek({ x, wajib, keBagian }: { x: ItemCek; wajib: boolean; keBagian
                 {k}
               </span>
             ))}
-            {x.kurang.length > 8 && (
+            {x.kurang.length > 4 && (
               <button type="button" onClick={() => setSemua(!semua)} className="rounded-md px-1.5 py-0.5 text-xs font-semibold text-primary">
-                {semua ? 'Ringkas' : `+${x.kurang.length - 8} lainnya`}
+                {semua ? 'Ringkas' : `+${x.kurang.length - 4} lainnya`}
               </button>
             )}
           </span>
@@ -252,39 +273,43 @@ function PanelGenerate({
         <span className="text-body-md text-on-surface">{label}</span>
         <span className="text-body-sm text-on-surface-variant">{sub}</span>
       </span>
-      <span className={cn('tabular shrink-0 text-body-lg font-bold', ok ? 'text-on-surface' : 'text-error')}>{nilai}</span>
+      <span className={cn('tabular shrink-0 text-body-lg font-bold', ok ? 'text-on-surface' : 'text-amber-900')}>{nilai}</span>
     </div>
   )
-  const persen = (a: number, b: number) => (b ? `${a}/${b}` : '-')
+  const persen = (a: number, b: number) => (b ? `${a} dari ${b}` : '-')
+  const semua = [...cek.wajib, ...cek.saran]
+  const beres = semua.filter((x) => x.ok)
+  const [lihatBeres, setLihatBeres] = useState(false)
   return (
     <>
-      <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <div className="flex items-center gap-space-sm">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary">
-            <Sparkles className="size-5" />
+      <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
+        <PemilihBulan id="so-bulan" label="Periode laporan" value={bulan} onChange={(b) => setBulan(b)} />
+        <div className="flex flex-col">
+          <span className="flex items-baseline justify-between gap-space-sm">
+            <span className={cn('text-headline-md font-bold', siap ? 'text-emerald-900' : 'text-on-surface')}>{siap ? 'Siap diunduh' : `${cek.kurangWajib} data wajib belum lengkap`}</span>
+            <span className="tabular shrink-0 text-body-md text-on-surface-variant">
+              {beres.length}/{semua.length}
+            </span>
           </span>
-          <span className="text-headline-md font-bold text-on-surface">Generate laporan SO</span>
+          <Kemajuan nilai={beres.length} maks={semua.length} />
+          <span className="pt-space-xs text-body-sm text-on-surface-variant">
+            SO {formatTanggalIso(r.tanggalSo)} {jamSo}
+            {r.selesai ? '' : '. Periode masih berjalan.'}
+          </span>
         </div>
-        <Tanya label="Periode" htmlFor="so-bulan" hint={`Data ${formatTanggalIso(r.dari)} – ${formatTanggalIso(r.sampai)} · SO ${formatTanggalIso(r.tanggalSo)} ${jamSo}`}>
-          <Input id="so-bulan" type="month" value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
-        </Tanya>
-        {!r.selesai && <span className="self-start rounded-full bg-amber-100 px-3 py-1 text-body-sm font-semibold text-amber-900">Periode masih berjalan</span>}
-        <div className={cn('flex items-center gap-space-sm rounded-md p-space-sm', siap ? 'bg-emerald-50 text-emerald-900' : 'bg-error-container text-on-error-container')}>
-          {siap ? <CircleCheck aria-hidden="true" className="size-5 shrink-0" /> : <CircleAlert aria-hidden="true" className="size-5 shrink-0" />}
-          <span className="text-body-md font-semibold">{siap ? 'Siap generate' : `${cek.kurangWajib} data wajib belum lengkap`}</span>
-        </div>
+        <ErrorBox text={error} />
         <div className="grid grid-cols-2 gap-space-sm">
           <Button size="lg" disabled={!siap || busy !== null} onClick={() => generate('pdf')}>
             {busy === 'pdf' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <FileText aria-hidden="true" />}
-            PDF
+            Unduh PDF
           </Button>
-          <Button size="lg" disabled={!siap || busy !== null} onClick={() => generate('excel')}>
+          <Button size="lg" variant="glass" className="border-[1.5px] border-primary shadow-none" disabled={!siap || busy !== null} onClick={() => generate('excel')}>
             {busy === 'excel' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <FileSpreadsheet aria-hidden="true" />}
-            Excel
+            Unduh Excel
           </Button>
         </div>
         {!siap && bolehDraf && (
-          <div className="flex flex-wrap items-center gap-x-space-sm text-body-sm text-on-surface-variant">
+          <div className="flex flex-wrap items-center gap-x-space-md text-body-md text-on-surface-variant">
             <span>Unduh draf:</span>
             <button type="button" disabled={busy !== null} onClick={() => generate('pdf', true)} className="min-h-11 font-semibold text-primary">
               PDF
@@ -294,72 +319,76 @@ function PanelGenerate({
             </button>
           </div>
         )}
-        <ErrorBox text={error} />
       </GlassCard>
+
+      {(cek.kurangWajib > 0 || saranKurang > 0) && (
+        <GlassCard level={2} className="animate-entrance-2 flex flex-col p-space-md">
+          {cek.kurangWajib > 0 && (
+            <>
+              <span className="text-body-lg font-bold text-on-surface">Wajib dilengkapi</span>
+              <ul className="flex flex-col divide-y divide-outline-variant/40">{cek.wajib.filter((x) => !x.ok).map((x) => <BarisCek key={x.key} x={x} wajib keBagian={keBagian} />)}</ul>
+            </>
+          )}
+          {saranKurang > 0 && (
+            <>
+              <span className={cn('text-body-lg font-bold text-on-surface', cek.kurangWajib > 0 && 'mt-space-md')}>Sebaiknya dilengkapi</span>
+              <ul className="flex flex-col divide-y divide-outline-variant/40">{cek.saran.filter((x) => !x.ok).map((x) => <BarisCek key={x.key} x={x} wajib={false} keBagian={keBagian} />)}</ul>
+            </>
+          )}
+          {beres.length > 0 && (
+            <button type="button" aria-expanded={lihatBeres} onClick={() => setLihatBeres(!lihatBeres)} className="flex min-h-12 items-center gap-1 border-t border-outline-variant/40 text-body-md font-semibold text-primary">
+              {lihatBeres ? 'Sembunyikan' : 'Lihat'} {beres.length} data yang sudah lengkap
+              <ChevronDown aria-hidden="true" className={cn('size-5 transition-transform', lihatBeres && 'rotate-180')} />
+            </button>
+          )}
+          {lihatBeres && <ul className="flex flex-col divide-y divide-outline-variant/40">{beres.map((x) => <BarisCek key={x.key} x={x} wajib keBagian={keBagian} />)}</ul>}
+        </GlassCard>
+      )}
 
       {sisip}
 
       <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-        <span className="text-body-lg font-bold text-on-surface">Rangkuman data</span>
-        <div className="flex flex-col">
-          {tile('Totalizer lengkap', persen(r.shift.totalizer, r.shift.total), 'shift (awal & akhir)', r.shift.totalizer === r.shift.total)}
-          {tile('Stok awal shift', persen(r.shift.stok, r.shift.total), 'shift', r.shift.stok === r.shift.total)}
-          {tile('Closing shift', persen(r.shift.closing, r.shift.total), 'shift', r.shift.closing === r.shift.total)}
-          {tile('Penerimaan BBM', String(r.penerimaan.jumlah), `order ${formatLiter(r.penerimaan.order)}`, true)}
-          {tile('Pump test / tera', formatLiter(r.pumpTest, 1), 'dikurangkan dari penjualan', true)}
-        </div>
-        <div className="overflow-x-auto">
-          <table className="tabular w-full min-w-[520px] text-body-sm">
-            <thead>
-              <tr className="text-left text-on-surface-variant">
-                <th className="py-1 pr-2 font-semibold">Produk</th>
-                <th className="py-1 pr-2 text-right font-semibold">Stok awal</th>
-                <th className="py-1 pr-2 text-right font-semibold">Penerimaan</th>
-                <th className="py-1 pr-2 text-right font-semibold">Penjualan bersih</th>
-                <th className="py-1 pr-2 text-right font-semibold">Stok akhir real</th>
-                <th className="py-1 text-right font-semibold">Losses</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.arus.map((a) => (
-                <tr key={a.produk} className="border-t border-outline-variant/40">
-                  <td className="py-1.5 pr-2 font-semibold text-on-surface">{a.produk}</td>
-                  <td className="py-1.5 pr-2 text-right">{fmt(a.a, 0)}</td>
-                  <td className="py-1.5 pr-2 text-right">{fmt(a.b, 0)}</td>
-                  <td className="py-1.5 pr-2 text-right">{fmt(a.d, 0)}</td>
-                  <td className="py-1.5 pr-2 text-right">{fmt(a.f, 0)}</td>
-                  <td className={cn('py-1.5 text-right font-semibold', (a.g ?? 0) < 0 && 'text-error')}>
-                    {a.g === null ? '-' : `${fmt(a.g, 0)} (${fmt(a.h)}%)`}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <span className="text-body-sm text-on-surface-variant">Dalam liter. "-" = data belum lengkap.</span>
-        {otomatis.length > 0 && (
-          <div className="flex flex-col gap-1 rounded-md bg-primary-fixed/40 p-space-sm text-body-sm text-on-surface">
-            <b>Diisi otomatis</b>
-            {otomatis.map((o) => (
-              <span key={o}>• {o}</span>
-            ))}
-          </div>
-        )}
+        <span className="text-body-lg font-bold text-on-surface">Losses per produk</span>
+        <ul className="flex flex-col divide-y divide-outline-variant/40">
+          {r.arus.map((a, i) => (
+            <li key={a.produk} className="flex flex-col gap-1 py-space-sm">
+              <span className="flex items-baseline justify-between gap-space-sm">
+                <span className="flex items-center gap-2 text-body-md font-bold text-on-surface">
+                  <span aria-hidden="true" className="size-2.5 rounded-[3px]" style={{ background: warnaProduk(a.produk, i) }} />
+                  {a.produk}
+                </span>
+                <span className={cn('tabular text-body-lg font-bold', (a.g ?? 0) < 0 ? 'text-error' : 'text-on-surface')}>{a.g === null ? 'Belum lengkap' : `${fmt(a.g, 0)} L (${fmt(a.h)}%)`}</span>
+              </span>
+              <span className="tabular grid grid-cols-2 gap-x-space-md text-body-sm text-on-surface-variant">
+                {(
+                  [
+                    ['Stok awal', a.a],
+                    ['Penerimaan', a.b],
+                    ['Penjualan', a.d],
+                    ['Stok akhir', a.f],
+                  ] as const
+                ).map(([k, v]) => (
+                  <span key={k} className="flex justify-between gap-2">
+                    {k}
+                    <span className="text-on-surface">{fmt(v, 0)}</span>
+                  </span>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
       </GlassCard>
 
-      <GlassCard level={2} className="flex flex-col p-space-md">
-        <span className="text-body-lg font-bold text-error">Wajib ({cek.kurangWajib} belum)</span>
-        <ul className="flex flex-col divide-y divide-outline-variant/40">
-          {[...cek.wajib].sort((a, b) => Number(a.ok) - Number(b.ok)).map((x) => (
-            <BarisCek key={x.key} x={x} wajib keBagian={keBagian} />
-          ))}
-        </ul>
-        <span className="mt-space-md text-body-lg font-bold text-amber-800">Disarankan ({saranKurang} belum)</span>
-        <ul className="flex flex-col divide-y divide-outline-variant/40">
-          {[...cek.saran].sort((a, b) => Number(a.ok) - Number(b.ok)).map((x) => (
-            <BarisCek key={x.key} x={x} wajib={false} keBagian={keBagian} />
-          ))}
-        </ul>
+      <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
+        <span className="text-body-lg font-bold text-on-surface">Sumber data</span>
+        <div className="flex flex-col">
+          {tile('Totalizer', persen(r.shift.totalizer, r.shift.total), 'shift awal dan akhir', r.shift.totalizer === r.shift.total)}
+          {tile('Stok awal', persen(r.shift.stok, r.shift.total), 'shift', r.shift.stok === r.shift.total)}
+          {tile('Closing', persen(r.shift.closing, r.shift.total), 'shift', r.shift.closing === r.shift.total)}
+          {tile('Penerimaan BBM', String(r.penerimaan.jumlah), `order ${formatLiter(r.penerimaan.order)}`, true)}
+          {tile('Pump test', formatLiter(r.pumpTest, 1), 'dikurangkan dari penjualan', true)}
+        </div>
+        {otomatis.length > 0 && <span className="text-body-sm text-on-surface-variant">Diisi otomatis: {otomatis.join('; ')}.</span>}
       </GlassCard>
     </>
   )
@@ -462,6 +491,7 @@ export function LaporanStockOpname() {
       })
       toast(`Laporan SO ${labelBulan(bulan)} ${jenis === 'pdf' ? 'PDF' : 'Excel'} terunduh`)
     } catch (e) {
+      if (dibatalkan(e)) return
       setError(`Gagal membuat laporan: ${pesan(e)}`)
     } finally {
       setBusy(null)
@@ -470,7 +500,11 @@ export function LaporanStockOpname() {
 
   const angkaInput = (id: string, label: string, value: string, onChange: (v: string) => void, o: { suffix?: string; placeholder?: string; opsional?: boolean } = {}) => (
     <Tanya label={label} htmlFor={id} opsional={o.opsional}>
-      <Input id={id} numeric inputMode="decimal" suffix={o.suffix} placeholder={o.placeholder} disabled={!bolehUbah} value={value} onChange={(e) => onChange(e.target.value)} />
+      {o.suffix === 'cm' ? (
+        <Input id={id} numeric inputMode="decimal" suffix="cm" placeholder={o.placeholder} disabled={!bolehUbah} value={value} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <InputLiter id={id} suffix={o.suffix} placeholder={o.placeholder} disabled={!bolehUbah} value={value.includes('.') ? literDariSimpan(value) : value} onChange={onChange} />
+      )}
     </Tanya>
   )
   /** Isian angka satu baris (label kiri, kotak kanan) untuk daftar panjang: pecahan uang, EDC, jabatan. */
@@ -479,10 +513,18 @@ export function LaporanStockOpname() {
       <label htmlFor={id} className="min-w-0 flex-1 text-body-md text-on-surface">
         {label}
       </label>
-      <Input id={id} numeric inputMode="decimal" suffix={satuan} disabled={!bolehUbah} value={value} onChange={(e) => onChange(e.target.value)} className="w-36" />
+      <InputLiter id={id} suffix={satuan} disabled={!bolehUbah} value={value.includes('.') ? literDariSimpan(value) : value} onChange={onChange} className="w-40" />
     </div>
   )
 
+  const tombolSimpan = bolehUbah && (
+    <BilahAksi>
+      <Button size="lg" disabled={busy !== null || (!draft && !!rec)} className={cn(!draft && !!rec && 'bg-surface-container-high text-on-surface shadow-none disabled:opacity-100')} onClick={() => void simpan()}>
+        {busy === 'simpan' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : draft || !rec ? <Save aria-hidden="true" /> : <CircleCheck aria-hidden="true" />}
+        {busy === 'simpan' ? 'Menyimpan…' : draft || !rec ? 'Simpan' : 'Semua tersimpan'}
+      </Button>
+    </BilahAksi>
+  )
   if (sub && !lembar) return <Navigate to="/laporan/so" replace />
   const berikut = lembar ? (LEMBAR[LEMBAR.indexOf(lembar) + 1] ?? null) : null
 
@@ -508,17 +550,20 @@ export function LaporanStockOpname() {
                   <span className="text-body-lg font-bold text-on-surface">Tanggal & jam SO</span>
                   {rec ? <Pill tone="success">Tersimpan</Pill> : <Pill>Belum disimpan</Pill>}
                 </span>
-                <Tanya label="Tanggal SO" htmlFor="so-tgl">
-                  <Input id="so-tgl" type="date" disabled={!bolehUbah} value={data.tanggalSo} onChange={(e) => ubah({ tanggalSo: e.target.value })} />
-                </Tanya>
-                <Tanya label="Jam SO" htmlFor="so-jam">
-                  <Input id="so-jam" type="time" disabled={!bolehUbah} value={data.jamSo} onChange={(e) => ubah({ jamSo: e.target.value })} />
-                </Tanya>
+                <Pasang>
+                  <Tanya label="Tanggal SO" htmlFor="so-tgl">
+                    <Input id="so-tgl" type="date" disabled={!bolehUbah} value={data.tanggalSo} onChange={(e) => ubah({ tanggalSo: e.target.value })} />
+                  </Tanya>
+                  <Tanya label="Jam SO" htmlFor="so-jam">
+                    <Input id="so-jam" type="time" disabled={!bolehUbah} value={data.jamSo} onChange={(e) => ubah({ jamSo: e.target.value })} />
+                  </Tanya>
+                </Pasang>
                 {!bolehUbah && <span className="text-body-sm text-on-surface-variant">Hanya dapat dilihat.</span>}
               </GlassCard>
             </>
           }
         />
+        {draft && tombolSimpan}
         {guard.dialog}
       </div>
     )
@@ -548,13 +593,19 @@ export function LaporanStockOpname() {
             <Kelompok key={t.id} judul={t.label.includes(t.produk) ? t.label : `${t.label} · ${t.produk}`} kanan={h.konsisten !== null && <Pill tone={h.konsisten ? 'success' : 'error'}>{h.konsisten ? 'Konsisten' : 'Tidak konsisten'}</Pill>}>
               <SubJudul>Saat SO</SubJudul>
               {angkaInput(`so-air-${t.id}`, 'Tinggi air', x.airCm, (v) => ubahTangki(t.id, { airCm: v }), { suffix: 'cm' })}
-              {angkaInput(`so-dip-${t.id}`, 'Dipping', x.dipCm, (v) => ubahTangki(t.id, { dipCm: v, dipL: literDariCm(t, v) || x.dipL }), { suffix: 'cm' })}
-              {angkaInput(`so-dipl-${t.id}`, 'Volume dipping', x.dipL, (v) => ubahTangki(t.id, { dipL: v }), { suffix: 'L' })}
-              {angkaInput(`so-atg-${t.id}`, 'ATG', x.atgCm, (v) => ubahTangki(t.id, { atgCm: v, atgL: literDariCm(t, v) || x.atgL }), { suffix: 'cm' })}
-              {angkaInput(`so-atgl-${t.id}`, 'Volume ATG', x.atgL, (v) => ubahTangki(t.id, { atgL: v }), { suffix: 'L' })}
+              <Pasang>
+                {angkaInput(`so-dip-${t.id}`, 'Dipping', x.dipCm, (v) => ubahTangki(t.id, { dipCm: v, dipL: literDariCm(t, v) || x.dipL }), { suffix: 'cm' })}
+                {angkaInput(`so-dipl-${t.id}`, 'Volume dipping', x.dipL, (v) => ubahTangki(t.id, { dipL: v }), { suffix: 'L' })}
+              </Pasang>
+              <Pasang>
+                {angkaInput(`so-atg-${t.id}`, 'ATG', x.atgCm, (v) => ubahTangki(t.id, { atgCm: v, atgL: literDariCm(t, v) || x.atgL }), { suffix: 'cm' })}
+                {angkaInput(`so-atgl-${t.id}`, 'Volume ATG', x.atgL, (v) => ubahTangki(t.id, { atgL: v }), { suffix: 'L' })}
+              </Pasang>
               <SubJudul>SO bulan lalu</SubJudul>
-              {angkaInput(`so-ld-${t.id}`, 'Dipping', x.laluDipCm, (v) => ubahTangki(t.id, { laluDipCm: v }), { suffix: 'cm' })}
-              {angkaInput(`so-la-${t.id}`, 'ATG', x.laluAtgCm, (v) => ubahTangki(t.id, { laluAtgCm: v }), { suffix: 'cm' })}
+              <Pasang>
+                {angkaInput(`so-ld-${t.id}`, 'Dipping', x.laluDipCm, (v) => ubahTangki(t.id, { laluDipCm: v }), { suffix: 'cm' })}
+                {angkaInput(`so-la-${t.id}`, 'ATG', x.laluAtgCm, (v) => ubahTangki(t.id, { laluAtgCm: v }), { suffix: 'cm' })}
+              </Pasang>
               <Hasil>
                 <Nilai k="Selisih dipping − ATG" v={`${fmt(h.selisih)} cm`} />
                 <Nilai k="Konsistensi (maks. 2,5 cm)" v={`${fmt(h.konsistensiCm)} cm`} merah={h.konsisten === false} />
@@ -564,8 +615,10 @@ export function LaporanStockOpname() {
           )
         })}
         <Kelompok judul="Meter listrik">
-          {angkaInput('so-la', 'Awal bulan', data.listrikAwal, (v) => ubah({ listrikAwal: v }), { suffix: 'kWh' })}
-          {angkaInput('so-lb', 'Akhir bulan', data.listrikAkhir, (v) => ubah({ listrikAkhir: v }), { suffix: 'kWh' })}
+          <Pasang>
+            {angkaInput('so-la', 'Awal bulan', data.listrikAwal, (v) => ubah({ listrikAwal: v }), { suffix: 'kWh' })}
+            {angkaInput('so-lb', 'Akhir bulan', data.listrikAkhir, (v) => ubah({ listrikAkhir: v }), { suffix: 'kWh' })}
+          </Pasang>
           <Hasil>
             <Nilai k="Pemakaian" v={(() => { const a = parseAngka(data.listrikAwal); const b = parseAngka(data.listrikAkhir); return a !== null && b !== null ? `${formatNumber(b - a, 2)} kWh` : '-' })()} tebal />
           </Hasil>
@@ -585,11 +638,15 @@ export function LaporanStockOpname() {
                 <Input id={`so-k-${nz.id}`} disabled={!bolehUbah} placeholder="R2 / R4" value={x.keterangan} onChange={(e) => ubahNozzle(nz.id, { keterangan: e.target.value })} />
               </Tanya>
               <SubJudul>Manual (mekanik)</SubJudul>
-              {angkaInput(`so-ma-${nz.id}`, 'Awal', x.manualAwal, (v) => ubahNozzle(nz.id, { manualAwal: v }))}
-              {angkaInput(`so-mb-${nz.id}`, 'Akhir', x.manualAkhir, (v) => ubahNozzle(nz.id, { manualAkhir: v }))}
+              <Pasang>
+                {angkaInput(`so-ma-${nz.id}`, 'Awal', x.manualAwal, (v) => ubahNozzle(nz.id, { manualAwal: v }))}
+                {angkaInput(`so-mb-${nz.id}`, 'Akhir', x.manualAkhir, (v) => ubahNozzle(nz.id, { manualAkhir: v }))}
+              </Pasang>
               <SubJudul>Digital{h.otomatis ? ' · otomatis' : ''}</SubJudul>
-              {angkaInput(`so-da-${nz.id}`, 'Awal', x.digitalAwal, (v) => ubahNozzle(nz.id, { digitalAwal: v }), { placeholder: fmt(h.dAwal) })}
-              {angkaInput(`so-db-${nz.id}`, 'Akhir', x.digitalAkhir, (v) => ubahNozzle(nz.id, { digitalAkhir: v }), { placeholder: fmt(h.dAkhir) })}
+              <Pasang>
+                {angkaInput(`so-da-${nz.id}`, 'Awal', x.digitalAwal, (v) => ubahNozzle(nz.id, { digitalAwal: v }), { placeholder: fmt(h.dAwal) })}
+                {angkaInput(`so-db-${nz.id}`, 'Akhir', x.digitalAkhir, (v) => ubahNozzle(nz.id, { digitalAkhir: v }), { placeholder: fmt(h.dAkhir) })}
+              </Pasang>
               <Hasil>
                 <Nilai k="Sales manual" v={fmt(h.manual)} />
                 <Nilai k="Sales digital" v={fmt(h.digital)} />
@@ -707,25 +764,15 @@ export function LaporanStockOpname() {
         ))}
       </Bagian>
 
-      <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-        <ErrorBox text={error} />
-        {bolehUbah && (
-          <Button size="lg" disabled={busy !== null} onClick={() => void simpan()}>
-            {busy === 'simpan' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Save aria-hidden="true" />}
-            {draft ? 'Simpan perubahan' : 'Simpan stock opname'} {labelBulan(bulan)}
-          </Button>
-        )}
-        {berikut ? (
-          <Link to={`/laporan/so/${berikut.slug}`} className="flex min-h-11 items-center justify-center gap-1 rounded-full text-body-md font-semibold text-primary active:bg-surface-container-low">
-            Lembar berikutnya: {berikut.judul}
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </Link>
-        ) : (
-          <Link to="/laporan/so" className="flex min-h-11 items-center justify-center gap-1 rounded-full text-body-md font-semibold text-primary active:bg-surface-container-low">
-            Kembali ke daftar lembar & generate
-          </Link>
-        )}
-      </GlassCard>
+      <ErrorBox text={error} />
+      <Link to={berikut ? `/laporan/so/${berikut.slug}` : '/laporan/so'} className="flex min-h-14 items-center justify-between gap-space-sm rounded-md border-[1.5px] border-outline-variant bg-surface-container-lowest px-space-md text-body-md font-semibold text-primary">
+        <span className="flex min-w-0 flex-col">
+          <span className="text-body-sm font-normal text-on-surface-variant">{berikut ? 'Lembar berikutnya' : 'Semua lembar sudah dilihat'}</span>
+          <span className="truncate">{berikut ? berikut.judul : 'Periksa dan unduh laporan'}</span>
+        </span>
+        <ChevronRight aria-hidden="true" className="size-5 shrink-0" />
+      </Link>
+      {tombolSimpan}
       {guard.dialog}
     </div>
   )

@@ -248,7 +248,7 @@ export function StepContent(props: StepProps) {
           {step.id === 'atg_before' && TANKS.length === 0 && (
             <Section>
               <span className="rounded-md bg-amber-50 p-space-sm text-body-sm text-amber-900">
-                Database tangki SPBU ini belum diisi: pilihan tangki dan hitung volume dari tinggi deepstick belum tersedia. Isi data ATG seperti biasa.
+                Database tangki belum diisi, jadi volume tidak dihitung otomatis. Isi data ATG seperti biasa.
               </span>
             </Section>
           )}
@@ -514,7 +514,7 @@ export function StepContent(props: StepProps) {
                     suffix="mm"
                     value={c.tinggiTera}
                     placeholder="dari buku tera"
-                    className="border border-dashed border-sky-300 bg-sky-50 shadow-none [&_input]:text-sky-900"
+                    className="border border-dashed border-primary/30 bg-primary/5 shadow-none [&_input]:text-on-surface"
                   />
                 </Field>
                 <Field label="Hasil deepstick" htmlFor={`dip-${c.id}`}>
@@ -801,7 +801,7 @@ function LoStep(props: StepProps) {
 
       <Section>
         <span role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">Data LO mobil tangki</span>
-        <div className="inset-field tabular rounded-md px-3.5 py-3 text-body-md text-on-surface">MT {d.nopol || '-'}</div>
+        <div className="bg-surface-container-low tabular rounded-md px-3.5 py-3 text-body-md text-on-surface">MT {d.nopol || '-'}</div>
         <Field label="Nama lengkap driver" htmlFor="driver">
           <Input id="driver" autoComplete="off" value={d.namaDriver} onChange={(e) => setData({ namaDriver: e.target.value })} />
         </Field>
@@ -869,7 +869,7 @@ function LoStep(props: StepProps) {
                 onClick={() => void toggleComp(no)}
                 className={cn(
                   'tabular flex min-h-11 items-center justify-center rounded-md text-body-lg font-bold transition-colors duration-200',
-                  c ? 'bg-primary text-on-primary shadow-sm' : 'inset-field text-on-surface-variant',
+                  c ? 'bg-primary text-on-primary shadow-sm' : 'bg-surface-container-low text-on-surface-variant',
                 )}
               >
                 {no}
@@ -997,7 +997,7 @@ function ApprovalCard({ report, setData, settings, rules, evaluation }: StepProp
     <GlassCard level={3} className="flex flex-col gap-space-md p-space-md">
       <div className="flex flex-col gap-0.5">
         <span role="heading" aria-level={2} className="text-body-lg font-bold text-error">Butuh izin penanggung jawab</span>
-        <span className="text-body-sm text-on-surface-variant">Kekurangan melebihi {formatNumber(rules.teraToleranceMm)} mm. Proses lanjut hanya atas izin atasan petugas.</span>
+        <span className="text-body-sm text-on-surface-variant">Kekurangan melebihi {formatNumber(rules.teraToleranceMm)} mm. Lanjut hanya dengan izin atasan.</span>
       </div>
       <Field label="Nama penanggung jawab" htmlFor="izin-nama">
         <Input id="izin-nama" value={form.nama} onChange={(e) => setForm({ ...form, nama: e.target.value })} />
@@ -1106,7 +1106,7 @@ function SegelStep(props: StepProps) {
         {daftar.length ? (
           <span className="tabular text-body-md font-semibold text-on-error-container">{daftar.join(', ')}</span>
         ) : (
-          <span className="text-body-sm text-on-error-container">Cocokkan nomor segel tiap kompartemen langsung dengan nomor segel di dokumen LO fisik.</span>
+          <span className="text-body-sm text-on-error-container">Cocokkan nomor segel tiap kompartemen dengan dokumen LO.</span>
         )}
         <span className="text-body-sm text-on-error-container">Segel rusak atau nomor berbeda: hentikan bongkar dan hubungi pengawas.</span>
       </div>
@@ -1192,7 +1192,7 @@ export function SignersSection({
           <div key={s.key} className="flex flex-col gap-space-xs border-t border-outline-variant/50 pt-space-sm first:border-t-0 first:pt-0">
             <div className="flex items-center justify-between gap-2">
               <span className="text-body-md font-semibold text-on-surface">{s.label}</span>
-              {t?.img ? <Pill tone="success">Sudah tanda tangan</Pill> : <Pill tone={s.wajib ? 'error' : 'neutral'}>{s.wajib ? 'Wajib' : 'Opsional'}</Pill>}
+              {t?.img ? <Pill tone="success">Sudah tanda tangan</Pill> : <Pill tone={s.wajib ? 'warning' : 'neutral'}>{s.wajib ? 'Wajib' : 'Opsional'}</Pill>}
             </div>
             <Field label={`Nama ${s.label.toLowerCase()}`} htmlFor={`ttd-nama-${s.key}`}>
               <Input id={`ttd-nama-${s.key}`} autoComplete="off" disabled={!bolehTtd || (readOnly && !!t?.img)} value={nama} onChange={(e) => set(s.key, { nama: e.target.value })} />

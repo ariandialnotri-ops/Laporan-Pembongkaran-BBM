@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronRight, TrendingUp } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { GlassCard } from '@/components/ui/glass-card'
-import { Input } from '@/components/ui/input'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Sheet } from '@/components/ui/sheet'
 import { jamDari, KATEGORI_MASUK, labelMenit, URUT_KATEGORI, type AbsenData } from '@/lib/absen'
 import { useApp } from '@/lib/app-state'
@@ -92,18 +92,8 @@ export default function PerformaPage() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <div className="flex items-start gap-space-sm">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary">
-            <TrendingUp className="size-5" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-tag uppercase text-primary">Operation · Personil</span>
-            <span className="text-headline-md font-bold text-on-surface">{abh ? 'Performance Personil' : 'Performance Saya'}</span>
-            <span className="text-body-sm text-on-surface-variant">{abh ? `Semua personil ${app.spbu?.nama ?? 'SPBU'}` : 'Hanya Anda dan ABH yang dapat melihat halaman ini'}</span>
-          </span>
-        </div>
         <Field label="Bulan" htmlFor="performa-bulan">
-          <Input id="performa-bulan" type="month" value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+          <PemilihBulan id="performa-bulan" value={bulan} onChange={(b) => setBulan(b)} />
         </Field>
         <ErrorBox text={muat?.error ?? null} />
       </GlassCard>
@@ -153,7 +143,7 @@ export default function PerformaPage() {
   )
 }
 
-const nadaPersen = (v: number | null) => (v === null ? 'bg-slate-300' : v >= 95 ? 'bg-emerald-500' : v >= 80 ? 'bg-amber-500' : 'bg-red-500')
+const nadaPersen = (v: number | null) => (v === null ? 'bg-outline-variant' : v >= 95 ? 'bg-emerald-500' : v >= 80 ? 'bg-amber-500' : 'bg-error')
 const teksPersen = (v: number | null) => (v === null ? '-' : `${v}%`)
 
 function Avatar({ nama, className }: { nama: string; className?: string }) {
@@ -248,18 +238,18 @@ function Detail({ x, bulan, ringkas }: { x: Performa; bulan: string; ringkas?: b
         <Ubin label="Input data" nilai={x.aktivitas ? String(x.totalInput) : '-'} sub={x.aktivitas ? 'dibuat dari akun ini' : 'akun belum ditautkan'} />
       </div>
       <GlassCard level={2} className="flex flex-col gap-space-xs p-space-md">
-        <span className="text-body-sm font-semibold text-on-surface-variant uppercase">Ketepatan absen masuk</span>
+        <span className="text-body-sm font-semibold text-on-surface-variant ">Ketepatan absen masuk</span>
         <div className="grid grid-cols-4 gap-1.5">
           {URUT_KATEGORI.map((k) => (
             <span key={k} className={cn('flex flex-col items-center rounded-md px-1 py-1.5', KATEGORI_MASUK[k].kelas)}>
               <b className="tabular text-headline-md">{x.kategori[k]}</b>
-              <span className="text-[11px] font-semibold">{KATEGORI_MASUK[k].label}</span>
+              <span className="text-xs font-semibold">{KATEGORI_MASUK[k].label}</span>
             </span>
           ))}
         </div>
       </GlassCard>
       <GlassCard level={2} className="flex flex-col gap-space-xs p-space-md">
-        <span className="text-body-sm font-semibold text-on-surface-variant uppercase">Istirahat</span>
+        <span className="text-body-sm font-semibold text-on-surface-variant ">Istirahat</span>
         <div className="grid grid-cols-2 gap-space-sm">
           <Mini label="Total sebulan" nilai={labelMenit(x.istirahatTotal)} />
           <Mini label="Rata-rata per hari hadir" nilai={x.rataIstirahat === null ? '-' : labelMenit(x.rataIstirahat)} />
@@ -288,7 +278,7 @@ function Detail({ x, bulan, ringkas }: { x: Performa; bulan: string; ringkas?: b
         <SectionHeader id={`aktivitas-${x.p.id}`} title="Aktivitas input" />
         <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
           {!x.aktivitas ? (
-            <span className="text-body-sm text-on-surface-variant">Personil ini belum punya akun HERMES yang ditautkan, jadi input datanya tidak bisa dihitung.</span>
+            <span className="text-body-sm text-on-surface-variant">Belum punya akun HERMES, jadi input datanya tidak dihitung.</span>
           ) : !aktif.length ? (
             <span className="text-body-sm text-on-surface-variant">Belum ada data yang dibuat dari akun ini pada {labelBulan(bulan)}.</span>
           ) : (
@@ -316,9 +306,9 @@ const tglPendek = (t: string) => `${HARI[new Date(`${t}T00:00:00`).getDay()]}, $
 function Mini({ label, nilai, sub }: { label: string; nilai: string; sub?: string }) {
   return (
     <span className="flex flex-col rounded-md bg-surface-container-low px-space-sm py-space-xs">
-      <span className="text-[12px] text-on-surface-variant">{label}</span>
+      <span className="text-xs text-on-surface-variant">{label}</span>
       <b className="tabular text-body-lg text-on-surface">{nilai}</b>
-      {sub && <span className="text-[12px] text-on-surface-variant">{sub}</span>}
+      {sub && <span className="text-xs text-on-surface-variant">{sub}</span>}
     </span>
   )
 }
@@ -328,16 +318,16 @@ function BarisHari({ h }: { h: HariAbsen }) {
     <div className="flex flex-col gap-1 px-space-md py-space-sm">
       <span className="flex items-center justify-between gap-2">
         <b className="text-body-md text-on-surface">{tglPendek(h.tanggal)}</b>
-        {h.kategori && <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', KATEGORI_MASUK[h.kategori].kelas)}>{KATEGORI_MASUK[h.kategori].label}</span>}
+        {h.kategori && <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', KATEGORI_MASUK[h.kategori].kelas)}>{KATEGORI_MASUK[h.kategori].label}</span>}
       </span>
       <span className="tabular text-body-sm text-on-surface">
-        Masuk {jamDari(h.masuk)} · Keluar {h.keluar ? jamDari(h.keluar) : <span className="text-amber-700">belum absen keluar</span>}
+        Masuk {jamDari(h.masuk)} · Keluar {h.keluar ? jamDari(h.keluar) : <span className="text-amber-900">belum absen keluar</span>}
       </span>
       {h.istirahat.length ? (
         <span className="flex flex-col gap-0.5">
           {h.istirahat.map((i, k) => (
             <span key={k} className="tabular text-body-sm text-on-surface-variant">
-              Istirahat {h.istirahat.length > 1 ? `${k + 1} ` : ''}· {jamDari(i.mulai)}–{i.selesai ? jamDari(i.selesai) : <span className="text-amber-700">tidak diakhiri</span>} · <b className="text-on-surface">{labelMenit(i.menit)}</b>
+              Istirahat {h.istirahat.length > 1 ? `${k + 1} ` : ''}· {jamDari(i.mulai)}–{i.selesai ? jamDari(i.selesai) : <span className="text-amber-900">tidak diakhiri</span>} · <b className="text-on-surface">{labelMenit(i.menit)}</b>
             </span>
           ))}
         </span>

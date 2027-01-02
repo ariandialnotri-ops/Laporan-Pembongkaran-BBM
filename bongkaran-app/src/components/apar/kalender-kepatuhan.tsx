@@ -8,10 +8,10 @@ import { formatTanggalIso, todayIso } from '@/lib/date'
 import { cn } from '@/lib/utils'
 
 const GAYA: Record<StatusBulan, { kotak: string; label: string }> = {
-  baik: { kotak: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200', label: 'Diinspeksi, baik' },
+  baik: { kotak: 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-300', label: 'Diinspeksi, baik' },
   temuan: { kotak: 'bg-error-container/70 text-error ring-1 ring-error/30', label: 'Diinspeksi, ada temuan' },
   terlewat: { kotak: 'border-2 border-dashed border-error/50 bg-white text-error', label: 'Terlewat, tidak diinspeksi' },
-  berjalan: { kotak: 'bg-amber-50 text-amber-700 ring-1 ring-amber-300', label: 'Bulan ini, belum diinspeksi' },
+  berjalan: { kotak: 'bg-amber-50 text-amber-900 ring-1 ring-amber-300', label: 'Bulan ini, belum diinspeksi' },
   nanti: { kotak: 'text-on-surface-variant', label: 'Bulan mendatang' },
   sebelum: { kotak: 'text-outline', label: 'Sebelum unit terdaftar' },
 }
@@ -62,7 +62,7 @@ export function KalenderKepatuhan({ unitId }: { unitId: string }) {
   return (
     <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
       <div className="flex items-center gap-space-xs">
-        <span className="flex-1 text-tag uppercase text-on-surface-variant">Matriks inspeksi bulanan</span>
+        <span className="flex-1 text-body-sm font-semibold text-on-surface-variant">Matriks inspeksi bulanan</span>
         <button type="button" aria-label="Tahun sebelumnya" onClick={() => (setTahun(tahun - 1), setPilih(null))} className="flex size-9 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-low">
           <ChevronLeft aria-hidden="true" className="size-5" />
         </button>
@@ -90,7 +90,7 @@ export function KalenderKepatuhan({ unitId }: { unitId: string }) {
                 onClick={() => setPilih(pilih === b.bulan ? null : b.bulan)}
                 className={cn('flex h-14 w-full flex-col items-center justify-center gap-1 rounded-md text-body-sm font-bold transition-transform active:scale-95', g.kotak, pilih === b.bulan && 'outline outline-2 outline-primary')}
               >
-                <span className="tracking-wide">{NAMA_BULAN[b.bulan]}</span>
+                <span className="">{NAMA_BULAN[b.bulan]}</span>
                 <Ikon status={b.status} />
               </button>
             </li>
@@ -123,9 +123,9 @@ export function KalenderKepatuhan({ unitId }: { unitId: string }) {
       </div>
 
       <div className="flex items-start gap-space-sm rounded-md border border-amber-300 bg-amber-50 p-space-sm">
-        <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-700" />
-        <span className="text-body-sm font-semibold uppercase leading-snug text-on-surface">
-          Periksa setiap 30 hari. Dilarang memindahkan, mencopot, atau memodifikasi posisi tabung tanpa otorisasi resmi tim K3 / HSE.
+        <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-900" />
+        <span className="text-body-sm font-semibold  leading-snug text-on-surface">
+          Periksa tiap 30 hari. Jangan pindahkan tabung tanpa izin K3/HSE.
         </span>
       </div>
     </GlassCard>

@@ -206,7 +206,7 @@ function Form({ plan }: { plan: Plan }) {
       {/* Data permintaan MS2 (hanya dibaca) + nomor SO */}
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <div className="flex flex-col">
-          <span className="text-tag uppercase text-primary">Permintaan MS2</span>
+          <span className="text-body-sm font-semibold text-primary">Permintaan MS2</span>
           <h2 className="tabular text-headline-md font-bold text-on-surface">Kirim {formatTanggalIso(plan.tanggal)}</h2>
         </div>
         <dl className="grid grid-cols-2 gap-x-space-sm gap-y-space-xs text-body-sm sm:grid-cols-4">
@@ -221,9 +221,9 @@ function Form({ plan }: { plan: Plan }) {
           hint={
             plan.los.some(terpakai)
               ? app.canManage || !adaClosed
-                ? 'Satu SO untuk semua LO di permintaan ini. LO sudah dipakai laporan bongkaran: perubahan SO ikut memperbarui laporan bongkaran (BA) terkait.'
-                : 'Ada LO yang sudah Closed: nomor SO hanya dapat dikoreksi pengawas atau ABH.'
-              : `Satu SO untuk semua LO di permintaan ini. 1 LO maksimal ${formatNumber(LO_MAX_LITER)} L.`
+                ? 'Satu SO untuk semua LO. Perubahan SO ikut memperbarui BA bongkaran terkait.'
+                : 'Ada LO Closed: SO hanya dapat diubah pengawas atau ABH.'
+              : `Satu SO untuk semua LO. 1 LO maksimal ${formatNumber(LO_MAX_LITER)} L.`
           }
         >
           <Input id="lo-so-edit" autoComplete="off" inputMode="numeric" disabled={adaClosed && !app.canManage} value={noSO} onChange={(e) => (setError(null), setNoSO(e.target.value))} />
@@ -232,7 +232,7 @@ function Form({ plan }: { plan: Plan }) {
 
       {dipecah > 0 && (
         <div role="note" className="animate-entrance-2 flex items-start gap-space-sm rounded-md border border-amber-300 bg-amber-50 p-space-sm text-body-sm text-on-surface">
-          <Scissors aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-700" />
+          <Scissors aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-amber-900" />
           <span>
             LO di atas {formatNumber(LO_MAX_LITER)} L dipecah otomatis menjadi {dipecah} LO tambahan (tiap {formatNumber(LO_MAX_LITER)} L = 1 LO). Isi nomor LO masing-masing lalu simpan.
           </span>
@@ -242,7 +242,7 @@ function Form({ plan }: { plan: Plan }) {
       {/* Tabel LO */}
       <GlassCard level={1} className="animate-entrance-2 overflow-hidden">
         <div className="flex flex-wrap items-center gap-space-sm border-b border-outline-variant/50 px-space-md py-space-sm">
-          <h2 className="text-body-md font-bold uppercase tracking-wide text-on-surface">Daftar LO</h2>
+          <h2 className="text-body-md font-bold  text-on-surface">Daftar LO</h2>
           <span className="tabular rounded-full border border-primary/30 bg-primary-fixed/60 px-3 py-0.5 text-body-sm font-semibold text-primary">{rows.filter((r) => !r.hapus).length} LO</span>
         </div>
         <table className="w-full table-fixed border-collapse text-body-sm">
@@ -251,7 +251,7 @@ function Form({ plan }: { plan: Plan }) {
             <col className="w-[46%] sm:w-[52%]" />
             <col />
           </colgroup>
-          <thead className="bg-surface-container-low/80 text-left text-tag uppercase text-on-surface-variant">
+          <thead className="bg-surface-container-low/80 text-left text-body-sm font-semibold text-on-surface-variant">
             <tr>
               <th scope="col" className="px-space-xs py-space-xs text-center">
                 No

@@ -6,7 +6,7 @@ import { GlassCard } from '@/components/ui/glass-card'
 import { useToast } from '@/components/ui/toast'
 import { useApp } from '@/lib/app-state'
 import { formatTanggalIso } from '@/lib/date'
-import { ekspor, muatFoto } from '@/lib/ekspor'
+import { ekspor, muatFoto, dibatalkan, cekBatal } from '@/lib/ekspor'
 import { formatDensity, formatDensitySigned, parseAngka } from '@/lib/format'
 import { buatKolaseGrid, type BagianKolase } from '@/lib/kolase'
 import type { Derived, Report, Rules, Settings } from '@/lib/sop'
@@ -82,6 +82,7 @@ export function DensityBagikan({ report, x, rules }: { report: Report; x: Derive
   }
 
   const unduh = (blob: Blob) => {
+    cekBatal()
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = nama
@@ -96,6 +97,7 @@ export function DensityBagikan({ report, x, rules }: { report: Report; x: Derive
     try {
       await ekspor('Membuat foto hasil uji density', async (lapor) => unduh(await buatFoto(lapor)))
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat foto: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setBusy(null)
@@ -117,6 +119,7 @@ export function DensityBagikan({ report, x, rules }: { report: Report; x: Derive
         toast(file ? 'Foto diunduh; lampirkan di WhatsApp bersama teks ringkasan.' : 'Ringkasan dibuka di WhatsApp.')
       }
     } catch (e) {
+      if (dibatalkan(e)) return
       // Batal dari lembar berbagi bukan kesalahan.
       if (!(e instanceof DOMException && e.name === 'AbortError')) toast(`Gagal membagikan: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
@@ -126,14 +129,14 @@ export function DensityBagikan({ report, x, rules }: { report: Report; x: Derive
 
   return (
     <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-      <span className="text-tag uppercase text-primary">Bagikan hasil uji density</span>
-      <pre className="inset-field tabular max-h-48 overflow-auto whitespace-pre-wrap rounded-md p-space-sm text-xs text-on-surface">{teks}</pre>
+      <span className="text-body-sm font-semibold text-primary">Bagikan hasil uji density</span>
+      <pre className="bg-surface-container-low tabular max-h-48 overflow-auto whitespace-pre-wrap rounded-md p-space-sm text-xs text-on-surface">{teks}</pre>
       <div className="grid grid-cols-2 gap-space-xs">
         <Button variant="glass" size="pill" disabled={busy !== null || !fotos.length} onClick={() => void exportFoto()}>
           {busy === 'foto' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <ImageDown aria-hidden="true" />}
           Export foto
         </Button>
-        <Button size="pill" className="bg-[#1fa855] hover:bg-[#1a9149]" disabled={busy !== null} onClick={() => void kirimWa()}>
+        <Button size="pill" variant="wa" disabled={busy !== null} onClick={() => void kirimWa()}>
           {busy === 'wa' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           Kirim ke WhatsApp
         </Button>

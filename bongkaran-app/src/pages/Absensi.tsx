@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarRange, Coffee, Crosshair, FileSpreadsheet, LoaderCircle, LogIn, LogOut, MapPin, PencilLine, RefreshCw, Save, ScanLine, Settings2, Trash2, Undo2, UserRound } from 'lucide-react'
+import { CalendarRange, Coffee, Crosshair, FileSpreadsheet, LoaderCircle, LogIn, LogOut, MapPin, PencilLine, RefreshCw, Save, Settings2, Trash2, Undo2, UserRound } from 'lucide-react'
 import { PetaAbsen, type PosisiGps } from '@/components/absen/peta-absen'
 import { Field } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
@@ -8,6 +8,7 @@ import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Input } from '@/components/ui/input'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
 import { Pill } from '@/components/ui/pill'
@@ -39,7 +40,7 @@ import {
   type JenisAbsen,
   type StatusAbsen,
 } from '@/lib/absen'
-import { ekspor } from '@/lib/ekspor'
+import { ekspor, dibatalkan } from '@/lib/ekspor'
 import { useApp } from '@/lib/app-state'
 import { addDays, formatTanggalIso, todayIso } from '@/lib/date'
 import { kodeInfo, personilAktif, type JadwalData } from '@/lib/personil'
@@ -307,15 +308,6 @@ export function AbsensiMenu() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <div className="flex items-start gap-space-sm">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary">
-            <ScanLine className="size-5" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-tag uppercase text-primary">Operation · Personil</span>
-            <span className="text-headline-md font-bold text-on-surface">Absensi Personil</span>
-          </span>
-        </div>
         {!siap && (
           <div className="flex flex-col gap-1 rounded-md bg-amber-50 p-space-sm text-body-sm text-amber-900">
             <b>Titik lokasi absensi belum diatur.</b>
@@ -334,7 +326,7 @@ export function AbsensiMenu() {
             <div
               className={cn(
                 'flex items-center gap-2 rounded-md px-space-sm py-space-xs text-body-sm font-semibold',
-                !posisi ? 'bg-surface-container-low text-on-surface-variant' : posisi.akurasi > AKURASI_TOLAK ? 'bg-amber-50 text-amber-900' : area?.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-900',
+                !posisi ? 'bg-surface-container-low text-on-surface-variant' : posisi.akurasi > AKURASI_TOLAK ? 'bg-amber-50 text-amber-900' : area?.ok ? 'bg-emerald-50 text-emerald-900' : 'bg-error-container/50 text-on-error-container',
               )}
             >
               <MapPin aria-hidden="true" className="size-4 shrink-0" />
@@ -562,6 +554,7 @@ export function AbsensiRekap() {
         downloadBlob(blob, `Absensi ${app.settings.namaSpbu || 'SPBU'} ${labelBulan(bulan)}.xlsx`)
       })
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat Excel: ${pesan(e)}`)
     } finally {
       setBusy(false)
@@ -573,7 +566,7 @@ export function AbsensiRekap() {
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <div className="grid grid-cols-2 gap-space-sm">
           <Field label="Bulan" htmlFor="rekap-bulan">
-            <Input id="rekap-bulan" type="month" value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+            <PemilihBulan id="rekap-bulan" value={bulan} onChange={(b) => setBulan(b)} />
           </Field>
           <div className="flex items-end">
             <Button variant="glass" className="w-full" disabled={busy || !recs.length} onClick={() => void unduh()}>
@@ -582,8 +575,12 @@ export function AbsensiRekap() {
             </Button>
           </div>
         </div>
-        <span className="text-body-sm text-on-surface-variant">
-          {recs.length} catatan · ketepatan terhadap jam pergantian shift (security 06:00 / 18:00): Excellent ≥ 15 mnt sebelum (ikut briefing), Good 5–14 mnt, Cukup 0–4 mnt, Late lewat jam shift{jadwal ? '' : '; jadwal bulan ini belum dibuat'}.
+        <span className="flex items-center justify-between gap-2 text-body-sm text-on-surface-variant">
+          {recs.length} catatan{jadwal ? '' : ' · jadwal bulan ini belum dibuat'}
+          <InfoPop judul="Ketepatan absen">
+            <p>Dihitung terhadap jam pergantian shift (security 06:00 / 18:00).</p>
+            <p>Excellent ≥ 15 menit sebelum (ikut briefing), Good 5–14 menit, Cukup 0–4 menit, Late lewat jam shift.</p>
+          </InfoPop>
         </span>
         <ErrorBox text={error} />
       </GlassCard>
@@ -623,7 +620,7 @@ export function AbsensiRekap() {
                   ))}
                   <td className="p-1.5 text-right">{labelMenit(x.kerja)}</td>
                   <td className="p-1.5 text-right">{labelMenit(x.istirahat)}</td>
-                  <td className={cn('p-1.5 text-right', x.tanpaKeluar > 0 && 'font-semibold text-amber-700')}>{x.tanpaKeluar || '-'}</td>
+                  <td className={cn('p-1.5 text-right', x.tanpaKeluar > 0 && 'font-semibold text-amber-900')}>{x.tanpaKeluar || '-'}</td>
                 </tr>
               ))}
             </tbody>
@@ -721,7 +718,7 @@ export function AbsensiPengaturan() {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-tag uppercase text-primary">Titik lokasi absensi</span>
+          <span className="text-body-sm font-semibold text-primary">Titik lokasi absensi</span>
           <InfoPop judul="Titik lokasi absensi">
             <p>Berdiri di tengah area SPBU (mis. kantor / pulau pompa), ketuk Pakai lokasi saya, lalu Simpan.</p>
             <p>Absen hanya diterima di dalam radius ini. Lingkaran hijau di pratinjau = area absensi; personil tidak perlu QR.</p>
@@ -758,7 +755,7 @@ export function AbsensiPengaturan() {
 
       {angka(isi.lat) !== null && angka(isi.lng) !== null && (
         <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-          <span className="text-tag uppercase text-primary">Pratinjau area absensi</span>
+          <span className="text-body-sm font-semibold text-primary">Pratinjau area absensi</span>
           <PetaAbsen titik={{ lat: angka(isi.lat)!, lng: angka(isi.lng)! }} radius={angka(isi.radius) ?? RADIUS_BAWAAN} posisi={null} dalam={null} />
         </GlassCard>
       )}

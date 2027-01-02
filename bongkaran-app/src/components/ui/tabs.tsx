@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 const Tabs = TabsPrimitive.Root
 
 /**
- * Frosted segmented control with a sliding indicator, the same shape as the
+ * Segmented control with a sliding indicator, the same shape as the
  * method switch in Tepat Setoran. `count` and `index` place the indicator;
  * Radix still owns the tablist semantics and arrow-key navigation.
  */
@@ -17,10 +17,10 @@ function TabsList({
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> & { count: number; index: number }) {
   return (
-    <TabsPrimitive.List className={cn('glass-1 relative flex items-center gap-1 rounded-full p-1', className)} {...props}>
+    <TabsPrimitive.List className={cn('cekung bg-surface-container relative flex items-center gap-1 rounded-full p-1', className)} {...props}>
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-1 left-1 top-1 rounded-full bg-surface-container-lowest shadow-[0_2px_10px_rgba(0,80,203,0.12)] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
+        className="pointer-events-none absolute bottom-1 left-1 top-1 glass-1 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]"
         style={{ width: `calc((100% - 8px) / ${count})`, transform: `translateX(${index * 100}%)` }}
       />
       {children}

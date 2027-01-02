@@ -46,7 +46,7 @@ export function ProgresPersetujuan({ report, tanpaTombol }: { report: Report; ta
   return (
     <div className="flex flex-col gap-space-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-tag uppercase text-on-surface-variant">Progres persetujuan BA</span>
+        <span className="text-body-sm font-semibold text-on-surface-variant">Progres persetujuan BA</span>
         <Pill tone={TONE_STATUS_BA[st]}>{labelStatusBa(r)}</Pill>
       </div>
       {kembali && (st === 'dikembalikan' || st === 'menunggu-pengawas') && (

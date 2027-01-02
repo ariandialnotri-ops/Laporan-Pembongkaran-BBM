@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
 import { formatTanggalIso } from '@/lib/date'
-import { ekspor, muatFoto } from '@/lib/ekspor'
+import { ekspor, muatFoto, dibatalkan } from '@/lib/ekspor'
 import { formatSigned } from '@/lib/format'
 import { labelStatusBa, menungguPeran, ringkasReport, statusBa, TONE_STATUS_BA } from '@/lib/persetujuan'
 import type { ExportKind } from '@/lib/report/export'
@@ -284,6 +284,7 @@ export function DetailPersetujuanBa() {
         else await ex.exportBaPdf(report, x, app.settings, await muatFoto(fotos, (p) => app.backend.photoDataUrl(p), lapor, 12, 50), `${file}_lampiran.pdf`, lapor)
       })
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat BA: ${pesan(e)}`, TriangleAlert)
     } finally {
       setGenerating(null)
@@ -299,7 +300,7 @@ export function DetailPersetujuanBa() {
           <span id="ttd-persetujuan" role="heading" aria-level={2} className="text-body-lg font-bold text-on-surface">
             {peran === 'pengawas' ? 'Verifikasi Pengawas' : 'Persetujuan ABH'}
           </span>
-          <span className="text-tag uppercase text-on-surface-variant">Saya sudah memeriksa</span>
+          <span className="text-body-sm font-semibold text-on-surface-variant">Saya sudah memeriksa</span>
           {CEK.map((c, i) => (
             <CheckRow key={c} checked={cek[i]} disabled={busy !== null} onChange={(v) => (setError(null), setCek(cek.map((x, j) => (j === i ? v : x))))}>
               {c}
@@ -347,7 +348,7 @@ export function DetailPersetujuanBa() {
         open={lembarKembali}
         onOpenChange={(o) => busy === null && setLembarKembali(o)}
         title="Kembalikan ke kepala shift"
-        description="Form bongkaran dibuka lagi untuk revisi. Tanda tangan pengawas & ABH yang sudah ada dihapus dan BA perlu diverifikasi ulang."
+        description="Form dibuka lagi untuk revisi. Tanda tangan pengawas & ABH dihapus dan BA diverifikasi ulang."
         footer={
           <Button variant="danger" size="lg" className="w-full" disabled={busy !== null} onClick={() => void kembalikan()}>
             {busy === 'kembali' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Undo2 aria-hidden="true" />}

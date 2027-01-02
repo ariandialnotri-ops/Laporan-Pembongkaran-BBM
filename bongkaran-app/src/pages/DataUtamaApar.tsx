@@ -33,7 +33,7 @@ const COLS: Col<Row>[] = [
     cell: (x) => {
       const st = statusKedaluwarsa(x.u.kedaluwarsa, todayIso())
       if (!st) return <span className="text-on-surface-variant">belum diatur</span>
-      return <span className={cn('tabular whitespace-nowrap', st === 'lewat' ? 'font-semibold text-error' : st === 'segera' ? 'font-semibold text-amber-700' : '')}>{formatTanggalIso(x.u.kedaluwarsa)}</span>
+      return <span className={cn('tabular whitespace-nowrap', st === 'lewat' ? 'font-semibold text-error' : st === 'segera' ? 'font-semibold text-amber-900' : '')}>{formatTanggalIso(x.u.kedaluwarsa)}</span>
     },
     mobile: 'sub',
   },
@@ -43,7 +43,7 @@ const COLS: Col<Row>[] = [
       const st = statusInstansi(x.u.periksaInstansi, todayIso())
       if (st === 'belum') return <span className="italic text-on-surface-variant">belum dicatat</span>
       return (
-        <span className={cn('tabular whitespace-nowrap', st === 'lewat' ? 'font-semibold text-error' : st === 'segera' ? 'font-semibold text-amber-700' : '')}>
+        <span className={cn('tabular whitespace-nowrap', st === 'lewat' ? 'font-semibold text-error' : st === 'segera' ? 'font-semibold text-amber-900' : '')}>
           s/d {formatTanggalIso(berlakuInstansi(x.u.periksaInstansi))}
         </span>
       )
@@ -277,7 +277,7 @@ function AreaBaru({ opsi, onSimpan }: { opsi: string[]; onSimpan: (nama: string)
 function Ringkas({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex flex-col rounded-md bg-surface-container-lowest/80 p-space-sm">
-      <span className="text-tag uppercase text-on-surface-variant">{label}</span>
+      <span className="text-body-sm font-semibold text-on-surface-variant">{label}</span>
       <span className="tabular text-numeric-lg font-bold text-on-surface">{value}</span>
     </div>
   )

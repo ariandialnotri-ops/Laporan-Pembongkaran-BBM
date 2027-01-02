@@ -41,7 +41,7 @@ import { QQPill } from '@/components/bongkaran/qq-pill'
 import { buttonVariants } from '@/components/ui/button'
 import { Pill } from '@/components/ui/pill'
 import { KpiOperation } from '@/components/dashboard/kpi-highlight'
-import { BarChart, KATEGORI, warnaProduk } from '@/components/dashboard/charts'
+import { BarChart, warnaProduk } from '@/components/dashboard/charts'
 import { periodeSebelum } from '@/lib/kpi'
 import { HARIAN_MAKS, jumlahHari, kelompokPeriode, periodeDari, PilihPeriode, type PeriodeDashboard } from '@/components/dashboard/periode'
 import { Sheet } from '@/components/ui/sheet'
@@ -65,11 +65,11 @@ import { InfoPop } from '@/components/ui/info-pop'
 /** Status LO yang diringkas di kartu Status Alur LO; Alih Supply & Deleted ada di riwayat. */
 const LO_DASH: { key: LoDisplayStatus; sub: string; tile: string; teks: string }[] = [
   { key: 'proses', sub: 'Menunggu depot', tile: 'bg-surface-container-low', teks: 'text-on-surface-variant' },
-  { key: 'os', sub: 'Outstanding depot', tile: 'bg-amber-50', teks: 'text-amber-700' },
+  { key: 'os', sub: 'Outstanding depot', tile: 'bg-amber-50', teks: 'text-amber-900' },
   { key: 'planned', sub: 'Antri MT', tile: 'bg-primary-fixed/50', teks: 'text-primary' },
-  { key: 'delivery', sub: 'MT menuju SPBU', tile: 'bg-sky-50', teks: 'text-sky-700' },
+  { key: 'delivery', sub: 'MT menuju SPBU', tile: 'bg-primary/5', teks: 'text-primary' },
   { key: 'delivered', sub: 'Sedang dibongkar', tile: 'bg-tertiary-fixed/40', teks: 'text-tertiary' },
-  { key: 'closed', sub: 'Bongkar selesai', tile: 'bg-emerald-50', teks: 'text-emerald-700' },
+  { key: 'closed', sub: 'Bongkar selesai', tile: 'bg-emerald-50', teks: 'text-emerald-800' },
 ]
 
 const BULAN_SINGKAT = (d: Date) => d.toLocaleDateString('id-ID', { month: 'short', year: 'numeric' })
@@ -105,11 +105,11 @@ export function Dashboard() {
   const pakaiPeriode = aktif === 'operation' || aktif === 'sales' || aktif === 'hsse'
   return (
     <div className="flex flex-col gap-space-md">
-      <HeroDashboard>
-        <PanelDashboard pilihan={pilihan} value={aktif} onChange={ganti} />
-      </HeroDashboard>
-      {/* Filter Tanggal: di bawah header biru, di atas kartu KPI. */}
-      {pakaiPeriode && <PilihPeriode value={periode} onChange={setPeriode} className="animate-entrance-1 w-full sm:ml-auto sm:w-auto sm:min-w-80" />}
+      <div className="flex flex-col gap-space-sm">
+        <TanggalShift />
+        {pilihan.length > 1 && <TabDashboard pilihan={pilihan} value={aktif} onChange={ganti} />}
+        {pakaiPeriode && <PilihPeriode value={periode} onChange={setPeriode} className="animate-entrance-1 w-full sm:max-w-md" />}
+      </div>
       <Suspense fallback={<Loading />}>
         {aktif === 'cs' ? <DashboardCs /> : aktif === 'security' ? <DashboardSecurity /> : aktif === 'hsse' ? <DashboardHsse periode={periode} /> : aktif === 'sales' ? <DashboardSales periode={periode} /> : <DashboardUtama periode={periode} />}
       </Suspense>
@@ -118,62 +118,38 @@ export function Dashboard() {
 }
 
 type JenisDashboard = 'operation' | 'sales' | 'hsse' | 'cs' | 'security'
-type PilihanDashboard = { value: JenisDashboard; label: string; pendek: string; sub: string; icon: LucideIcon; nada: string }
+type PilihanDashboard = { value: JenisDashboard; label: string; pendek: string; icon: LucideIcon }
 /**
  * Dashboard yang dapat dipilih per peran: ABH semua (Operation, Sales/Finance, HSSE); pengawas &
  * kepala shift tanpa Sales/Finance; Admin/Cashier Sales/Finance; Security & Cleaning Service sesuai tugasnya.
  */
 function pilihanDashboard(role: string | null): PilihanDashboard[] {
-  const op: PilihanDashboard = { value: 'operation', label: 'Operation', pendek: 'Operation', sub: 'Bongkaran, kualitas, stok & perawatan', icon: Fuel, nada: 'from-[#0050cb] to-[#2a78d6]' }
-  const sales: PilihanDashboard = { value: 'sales', label: 'Sales & Finance', pendek: 'Sales', sub: 'Penjualan, closing & petty cash', icon: TrendingUp, nada: 'from-[#00694a] to-[#1baf7a]' }
-  const hsse: PilihanDashboard = { value: 'hsse', label: 'HSSE', pendek: 'HSSE', sub: 'APAR, insiden, sampling subsidi & stop penyaluran', icon: ShieldCheck, nada: 'from-[#9a3412] to-[#eb6834]' }
+  const op: PilihanDashboard = { value: 'operation', label: 'Operation', pendek: 'Operation', icon: Fuel }
+  const sales: PilihanDashboard = { value: 'sales', label: 'Sales & Finance', pendek: 'Sales', icon: TrendingUp }
+  const hsse: PilihanDashboard = { value: 'hsse', label: 'HSSE', pendek: 'HSSE', icon: ShieldCheck }
   if (role === 'abh') return [op, sales, hsse]
   if (role === 'admin') return [sales]
-  if (role === 'security') return [{ value: 'security', label: 'Security', pendek: 'Security', sub: 'Sampling subsidi, bongkaran & LO', icon: ScanEye, nada: 'from-[#3b2a9e] to-[#6250d6]' }, hsse]
-  if (role === 'cs') return [{ value: 'cs', label: 'Housekeeping', pendek: 'Housekeeping', sub: 'Progres & kepatuhan kebersihan', icon: BrushCleaning, nada: 'from-[#00694a] to-[#1baf7a]' }]
+  if (role === 'security') return [{ value: 'security', label: 'Security', pendek: 'Security', icon: ScanEye }, hsse]
+  if (role === 'cs') return [{ value: 'cs', label: 'Housekeeping', pendek: 'Housekeeping', icon: BrushCleaning }]
   return [op, hsse]
 }
 
-/**
- * Lanjutan header biru di halaman Dashboard (gaya beranda aplikasi HP): tanggal & shift, lalu panel pemilih
- * dashboard di atas latar biru. Di HP menempel ke header dan selebar layar; di laptop menjadi panel membulat.
- */
-function HeroDashboard({ children }: { children: ReactNode }) {
+/** Tanggal operasional & shift berjalan (nama SPBU sudah di header). */
+function TanggalShift() {
   const now = new Date()
-  const shift = currentShift(now)
   return (
-    <div className="relative -mx-margin -mt-space-md overflow-hidden rounded-b-[28px] bg-gradient-to-b from-[#0047b8] to-[#1f6ad8] px-margin pb-space-md pt-space-sm text-white shadow-[0_12px_28px_-14px_rgba(0,71,184,0.6)] lg:mx-0 lg:mt-0 lg:rounded-3xl lg:pt-space-md">
-      <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-white/[0.07]" />
-      <span aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-10 size-48 rounded-full bg-white/[0.05]" />
-      <div className="relative flex flex-col gap-space-sm">
-        {/* Tanggal operasional & shift berjalan (nama SPBU sudah di header). */}
-        <div className="flex items-center justify-between gap-space-sm">
-          <span className="flex min-w-0 flex-col">
-            <span className="text-xs font-semibold uppercase tracking-wider text-white/70">Operasional SPBU</span>
-            <span className="truncate text-body-lg font-bold leading-tight" title={formatTanggalPanjang(now)}>
-              {formatTanggalPanjang(now).split(', ')[0]}, {formatTanggalSingkat(now)}
-            </span>
-          </span>
-          <span className="tabular flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold ring-1 ring-inset ring-white/20">
-            <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-emerald-400 motion-reduce:animate-none" />
-            {shiftLabel(shift.shift)}
-          </span>
-        </div>
-        {children}
-      </div>
+    <div className="flex items-center justify-between gap-space-sm">
+      <span className="truncate text-headline-md font-bold text-on-surface" title={formatTanggalPanjang(now)}>
+        {formatTanggalPanjang(now).split(', ')[0]}, {formatTanggalSingkat(now)}
+      </span>
+      <span className="glass-1 tabular flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-on-surface">
+        <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />
+        {shiftLabel(currentShift(now).shift).split(' (')[0]}
+      </span>
     </div>
   )
 }
 
-/** Lengkung cekung (r 12 px) yang menyambungkan tab aktif ke panel putih, seperti tab kartu aplikasi Telkomsel. */
-const LENGKUNG_KIRI = { background: 'radial-gradient(circle at 0 0, transparent 11.5px, #fff 12px)' }
-const LENGKUNG_KANAN = { background: 'radial-gradient(circle at 100% 0, transparent 11.5px, #fff 12px)' }
-
-/**
- * Pemilih dashboard bergaya tab kartu (seperti SIMPATI | Halo | IndiHome di aplikasi Telkomsel): tab sama lebar
- * di atas latar biru; tab aktif berwarna putih dan menyatu ke panel di bawahnya lewat lengkung cekung. Panel
- * berisi ikon, nama & cakupan dashboard aktif. Satu pilihan saja → tanpa baris tab.
- */
 /** Menit dari (tanggal, jam) a ke b; jam "HH:MM". */
 function menitAntara(t1: string, j1: string, t2: string, j2: string) {
   const a = Date.parse(`${t1}T${(j1 || '00:00').slice(0, 5)}:00`)
@@ -184,72 +160,44 @@ const BLN_SINGKAT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Se
 /** "24 Okt 08.30" */
 const waktuSingkat = (tanggal: string, jam: string) => `${Number(tanggal.slice(8, 10))} ${BLN_SINGKAT[Number(tanggal.slice(5, 7)) - 1] ?? ''} ${(jam || '').slice(0, 5).replace(':', '.')}`.trim()
 
-function PanelDashboard({ pilihan, value, onChange }: { pilihan: PilihanDashboard[]; value: JenisDashboard; onChange: (v: JenisDashboard) => void }) {
+/** Pemilih dashboard: tab teks dengan garis bawah kobalt. */
+function TabDashboard({ pilihan, value, onChange }: { pilihan: PilihanDashboard[]; value: JenisDashboard; onChange: (v: JenisDashboard) => void }) {
   const i = Math.max(0, pilihan.findIndex((p) => p.value === value))
-  const p = pilihan[i]
-  const Ikon = p.icon
-  const tab = pilihan.length > 1
   const pindah = (n: number) => {
     const q = pilihan[(n + pilihan.length) % pilihan.length]
     onChange(q.value)
     document.getElementById(`tab-dash-${q.value}`)?.focus()
   }
   return (
-    <div className="flex flex-col">
-      {tab && (
-        <div
-          role="tablist"
-          aria-label="Pilih dashboard"
-          className="grid"
-          style={{ gridTemplateColumns: `repeat(${pilihan.length}, minmax(0, 1fr))` }}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowRight') pindah(i + 1)
-            else if (e.key === 'ArrowLeft') pindah(i - 1)
-          }}
-        >
-          {pilihan.map((q, j) => {
-            const on = j === i
-            const IkonTab = q.icon
-            return (
-              <button
-                key={q.value}
-                id={`tab-dash-${q.value}`}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                aria-controls="panel-dashboard"
-                tabIndex={on ? 0 : -1}
-                onClick={() => onChange(q.value)}
-                className={cn(
-                  'relative flex min-h-12 items-center justify-center gap-1.5 rounded-t-2xl px-1 text-body-sm transition-colors duration-200',
-                  on ? 'bg-white font-bold text-primary' : 'font-semibold text-white/80 hover:text-white',
-                )}
-              >
-                {on && j > 0 && <span aria-hidden="true" className="absolute -left-3 bottom-0 size-3" style={LENGKUNG_KIRI} />}
-                {on && j < pilihan.length - 1 && <span aria-hidden="true" className="absolute -right-3 bottom-0 size-3" style={LENGKUNG_KANAN} />}
-                <IkonTab aria-hidden="true" className="size-4 shrink-0" />
-                <span className="truncate">{q.pendek}</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
-      <div
-        id="panel-dashboard"
-        role={tab ? 'tabpanel' : undefined}
-        aria-labelledby={tab ? `tab-dash-${p.value}` : undefined}
-        className={cn('flex flex-col rounded-2xl bg-white p-space-sm text-on-surface shadow-[0_10px_24px_-12px_rgba(0,20,60,0.5)]', tab && i === 0 && 'rounded-tl-none', tab && i === pilihan.length - 1 && 'rounded-tr-none')}
-      >
-        <div key={p.value} className="animate-entrance-1 flex items-center gap-space-sm">
-          <span aria-hidden="true" className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md', p.nada)}>
-            <Ikon className="size-[22px]" />
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="text-body-lg font-bold leading-tight">{p.label}</span>
-            <span className="text-body-sm leading-snug text-on-surface-variant">{p.sub}</span>
-          </span>
-        </div>
-      </div>
+    <div
+      role="tablist"
+      aria-label="Pilih dashboard"
+      className="flex border-b border-outline-variant/70"
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowRight') pindah(i + 1)
+        else if (e.key === 'ArrowLeft') pindah(i - 1)
+      }}
+    >
+      {pilihan.map((q, j) => {
+        const on = j === i
+        const Ikon = q.icon
+        return (
+          <button
+            key={q.value}
+            id={`tab-dash-${q.value}`}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            tabIndex={on ? 0 : -1}
+            onClick={() => onChange(q.value)}
+            className={cn('relative flex min-h-11 flex-1 items-center justify-center gap-1.5 px-1 text-body-md', on ? 'font-bold text-primary' : 'font-medium text-on-surface-variant')}
+          >
+            <Ikon aria-hidden="true" className="size-[18px] shrink-0" />
+            <span className="truncate">{q.pendek}</span>
+            {on && <span aria-hidden="true" className="absolute inset-x-3 -bottom-px h-[3px] rounded-full bg-primary" />}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -352,13 +300,13 @@ function DashboardUtama({ periode: periodeDash }: { periode: PeriodeDashboard })
       {/* Highlight KPI bulan berjalan (lib/kpi.ts, docs/KPI.md). */}
       <KpiOperation periode={periodeDash} className="animate-entrance-1" />
       <KartuStokBbm className="animate-entrance-1" />
-      <GrafikOperation periode={periodeDash} />
+      <GrafikOperation key={`${periodeDash.dari}|${periodeDash.sampai}`} awal={periodeDash} />
       <KartuPumpTest periode={periodeDash} />
       <PengingatPlan />
       <KartuStopPenyaluran className="animate-entrance-1" />
 
       {/* 2. Kalender pekan */}
-      <section aria-labelledby="kalender" className="animate-entrance-1 flex flex-col gap-2 rounded-md bg-surface-container-lowest p-3.5 shadow-sm">
+      <section aria-labelledby="kalender" className="animate-entrance-1 flex flex-col gap-2 glass-2 rounded-lg p-3.5">
         <div className="flex items-center justify-between gap-2">
           <h2 id="kalender" className="text-body-sm font-semibold text-on-surface-variant">
             Status Bongkaran Pekan Ini
@@ -561,7 +509,7 @@ function DashboardUtama({ periode: periodeDash }: { periode: PeriodeDashboard })
       {/* Sertifikat tera metrologi nozzle (maks. 1 tahun) yang lewat atau tinggal ≤ 30 hari. */}
       {teraMasalah.length > 0 && (
         <div role="status" className="animate-entrance-3 flex lg:col-span-2 items-start gap-space-sm rounded-lg border border-amber-300 bg-amber-50 p-space-sm">
-          <Gauge aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-amber-700" />
+          <Gauge aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-amber-900" />
           <span className="min-w-0 flex-1 text-body-sm text-on-surface">
             <b>Tera metrologi:</b> {teraMasalah.map((n) => `${n.nama} ${statusSertifikat(n.teraTanggal, hariIni) === 'lewat' ? 'lewat' : 's/d ' + formatTanggalIso(berlakuSertifikat(n.teraTanggal))}`).join(', ')}
           </span>
@@ -620,7 +568,7 @@ function DashboardUtama({ periode: periodeDash }: { periode: PeriodeDashboard })
                   <span className="whitespace-nowrap text-numeric-md font-bold text-on-surface">
                     {formatDensity(d15)} <span className="text-xs font-normal text-on-surface-variant">g/ml</span>
                   </span>
-                  <span className={cn('text-xs font-bold', ok === false ? 'text-error' : ok ? 'text-emerald-700' : 'text-on-surface-variant')}>{selisih !== null ? formatDensitySigned(selisih) : 'tanpa acuan'}</span>
+                  <span className={cn('text-xs font-bold', ok === false ? 'text-error' : ok ? 'text-emerald-800' : 'text-on-surface-variant')}>{selisih !== null ? formatDensitySigned(selisih) : 'tanpa acuan'}</span>
                 </span>
               )}
               {ok === null ? <Pill>{h ? 'Tanpa acuan' : 'Belum'}</Pill> : ok ? <Pill tone="success">Sesuai</Pill> : <Pill tone="error">Tidak sesuai</Pill>}
@@ -682,7 +630,6 @@ function DashboardUtama({ periode: periodeDash }: { periode: PeriodeDashboard })
         id="lo-tracking"
         icon={Network}
         title="LO Tracking"
-        sub="Status alur Loading Order"
         className="animate-entrance-5 lg:order-4"
         action={
           <Link to="/plan" className="touch-44 flex items-center gap-0.5 whitespace-nowrap text-xs font-bold text-primary">
@@ -722,7 +669,6 @@ export function KartuProteksi({ className }: { className?: string }) {
         id="proteksi"
         icon={FireExtinguisher}
         title="Proteksi Kebakaran"
-        sub="Kondisi APAR & APAB dari inspeksi terakhir"
         className={className}
         action={
           <Link to="/apar" className="touch-44 flex items-center gap-0.5 whitespace-nowrap text-xs font-bold text-primary">
@@ -744,16 +690,16 @@ export function KartuProteksi({ className }: { className?: string }) {
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Link to="/apar" className="flex flex-col rounded-md bg-emerald-50 p-2.5">
-            <span className="text-xs font-semibold text-emerald-700">Baik</span>
-            <span className="tabular text-numeric-lg font-bold text-emerald-700">{apar.filter((k) => k.status === 'baik').length}</span>
+            <span className="text-xs font-semibold text-emerald-800">Baik</span>
+            <span className="tabular text-numeric-lg font-bold text-emerald-800">{apar.filter((k) => k.status === 'baik').length}</span>
           </Link>
           <Link to="/apar" className={cn('flex flex-col rounded-md p-2.5', aparTemuan ? 'bg-error-container/60' : 'bg-surface-container-low')}>
             <span className={cn('text-xs font-semibold', aparTemuan ? 'text-error' : 'text-on-surface-variant')}>Ada temuan</span>
             <span className={cn('tabular text-numeric-lg font-bold', aparTemuan ? 'text-error' : 'text-on-surface')}>{aparTemuan}</span>
           </Link>
           <Link to="/apar" className="flex flex-col rounded-md bg-amber-50 p-2.5">
-            <span className="text-xs font-semibold text-amber-700">Belum bulan ini</span>
-            <span className="tabular text-numeric-lg font-bold text-amber-700">{apar.filter((k) => !k.bulanIni).length}</span>
+            <span className="text-xs font-semibold text-amber-900">Belum bulan ini</span>
+            <span className="tabular text-numeric-lg font-bold text-amber-900">{apar.filter((k) => !k.bulanIni).length}</span>
           </Link>
           <Link to="/apar" className={cn('flex flex-col rounded-md p-2.5', aparLewat ? 'bg-error-container/60' : 'bg-surface-container-low')}>
             <span className={cn('text-xs font-semibold', aparLewat ? 'text-error' : 'text-on-surface-variant')}>Isi ulang / uji instansi lewat</span>
@@ -764,15 +710,20 @@ export function KartuProteksi({ className }: { className?: string }) {
   )
 }
 
-/** Grafik Dashboard Operation: volume diterima per hari/minggu dan komposisi penerimaan per produk. */
-function GrafikOperation({ periode }: { periode: PeriodeDashboard }) {
+/**
+ * Grafik Dashboard Operation: volume diterima per hari/pekan dan per produk (semua produk, juga yang tanpa penerimaan).
+ * Punya saringan tanggal sendiri; mengikuti lagi periode dashboard setiap kali periode dashboard diganti (lewat `key`).
+ */
+function GrafikOperation({ awal }: { awal: PeriodeDashboard }) {
   const app = useApp()
+  const [periode, setPeriode] = useState(awal)
   const dalam = (p: { dari: string; sampai: string }) => app.reports.filter((r) => r.status !== 'draft' && r.tanggal >= p.dari && r.tanggal <= p.sampai)
   const rows = dalam(periode)
   const vol = (r: (typeof rows)[number]) => r.terimaAktual ?? r.volumeDO ?? 0
   const batang = kelompokPeriode(periode, rows.map((r) => ({ tanggal: r.tanggal, value: vol(r) })))
-  const perProduk = new Map<string, { v: number; n: number }>()
+  const perProduk = new Map<string, { v: number; n: number }>(PRODUK_OPTIONS.map((p) => [p, { v: 0, n: 0 }]))
   for (const r of rows) {
+    if (!r.produk) continue
     const x = perProduk.get(r.produk) ?? { v: 0, n: 0 }
     perProduk.set(r.produk, { v: x.v + vol(r), n: x.n + 1 })
   }
@@ -782,18 +733,19 @@ function GrafikOperation({ periode }: { periode: PeriodeDashboard }) {
   const delta = lalu > 0 ? ((total - lalu) / lalu) * 100 : null
   const anomali = rows.filter((r) => r.status === 'anomali').length
   return (
-    <section aria-labelledby="grafik-penerimaan" className="animate-entrance-2 flex flex-col gap-space-md rounded-md bg-surface-container-lowest p-4 shadow-sm">
+    <section aria-labelledby="grafik-penerimaan" className="animate-entrance-2 flex flex-col gap-space-md glass-2 rounded-lg p-4">
+      <h2 id="grafik-penerimaan" className="flex items-center gap-2 text-body-lg font-bold text-on-surface">
+        <Truck aria-hidden="true" className="size-5 text-primary" />
+        Volume diterima
+      </h2>
+      <PilihPeriode value={periode} onChange={setPeriode} className="-mt-space-xs w-full" />
       <div className="flex items-start justify-between gap-space-sm">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 id="grafik-penerimaan" className="flex items-center gap-2 text-body-md font-semibold text-on-surface-variant">
-            <Truck aria-hidden="true" className="size-4 text-primary" />
-            Volume diterima
-          </h2>
           <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="tabular text-[2rem] font-bold leading-none text-on-surface">{formatNumber(total)}</span>
+            <span className="tabular text-[2.25rem] font-bold leading-none text-on-surface">{formatNumber(total)}</span>
             <span className="text-body-md font-semibold text-on-surface-variant">liter</span>
             {delta !== null && (
-              <span className={cn('tabular inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-semibold', delta >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>
+              <span className={cn('tabular inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-semibold', delta >= 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-error-container/50 text-error')}>
                 {delta >= 0 ? <ArrowUpRight aria-hidden="true" className="size-3" /> : <ArrowDownLeft aria-hidden="true" className="size-3" />}
                 {Math.abs(delta).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%<span className="sr-only"> dibanding periode sebelumnya</span>
               </span>
@@ -816,7 +768,7 @@ function GrafikOperation({ periode }: { periode: PeriodeDashboard }) {
                 {formatNumber(x.v)} <span className="text-xs font-semibold text-on-surface-variant">L</span>
               </span>
               <span className="text-xs text-on-surface-variant">
-                {x.n} bongkaran · {total ? Math.round((x.v / total) * 100) : 0}%
+                {x.n ? `${x.n} bongkaran · ${total ? Math.round((x.v / total) * 100) : 0}%` : 'Tidak ada penerimaan'}
               </span>
             </li>
           ))}
@@ -824,7 +776,7 @@ function GrafikOperation({ periode }: { periode: PeriodeDashboard }) {
       )}
       <div className="flex flex-col gap-1">
         <span className="text-body-sm font-semibold text-on-surface">Volume per {jumlahHari(periode) > HARIAN_MAKS ? 'pekan' : 'hari'}</span>
-        <BarChart data={batang} warna={KATEGORI[0]} satuan=" L" label="Volume diterima" />
+        <BarChart data={batang} satuan=" L" label="Volume diterima" />
       </div>
     </section>
   )
@@ -841,7 +793,7 @@ function KartuPumpTest({ periode }: { periode: PeriodeDashboard }) {
   const urut = PRODUK_OPTIONS.filter((p) => perProduk.has(p)).concat([...perProduk.keys()].filter((p) => !PRODUK_OPTIONS.includes(p)))
   const lewat = rows.filter((r) => r.lewat).length
   return (
-    <section aria-labelledby="kartu-pump-test" className="animate-entrance-2 flex flex-col gap-space-sm rounded-md bg-surface-container-lowest p-4 shadow-sm">
+    <section aria-labelledby="kartu-pump-test" className="animate-entrance-2 flex flex-col gap-space-sm glass-2 rounded-lg p-4">
       <div className="flex items-start justify-between gap-space-sm">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 id="kartu-pump-test" className="flex items-center gap-2 text-body-md font-semibold text-on-surface-variant">
@@ -849,11 +801,11 @@ function KartuPumpTest({ periode }: { periode: PeriodeDashboard }) {
             Pump test
           </h2>
           <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="tabular text-[2rem] font-bold leading-none text-on-surface">{formatNumber(total)}</span>
+            <span className="tabular text-[2.25rem] font-bold leading-none text-on-surface">{formatNumber(total)}</span>
             <span className="text-body-md font-semibold text-on-surface-variant">liter</span>
           </span>
           <span className="text-body-sm text-on-surface-variant">
-            {rows.length} uji{lewat ? ` · ${lewat} di luar toleransi` : ''} · dikurangkan dari penjualan totalisator
+            {rows.length} uji{lewat ? ` · ${lewat} di luar toleransi` : ''} 
           </span>
         </div>
         {app.can('/laporan/pump-test') && (
@@ -934,7 +886,7 @@ function HariTile({ day, plan, future, onOpen }: { day: CalendarDay & { iso: str
       <Icon
         aria-hidden="true"
         strokeWidth={2.5}
-        className={cn('size-3.5', anomali ? 'text-error' : day.status === 'sesuai' ? 'text-emerald-600' : day.isToday ? 'text-primary' : 'text-outline')}
+        className={cn('size-3.5', anomali ? 'text-error' : day.status === 'sesuai' ? 'text-emerald-800' : day.isToday ? 'text-primary' : 'text-outline')}
       />
     </button>
   )
@@ -943,7 +895,7 @@ function HariTile({ day, plan, future, onOpen }: { day: CalendarDay & { iso: str
 /** Kartu putih bergaya referensi: ikon + judul di dalam kartu. */
 function Kartu({ id, icon: Icon, title, sub, bantuan, action, className, children }: { id: string; icon: typeof Truck; title: string; sub?: string; bantuan?: ReactNode; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className={cn('flex flex-col gap-3 rounded-md bg-surface-container-lowest p-4 shadow-sm', className)}>
+    <section aria-labelledby={id} className={cn('flex flex-col gap-3 glass-2 rounded-lg p-4', className)}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Icon aria-hidden="true" className="size-5 shrink-0 text-primary" />
@@ -969,7 +921,7 @@ function Stat({ label, value, unit, sub, subTone }: { label: string; value: stri
       <span className={cn('tabular mt-1 truncate text-numeric-md font-bold', subTone === 'error' ? 'text-error' : 'text-on-surface')}>
         {value} <span className="text-xs font-normal text-on-surface-variant">{unit}</span>
       </span>
-      <span className={cn('tabular mt-0.5 truncate text-xs font-semibold', subTone === 'primary' ? 'text-primary' : subTone === 'error' ? 'text-error' : 'text-emerald-700')}>{sub}</span>
+      <span className={cn('tabular mt-0.5 truncate text-xs font-semibold', subTone === 'primary' ? 'text-primary' : subTone === 'error' ? 'text-error' : 'text-emerald-800')}>{sub}</span>
     </div>
   )
 }
@@ -1043,7 +995,7 @@ function KartuTakaran({ hariIni }: { hariIni: string }) {
   }
   // Status hari ini: satu kalimat dengan ikon, bukan tiga kotak warna.
   const status = !hari.length
-    ? { ikon: Clock, kelas: 'bg-amber-50 text-amber-800', teks: 'Belum ada uji hari ini' }
+    ? { ikon: Clock, kelas: 'bg-amber-50 text-amber-900', teks: 'Belum ada uji hari ini' }
     : lewatHari
       ? { ikon: TriangleAlert, kelas: 'bg-error-container/60 text-error', teks: `${lewatHari} dari ${hari.length} uji hari ini lewat batas` }
       : { ikon: CircleCheck, kelas: 'bg-emerald-50 text-emerald-800', teks: `${hari.length} uji hari ini, semua dalam batas` }
@@ -1056,7 +1008,7 @@ function KartuTakaran({ hariIni }: { hariIni: string }) {
       className="animate-entrance-5"
       bantuan={
         <>
-          <p>Uji dengan bejana ukur 20 L. Hasil tidak boleh kurang dari −60 ml; angka merah berarti lewat batas.</p>
+          <p>Bejana ukur 20 L. Hasil tidak boleh kurang dari −60 ml; merah = lewat batas.</p>
           <p>Tabel menampilkan hasil terakhir tiap nozzle untuk opsi Preset dan Manual, dalam ml.</p>
         </>
       }
@@ -1155,7 +1107,7 @@ function DetailHari({ iso, onClose }: { iso: string | null; onClose: () => void 
                 pl.los.map((lo) => {
                   const st = loStatusMeta(loStatus(lo, app.usedLoIds))
                   return (
-                    <div key={lo.id} className="inset-field flex min-h-12 items-center gap-space-sm rounded-md px-space-sm py-space-xs">
+                    <div key={lo.id} className="bg-surface-container-low flex min-h-12 items-center gap-space-sm rounded-md px-space-sm py-space-xs">
                       <div className="flex min-w-0 flex-1 flex-col">
                         <span className="text-body-sm font-semibold text-on-surface">
                           {lo.produk}, <span className="tabular">{formatNumber(lo.volume)} L</span>
@@ -1182,7 +1134,7 @@ function DetailHari({ iso, onClose }: { iso: string | null; onClose: () => void 
               <span className="text-body-sm text-on-surface-variant">Tidak ada bongkaran.</span>
             ) : (
               d.bongkaran.map((r) => (
-                <Link key={r.id} to={`/input/${r.id}`} onClick={onClose} className="inset-field flex min-h-12 items-center gap-space-sm rounded-md px-space-sm py-space-xs">
+                <Link key={r.id} to={`/input/${r.id}`} onClick={onClose} className="bg-surface-container-low flex min-h-12 items-center gap-space-sm rounded-md px-space-sm py-space-xs">
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="text-body-sm font-semibold text-on-surface">
                       {r.produk || '-'}, {r.nopol || 'MT'}, {r.jam}

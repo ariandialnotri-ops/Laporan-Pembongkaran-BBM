@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Check, ChevronLeft, ChevronRight, FileDown, LoaderCircle, Megaphone, Plus, Save, Send, Trash2, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, FileDown, LoaderCircle, Plus, Save, Send, Trash2, X } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
 import { FotoWajib, type FotoLokal } from '@/components/bongkaran/foto-lokal'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
@@ -38,7 +38,7 @@ import {
 } from '@/lib/briefing'
 import type { Catatan } from '@/lib/catatan'
 import { formatTanggalPanjang, todayIso } from '@/lib/date'
-import { ekspor } from '@/lib/ekspor'
+import { ekspor, dibatalkan } from '@/lib/ekspor'
 import { compressImage, genId } from '@/lib/image'
 import { JABATAN, pesertaBriefing, shiftSekarang } from '@/lib/personil'
 import { SHIFTS, type Shift } from '@/lib/shift'
@@ -83,16 +83,6 @@ export function BriefingMenu() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <div className="flex items-start gap-space-sm">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary">
-            <Megaphone className="size-5" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-tag uppercase text-primary">Operation · Kepala Shift</span>
-            <span className="text-headline-md font-bold text-on-surface">Briefing Pergantian Shift</span>
-            <span className="text-body-sm text-on-surface-variant">Mulai 05:45 · 13:45 · 21:45</span>
-          </span>
-        </div>
         {bolehIsi(app.role) && (
           <div className="flex flex-col gap-space-sm">
             <Field label="Tanggal briefing" htmlFor="br-tgl">
@@ -125,7 +115,7 @@ export function BriefingMenu() {
                   >
                     <b className="text-body-md text-on-surface">Shift {x.no}</b>
                     <span className="tabular text-body-sm text-on-surface-variant">Briefing {jamBriefing(x.no)}</span>
-                    <span className={cn('rounded-full px-2 text-[11px] font-semibold', GAYA[st])}>{st === 'terkirim' ? 'Terkirim' : st === 'tersimpan' ? 'Tersimpan' : sekarang ? 'Sekarang' : 'Belum'}</span>
+                    <span className={cn('rounded-full px-2 text-xs font-semibold', GAYA[st])}>{st === 'terkirim' ? 'Terkirim' : st === 'tersimpan' ? 'Tersimpan' : sekarang ? 'Sekarang' : 'Belum'}</span>
                   </Link>
                 )
               })}
@@ -157,7 +147,7 @@ export function BriefingMenu() {
         ) : (
           <div className="grid grid-cols-7 gap-1">
             {HARI.map((h) => (
-              <span key={h} className="pb-1 text-center text-[11px] font-semibold text-on-surface-variant">
+              <span key={h} className="pb-1 text-center text-xs font-semibold text-on-surface-variant">
                 {h}
               </span>
             ))}
@@ -168,18 +158,18 @@ export function BriefingMenu() {
               const t = `${bulan}-${String(i + 1).padStart(2, '0')}`
               return (
                 <div key={t} className={cn('flex flex-col items-center gap-0.5 rounded-md border p-0.5', t === hariIni ? 'border-primary' : 'border-outline-variant/40')}>
-                  <span className={cn('text-[11px] font-semibold', t === hariIni ? 'text-primary' : 'text-on-surface')}>{i + 1}</span>
+                  <span className={cn('text-xs font-semibold', t === hariIni ? 'text-primary' : 'text-on-surface')}>{i + 1}</span>
                   {SHIFTS.map((s) => {
                     const r = peta.get(idBriefing(t, s.no))
                     const st = statusBriefing(r?.data)
                     const isi = !!r || (bolehIsi(app.role) && t <= hariIni)
                     const label = `Shift ${s.no}`
                     return isi ? (
-                      <Link key={s.no} to={`/briefing/${idBriefing(t, s.no)}`} aria-label={`${t} ${label}: ${st}`} className={cn('w-full rounded-sm text-center text-[10px] leading-4 font-bold', GAYA[st])}>
+                      <Link key={s.no} to={`/briefing/${idBriefing(t, s.no)}`} aria-label={`${t} ${label}: ${st}`} className={cn('w-full rounded-sm text-center text-xs leading-4 font-bold', GAYA[st])}>
                         {s.no}
                       </Link>
                     ) : (
-                      <span key={s.no} aria-hidden="true" className={cn('w-full rounded-sm text-center text-[10px] leading-4 font-bold opacity-50', GAYA.belum)}>
+                      <span key={s.no} aria-hidden="true" className={cn('w-full rounded-sm text-center text-xs leading-4 font-bold opacity-50', GAYA.belum)}>
                         {s.no}
                       </span>
                     )
@@ -332,6 +322,7 @@ export function BriefingForm() {
         return buatPdf(isi)
       }))
     } catch (e) {
+      if (dibatalkan(e)) return
       setError(pesan(e))
     } finally {
       setBusy(null)
@@ -404,7 +395,7 @@ export function BriefingForm() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-xs p-space-md">
-        <span className="text-tag uppercase text-primary">Briefing pergantian shift</span>
+        <span className="text-body-sm font-semibold text-primary">Briefing pergantian shift</span>
         <span className="text-headline-md font-bold text-on-surface">
           {tglPanjang(tanggal)} · Shift {shift}
         </span>
@@ -457,7 +448,7 @@ export function BriefingForm() {
                 </Button>
               </div>
             ))}
-            {!d.peserta.length && <span className="p-space-md text-body-sm text-on-surface-variant">Belum ada peserta. Jadwal shift ini kosong; tambahkan dari daftar personil.</span>}
+            {!d.peserta.length && <span className="p-space-md text-body-sm text-on-surface-variant">Jadwal shift ini kosong. Tambahkan peserta dari daftar personil.</span>}
           </GlassCard>
           <div className="grid grid-cols-1 gap-space-sm sm:grid-cols-2">
             {calon.length > 0 && (
@@ -526,7 +517,7 @@ export function BriefingForm() {
             jumlahFoto < MAKS_FOTO && (
               <FotoWajib
                 label="Foto briefing"
-                hint={`Foto suasana briefing (maks. ${MAKS_FOTO}). Dihapus otomatis setelah PDF dikirim ke grup WhatsApp.`}
+                hint={`Foto suasana briefing (maks. ${MAKS_FOTO}). Dihapus setelah PDF terkirim ke WhatsApp.`}
                 kamera={false}
                 fotos={foto}
                 busy={busy === 'foto'}
@@ -589,7 +580,7 @@ export function BriefingForm() {
         ) : pdf ? (
           <>
             <span className="text-body-sm text-on-surface">PDF siap: 2 lembar (form briefing, checklist petugas).</span>
-            <Button size="lg" className="bg-[#1fa855] text-white hover:bg-[#1a9149]" disabled={busy !== null} onClick={() => void kirimWa()}>
+            <Button size="lg" variant="wa" disabled={busy !== null} onClick={() => void kirimWa()}>
               {busy === 'wa' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
               Kirim PDF ke grup WhatsApp
             </Button>
@@ -648,7 +639,7 @@ function MateriRutin({ dipilih, onChange }: { dipilih: string[]; onChange: (v: s
   return (
     <div role="group" aria-label="Materi briefing" className="flex flex-col gap-space-xs">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-tag uppercase text-on-surface-variant">
+        <span className="text-body-sm font-semibold text-on-surface-variant">
           Materi briefing · {dipilih.length}/{semua.length}
         </span>
         <button type="button" className="min-h-11 text-body-sm font-semibold text-primary" onClick={() => onChange(lengkap ? [] : semua)}>
@@ -707,7 +698,7 @@ function BarisPetugas({ o, ubah }: { o: OperatorBriefing; ubah: (p: Partial<Oper
             onClick={() => set(v === null ? true : v ? false : null)}
             className={cn(
               'flex min-h-11 items-center gap-1 rounded-full border px-3 text-body-sm font-semibold',
-              v === true ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : v === false ? 'border-red-600 bg-red-50 text-red-900' : 'border-outline-variant text-on-surface-variant',
+              v === true ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : v === false ? 'border-error bg-error-container/50 text-on-error-container' : 'border-outline-variant text-on-surface-variant',
             )}
           >
             {v === true ? <Check aria-hidden="true" className="size-4" /> : v === false ? <X aria-hidden="true" className="size-4" /> : null}

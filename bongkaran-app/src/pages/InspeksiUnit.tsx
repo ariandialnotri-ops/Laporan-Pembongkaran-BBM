@@ -35,7 +35,7 @@ export function InspeksiUnit() {
     return (
       <GlassCard level={1} className="flex flex-col items-center gap-space-sm p-space-md text-center">
         <span className="text-body-md font-semibold text-on-surface">Unit tidak ditemukan</span>
-        <span className="text-body-sm text-on-surface-variant">Label atau kode ini tidak terdaftar di data utama (mungkin unitnya sudah dihapus).</span>
+        <span className="text-body-sm text-on-surface-variant">Label atau kode ini tidak terdaftar di data utama.</span>
         <Link to="/apar/inspeksi" className={buttonVariants({ size: 'pill' })}>
           Pindai unit lain
         </Link>

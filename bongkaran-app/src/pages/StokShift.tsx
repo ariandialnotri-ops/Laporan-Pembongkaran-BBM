@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
-import { Send, TriangleAlert } from 'lucide-react'
+import { Send } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { Loading } from '@/components/bongkaran/load-state'
 import { PilihShift, useKunciShift } from '@/components/bongkaran/pilih-shift'
 import { TangkiBelumAda } from '@/components/bongkaran/stok-gate'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
+import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
+import { InputLiter } from '@/components/bongkaran/input-liter'
+import { literDariSimpan } from '@/lib/ketik-liter'
 import { Input } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
 import { InfoHalaman } from '@/components/ui/info-pop'
@@ -123,7 +127,7 @@ export function StokShiftForm() {
           <h2 className="text-headline-md font-bold text-on-surface">{shiftLabel(shift)}</h2>
           <span className="text-body-sm text-on-surface-variant">{formatTanggalIso(tanggal)}</span>
         </div>
-        {existing ? <Pill tone="success">Sudah diisi</Pill> : <Pill tone="error">Wajib diisi</Pill>}
+        {existing ? <Pill tone="success">Sudah diisi</Pill> : <Pill tone="warning">Belum diisi</Pill>}
       </GlassCard>
 
       {TANKS.map((t, i) => {
@@ -136,7 +140,7 @@ export function StokShiftForm() {
               <span className="tabular text-body-sm text-on-surface-variant">{tankName(t.tankNo)}</span>
             </div>
             <div className="grid grid-cols-2 gap-space-sm">
-              <Field label="Tinggi ATG/deepstick" htmlFor={`stok-t-${t.id}`}>
+              <Field label="Tinggi (ATG/dip)" htmlFor={`stok-t-${t.id}`}>
                 <Input
                   id={`stok-t-${t.id}`}
                   numeric
@@ -150,7 +154,7 @@ export function StokShiftForm() {
                 />
               </Field>
               <Field label="Stok awal" htmlFor={`stok-v-${t.id}`}>
-                <Input id={`stok-v-${t.id}`} numeric inputMode="decimal" suffix="L" value={item.volume} onChange={(e) => setItem(t.produk, { volume: e.target.value })} />
+                <InputLiter id={`stok-v-${t.id}`} value={item.volume.includes('.') ? literDariSimpan(item.volume) : item.volume} onChange={(v) => setItem(t.produk, { volume: v })} />
               </Field>
             </div>
             {tabel?.error !== undefined && <span className="text-body-sm font-semibold text-error">{tabel.error}</span>}
@@ -162,17 +166,14 @@ export function StokShiftForm() {
         <Field label="Petugas" htmlFor="stok-petugas">
           <Input id="stok-petugas" value={data.petugas} onChange={(e) => setData({ petugas: e.target.value })} />
         </Field>
-        {error && (
-          <div role="alert" className="flex items-start gap-space-sm rounded-md bg-error-container/70 p-space-sm">
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-error" />
-            <span className="text-body-sm font-semibold text-on-error-container">{error}</span>
-          </div>
-        )}
-        <Button size="lg" className="w-full" disabled={saving} onClick={kirim}>
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
+        <Button size="lg" disabled={saving} onClick={kirim}>
           <Send aria-hidden="true" />
           Kirim stok {namaShift}
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )

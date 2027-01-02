@@ -33,7 +33,7 @@ export function DaftarTangki({ kembali }: { kembali?: string }) {
     <div className="flex flex-col gap-space-sm">
       <GlassCard level={2} className="flex flex-col divide-y divide-outline-variant/40 p-space-2xs">
         {tanks.length === 0 && (
-          <p className="p-space-md text-center text-body-sm text-on-surface-variant">Belum ada tangki. Tambahkan setiap tangki pendam beserta tabel kalibrasinya (dari dokumen tera tangki).</p>
+          <p className="p-space-md text-center text-body-sm text-on-surface-variant">Belum ada tangki. Tambahkan tangki beserta tabel kalibrasinya.</p>
         )}
         {tanks.map((t) => {
           const isi = (
@@ -80,7 +80,7 @@ export function DatabaseTangki() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={1} className="animate-entrance-1 p-space-md text-body-sm text-on-surface-variant">
-        Tabel kalibrasi dipakai untuk menghitung volume dari tinggi ATG / deepstick di stok awal shift, form bongkaran, dan kalkulator. Setiap SPBU punya database tangkinya sendiri.
+        Tabel kalibrasi dipakai untuk menghitung volume dari tinggi ATG / deepstick.
       </GlassCard>
       <div className="animate-entrance-2">
         <DaftarTangki />
@@ -200,7 +200,7 @@ function FormTangki({ awal }: { awal: TankDef | null }) {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
         <div className="flex flex-col">
-          <span className="text-tag uppercase text-primary">{awal ? 'Ubah tangki' : 'Tangki baru'}</span>
+          <span className="text-body-sm font-semibold text-primary">{awal ? 'Ubah tangki' : 'Tangki baru'}</span>
           <span className="text-headline-md font-bold text-on-surface">
             {tankName(tankNo || '-')} <span className="text-body-md font-normal text-on-surface-variant">{produk}</span>
           </span>

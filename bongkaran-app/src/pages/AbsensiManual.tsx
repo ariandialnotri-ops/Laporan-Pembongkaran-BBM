@@ -16,6 +16,7 @@ import { formatTanggalIso, todayIso } from '@/lib/date'
 import { defKode, kodeInfo, personilAktif } from '@/lib/personil'
 import { useCatatan } from '@/lib/use-catatan'
 import { useJadwal } from '@/lib/use-jadwal'
+import { kelasPilihan } from '@/lib/gaya-pilihan'
 import { cn } from '@/lib/utils'
 
 const JADWAL = [
@@ -86,7 +87,7 @@ export function AbsensiManual() {
 
   return (
     <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
-      <span className="text-body-sm text-on-surface-variant">Untuk personil yang tidak bisa absen lewat GPS. Catatan ditandai manual beserta alasan dan nama pengisi.</span>
+      <span className="text-body-sm text-on-surface-variant">Untuk personil yang tidak bisa absen lewat GPS.</span>
       <Field label="Tanggal" htmlFor="am-tgl">
         <Input id="am-tgl" type="date" max={todayIso()} value={tanggal} onChange={(e) => e.target.value && ganti(() => setTanggal(e.target.value))} />
       </Field>
@@ -117,7 +118,7 @@ export function AbsensiManual() {
         <>
           {!lama && (
             <div role="group" aria-label="Jadwal shift" className="flex flex-col gap-space-xs">
-              <span className="text-tag uppercase text-on-surface-variant">Jadwal shift</span>
+              <span className="text-body-sm font-semibold text-on-surface-variant">Jadwal shift</span>
               <div className="grid grid-cols-3 gap-space-xs">
                 {pilihan.map(([k, nama]) => {
                   const d = defKode(k, defs)
@@ -127,7 +128,7 @@ export function AbsensiManual() {
                       type="button"
                       aria-pressed={kode === k}
                       onClick={() => setKodePilih(k)}
-                      className={cn('flex min-h-14 flex-col items-center justify-center rounded-md border-2 p-1 text-center', kode === k ? 'border-primary bg-primary/5 text-primary' : 'border-outline-variant/60 text-on-surface')}
+                      className={cn('flex min-h-14 flex-col items-center justify-center rounded-md border-[1.5px] p-1 text-center', kode === k ? 'border-primary bg-primary/10 text-primary' : 'border-outline-variant text-on-surface')}
                     >
                       <b className="text-body-md">{nama}</b>
                       <span className="tabular text-xs text-on-surface-variant">
@@ -160,7 +161,7 @@ export function AbsensiManual() {
           </Field>
           <div className="flex flex-wrap gap-1.5">
             {ALASAN.map((x) => (
-              <button key={x} type="button" onClick={() => (setAlasan(x), setError(null))} className={cn('min-h-10 rounded-full border px-3 text-body-sm font-semibold', alasan === x ? 'border-primary bg-primary/5 text-primary' : 'border-outline-variant text-on-surface-variant')}>
+              <button key={x} type="button" onClick={() => (setAlasan(x), setError(null))} className={kelasPilihan(alasan === x)}>
                 {x}
               </button>
             ))}

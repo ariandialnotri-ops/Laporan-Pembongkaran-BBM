@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { BadgeCheck, FileDown, TriangleAlert } from 'lucide-react'
+import { BadgeCheck, FileDown, TriangleAlert, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { eksporStore } from '@/lib/ekspor'
 import { cn } from '@/lib/utils'
@@ -14,16 +14,16 @@ const KELILING = 2 * Math.PI * R
  * pernah mundur, berhenti sebelum 100% sampai file benar-benar jadi).
  */
 export function LembarEkspor() {
-  const k = useSyncExternalStore(eksporStore.subscribe, eksporStore.get)
+  const kini = useSyncExternalStore(eksporStore.subscribe, eksporStore.get)
+  // Isi terakhir dipertahankan selama lembar bergerak turun (selesai atau dibatalkan), supaya tidak berkedip ke 0%.
+  const [k, setK] = useState(kini)
+  if (kini.fase !== 'diam' && kini !== k) setK(kini)
   const [tampil, setTampil] = useState(0)
   const [detik, setDetik] = useState(0)
 
   useEffect(() => {
-    if (k.fase === 'diam') {
-      setTampil(0)
-      return
-    }
-    setTampil((d) => Math.max(d, k.persen))
+    if (kini.fase === 'diam') return
+    setTampil((d) => (k.fase === 'proses' && k.persen <= 2 ? k.persen : Math.max(d, k.persen)))
     if (k.fase !== 'proses') {
       if (k.fase === 'sukses') setTampil(100)
       return
@@ -38,11 +38,11 @@ export function LembarEkspor() {
       setDetik(Math.floor((Date.now() - k.mulai) / 1000))
     }, 80)
     return () => clearInterval(t)
-  }, [k.fase, k.persen, k.mulai])
+  }, [kini.fase, k.fase, k.persen, k.mulai])
 
-  const buka = k.fase !== 'diam'
+  const buka = kini.fase !== 'diam'
   const persen = Math.floor(tampil)
-  const warna = k.fase === 'gagal' ? 'text-error' : k.fase === 'sukses' ? 'text-emerald-500' : 'text-primary'
+  const warna = k.fase === 'gagal' ? 'text-error' : k.fase === 'sukses' ? 'text-emerald-800' : 'text-primary'
 
   return (
     <Dialog.Root open={buka} onOpenChange={(o) => !o && k.fase !== 'proses' && eksporStore.tutup()}>
@@ -99,17 +99,21 @@ export function LembarEkspor() {
             className="relative mt-space-md h-2.5 w-full max-w-xs overflow-hidden rounded-full bg-surface-container-high"
           >
             <div
-              className={cn('h-full rounded-full transition-[width] duration-150 ease-out', k.fase === 'gagal' ? 'bg-error' : k.fase === 'sukses' ? 'bg-emerald-500' : 'bg-gradient-to-r from-sky-500 to-primary')}
+              className={cn('h-full rounded-full transition-[width] duration-150 ease-out', k.fase === 'gagal' ? 'bg-error' : k.fase === 'sukses' ? 'bg-emerald-500' : 'bg-gradient-to-r from-primary-container to-primary')}
               style={{ width: `${k.fase === 'gagal' ? Math.max(tampil, 4) : tampil}%` }}
             />
             {k.fase === 'proses' && <div aria-hidden="true" className="ekspor-kilau absolute inset-y-0 w-16" />}
           </div>
           {k.fase === 'proses' ? (
-            <span className="tabular mt-space-xs text-xs text-on-surface-variant">
-              {persen}% · berjalan {detik} dtk · jangan tutup aplikasi
-            </span>
+            <>
+              <span className="tabular mt-space-xs text-xs text-on-surface-variant">{detik} detik</span>
+              <Button variant="glass" size="lg" className="mt-space-md w-full max-w-xs" onClick={eksporStore.batal}>
+                <X aria-hidden="true" />
+                Batalkan
+              </Button>
+            </>
           ) : (
-            <Button className="mt-space-md min-w-36 rounded-full bg-on-surface text-surface hover:bg-on-surface/90" onClick={eksporStore.tutup} autoFocus>
+            <Button size="lg" className="mt-space-md w-full max-w-xs" onClick={eksporStore.tutup} autoFocus>
               {k.fase === 'gagal' ? 'Tutup' : 'Oke'}
             </Button>
           )}

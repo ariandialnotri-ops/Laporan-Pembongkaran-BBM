@@ -7,7 +7,7 @@ import { Loading } from '@/components/bongkaran/load-state'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { useToast } from '@/components/ui/toast'
-import { ekspor } from '@/lib/ekspor'
+import { ekspor, dibatalkan } from '@/lib/ekspor'
 import { aparUnitUrl, jenisLengkap, tipeLabel, warnaLabel, type AparTipe, type AparUnit } from '@/lib/apar'
 import { useApp } from '@/lib/app-state'
 import { cn } from '@/lib/utils'
@@ -56,6 +56,7 @@ export function AparLabel() {
       })
       toast('PDF label diunduh')
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat PDF: ${e instanceof Error ? e.message : String(e)}`, TriangleAlert)
     } finally {
       setBusy(null)
@@ -73,6 +74,7 @@ export function AparLabel() {
       })
       toast(n > 1 ? `${n} gambar JPG diunduh (ZIP)` : 'JPG label diunduh')
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat JPG: ${e instanceof Error ? e.message : String(e)}`, TriangleAlert)
     } finally {
       setBusy(null)
@@ -84,9 +86,7 @@ export function AparLabel() {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md print:hidden">
         <span className="text-body-sm text-on-surface-variant">
-          Centang label yang ingin dicetak, lalu unduh PDF A4 (8 label per lembar, cetak skala 100%) atau JPG 300 dpi (per label 92 × 66 mm, atau
-          lembar A4). Potong, lalu tempel di tiap tabung (sebaiknya dilaminasi). QR membuka data, kondisi, kalender kepatuhan, dan form inspeksi unit
-          itu. Label merah untuk unit terpasang & APAB, biru untuk APAR cadangan.
+          Centang label, lalu unduh. Cetak skala 100%, potong, dan tempel di tabung. Merah = terpasang & APAB, biru = cadangan.
         </span>
         {!satu && (
           <ChipFilter
@@ -165,17 +165,17 @@ export function AparLabel() {
                 {/* Nama SPBU utuh (boleh dua baris), tidak dipotong. */}
                 <header style={{ backgroundColor: warnaLabel(tipe, u.cadangan) }} className={cn('flex items-center gap-2 px-3 py-2 text-white', !satu && 'pr-12')}>
                   <FireExtinguisher aria-hidden="true" className="size-5 shrink-0" />
-                  <span className="min-w-0 break-words text-[13px] font-extrabold uppercase leading-tight tracking-wide">{s.namaSpbu || 'SPBU'}</span>
+                  <span className="min-w-0 break-words text-xs font-extrabold  leading-tight ">{s.namaSpbu || 'SPBU'}</span>
                 </header>
                 <div className="flex flex-1 items-center gap-3 p-3">
                   <QrImg text={aparUnitUrl(u.id)} size={160} alt={`QR ${u.kode}`} />
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                     <span className="tabular break-words text-[28px] font-extrabold leading-none tracking-tight">{u.kode || '-'}</span>
-                    <span style={{ borderColor: warnaLabel(tipe, u.cadangan), color: warnaLabel(tipe, u.cadangan) }} className="w-fit rounded-sm border-2 px-1.5 text-[12px] font-bold uppercase leading-5">{tipeLabel(tipe, u.cadangan)}</span>
-                    <span className="text-[13px] font-semibold leading-tight">
+                    <span style={{ borderColor: warnaLabel(tipe, u.cadangan), color: warnaLabel(tipe, u.cadangan) }} className="w-fit rounded-sm border-2 px-1.5 text-xs font-bold  leading-5">{tipeLabel(tipe, u.cadangan)}</span>
+                    <span className="text-xs font-semibold leading-tight">
                       {jenisLengkap(u)}, <span className="whitespace-nowrap">{u.kapasitasKg || '-'} kg</span>
                     </span>
-                    <span className="break-words text-[13px] leading-tight">{u.lokasi || '-'}</span>
+                    <span className="break-words text-xs leading-tight">{u.lokasi || '-'}</span>
                   </div>
                 </div>
               </article>

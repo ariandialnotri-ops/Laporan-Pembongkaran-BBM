@@ -72,11 +72,11 @@ export function PeringatanRuang() {
         kritis ? 'bg-error-container/80 text-on-error-container ring-error/40' : 'bg-amber-50 text-amber-900 ring-amber-300',
       )}
     >
-      <HardDrive aria-hidden="true" className={cn('mt-0.5 size-5 shrink-0', kritis ? 'text-error' : 'text-amber-600')} />
+      <HardDrive aria-hidden="true" className={cn('mt-0.5 size-5 shrink-0', kritis ? 'text-error' : 'text-amber-900')} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-body-md font-bold">{kritis ? 'Memori HP hampir habis' : 'Memori HP menipis'}</span>
         <span className="text-body-sm">
-          Sisa ruang untuk aplikasi sekitar {Math.round(mb ?? 0)} MB. {kritis ? 'Foto bukti bisa gagal diambil atau disimpan.' : 'Foto bukti bisa gagal bila memori habis.'} Hapus foto, video, atau file WhatsApp lama di HP sebelum mengisi form. Jangan hapus data situs HERMES selama masih ada form yang belum selesai.
+          Sisa ruang untuk aplikasi sekitar {Math.round(mb ?? 0)} MB. {kritis ? 'Foto bukti bisa gagal diambil atau disimpan.' : 'Foto bukti bisa gagal bila memori habis.'} Hapus foto atau file lama di HP dulu. Jangan hapus data situs HERMES selama ada form yang belum selesai.
         </span>
       </span>
       <button type="button" aria-label="Tutup peringatan memori" onClick={tutupSekarang} className="touch-44 -m-1 flex size-8 shrink-0 items-center justify-center rounded-full">

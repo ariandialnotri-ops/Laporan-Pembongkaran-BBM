@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { addDays, todayIso } from '@/lib/date'
-import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
+import { PemilihPeriode } from '@/components/bongkaran/pemilih-periode'
 
-export type DatePreset = 'today' | '7d' | 'month' | 'all' | 'custom'
+export type DatePreset = 'today' | '7d' | 'month' | 'last' | '30d' | 'all' | 'custom'
 export interface DateRange {
   preset: DatePreset
   /** "YYYY-MM-DD"; kosong = tanpa batas. */
@@ -11,11 +10,13 @@ export interface DateRange {
   to: string
 }
 
-const PRESETS: { key: DatePreset; label: string }[] = [
-  { key: 'today', label: 'Hari ini' },
-  { key: '7d', label: '7 hari' },
-  { key: 'month', label: 'Bulan ini' },
-  { key: 'all', label: 'Semua' },
+const PRESETS: { key: DatePreset; label: string; pendek?: string }[] = [
+  { key: 'today', label: 'Hari ini', pendek: '1H' },
+  { key: '7d', label: '7 hari terakhir', pendek: '7H' },
+  { key: '30d', label: '30 hari terakhir', pendek: '30H' },
+  { key: 'month', label: 'Bulan ini', pendek: 'Bulan' },
+  { key: 'last', label: 'Bulan lalu' },
+  { key: 'all', label: 'Semua', pendek: 'Semua' },
   { key: 'custom', label: 'Pilih tanggal' },
 ]
 
@@ -26,6 +27,8 @@ export function rangeOf(preset: DatePreset, now = new Date()): DateRange {
   if (preset === 'today') return { preset, from: today, to: today }
   if (preset === '7d') return { preset, from: todayIso(addDays(now, -6)), to: today }
   if (preset === 'month') return { preset, from: `${today.slice(0, 8)}01`, to: todayIso(new Date(now.getFullYear(), now.getMonth() + 1, 0)) }
+  if (preset === '30d') return { preset, from: todayIso(addDays(now, -29)), to: today }
+  if (preset === 'last') return { preset, from: todayIso(new Date(now.getFullYear(), now.getMonth() - 1, 1)), to: todayIso(new Date(now.getFullYear(), now.getMonth(), 0)) }
   return { preset, from: '', to: '' }
 }
 
@@ -46,32 +49,18 @@ export function useDateRange(initial: DatePreset = 'month') {
   return useState<DateRange>(() => rangeOf(initial))
 }
 
-/** Pilihan rentang tanggal: chip preset, plus dua kolom tanggal untuk rentang bebas. */
+/** Filter tanggal arsip & laporan (bentuk yang sama dengan dashboard). */
 export function DateFilter({ value, onChange, label = 'Filter tanggal', id }: { value: DateRange; onChange: (r: DateRange) => void; label?: string; id: string }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-col gap-space-xs">
-      <div className="-mx-margin flex gap-space-xs overflow-x-auto px-margin pb-1 [scrollbar-width:none]">
-        {PRESETS.map((p) => (
-          <button
-            key={p.key}
-            type="button"
-            aria-pressed={value.preset === p.key}
-            onClick={() => onChange(p.key === 'custom' ? { ...value, preset: 'custom' } : rangeOf(p.key))}
-            className={cn(
-              'h-11 shrink-0 rounded-full px-4 text-body-sm font-semibold transition-colors duration-200 active:scale-95',
-              value.preset === p.key ? 'bg-primary text-on-primary' : 'glass-1 text-on-surface-variant',
-            )}
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-      {value.preset === 'custom' && (
-        <div className="grid grid-cols-2 gap-space-sm">
-          <Input id={`${id}-from`} aria-label="Dari tanggal" type="date" value={value.from} max={value.to || undefined} onChange={(e) => onChange({ ...value, from: e.target.value })} />
-          <Input id={`${id}-to`} aria-label="Sampai tanggal" type="date" value={value.to} min={value.from || undefined} onChange={(e) => onChange({ ...value, to: e.target.value })} />
-        </div>
-      )}
-    </div>
+    <PemilihPeriode
+      id={id}
+      label={label}
+      dipilih={value.preset === 'custom' ? null : value.preset}
+      dari={value.from}
+      sampai={value.to}
+      opsi={PRESETS.filter((p) => p.key !== 'custom').map((p) => ({ key: p.key, label: p.label, pendek: p.pendek, dari: rangeOf(p.key).from, sampai: rangeOf(p.key).to }))}
+      onPilih={(k) => onChange(rangeOf(k))}
+      onRentang={(from, to) => onChange({ preset: 'custom', from, to })}
+    />
   )
 }

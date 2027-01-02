@@ -96,14 +96,14 @@ export function PetaAbsen({ titik, radius, posisi, dalam, className }: { titik: 
     <div className={cn('relative isolate overflow-hidden rounded-md border border-outline-variant/50', className)}>
       <div ref={el} className="h-64 w-full bg-surface-container-high" aria-label="Peta lokasi absensi" role="img" />
       <div className="absolute top-2 right-2 z-[500] flex flex-col gap-1.5">
-        <button type="button" onClick={pusatkan} aria-label="Posisi saya" className="flex size-10 items-center justify-center rounded-full bg-white text-blue-700 shadow-md">
+        <button type="button" onClick={pusatkan} aria-label="Posisi saya" className="flex size-10 items-center justify-center rounded-full bg-white text-primary shadow-md">
           <Crosshair className="size-5" aria-hidden="true" />
         </button>
         <button
           type="button"
           onClick={() => setLapis(lapis === 'peta' ? 'satelit' : 'peta')}
           aria-label={lapis === 'peta' ? 'Tampilan satelit' : 'Tampilan peta'}
-          className="flex size-10 items-center justify-center rounded-full bg-white text-slate-700 shadow-md"
+          className="flex size-10 items-center justify-center rounded-full bg-white text-on-surface-variant shadow-md"
         >
           <Layers className="size-5" aria-hidden="true" />
         </button>

@@ -53,22 +53,20 @@ export function InspeksiApar() {
 
   return (
     <div className="flex flex-col gap-space-md">
-      {/* Ringkasan bulan ini + aksi pindai (kartu merah gaya HSSE). */}
-      <section aria-label="Ringkasan inspeksi bulan ini" className="animate-entrance-1 relative flex flex-col gap-space-sm overflow-hidden rounded-2xl bg-gradient-to-br from-[#9f1d1d] to-[#d03b3b] p-space-md text-white shadow-[0_12px_28px_-14px_rgba(159,29,29,0.7)]">
-        <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-white/10" />
-        <div className="relative flex items-center gap-space-sm">
+      {/* Ringkasan bulan ini + aksi pindai. */}
+      <section aria-label="Ringkasan inspeksi bulan ini" className="glass-2 animate-entrance-1 flex flex-col gap-space-md rounded-lg p-space-md">
+        <div className="flex items-center gap-space-sm">
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-xs font-semibold uppercase tracking-wider text-white/75">Inspeksi APAR & APAB</span>
-            <span className="text-headline-md font-bold">{formatBulanTahun(new Date(`${today.slice(0, 7)}-01T00:00:00`))}</span>
-            <span className="text-body-sm text-white/85">
+            <span className="text-headline-md font-bold text-on-surface">{formatBulanTahun(new Date(`${today.slice(0, 7)}-01T00:00:00`))}</span>
+            <span className="text-body-sm text-on-surface-variant">
               {sudah.length} dari {kondisi.length} unit diperiksa
             </span>
           </span>
           {/* Cincin progres */}
           <span className="relative flex size-16 shrink-0 items-center justify-center" aria-hidden="true">
             <svg viewBox="0 0 36 36" className="absolute size-16 -rotate-90">
-              <circle cx={18} cy={18} r={15} fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth={4} />
-              <circle cx={18} cy={18} r={15} fill="none" stroke="#fff" strokeWidth={4} strokeLinecap="round" strokeDasharray={`${kondisi.length ? (sudah.length / kondisi.length) * 94.2 : 0} 94.2`} />
+              <circle cx={18} cy={18} r={15} fill="none" stroke="var(--surface-container-high)" strokeWidth={4} />
+              <circle cx={18} cy={18} r={15} fill="none" stroke="var(--primary)" strokeWidth={4} strokeLinecap="round" strokeDasharray={`${kondisi.length ? (sudah.length / kondisi.length) * 94.2 : 0} 94.2`} />
             </svg>
             <span className="tabular text-body-sm font-bold">{kondisi.length ? Math.round((sudah.length / kondisi.length) * 100) : 0}%</span>
           </span>
@@ -80,16 +78,16 @@ export function InspeksiApar() {
             ['Lewat masa', lewat],
             ['≤ 30 hari', segera],
           ].map(([l, n]) => (
-            <span key={l} className="flex flex-col rounded-lg bg-white/15 px-2 py-1.5 ring-1 ring-inset ring-white/20">
+            <span key={l} className="flex flex-col cekung rounded-md bg-surface-container px-2 py-1.5">
               <span className="tabular text-body-lg font-bold leading-tight">{n}</span>
-              <span className="text-xs leading-tight text-white/85">{l}</span>
+              <span className="text-xs leading-tight text-on-surface-variant">{l}</span>
             </span>
           ))}
         </div>
-        <button type="button" onClick={() => setScan(true)} disabled={!units.length} className="relative flex min-h-12 items-center justify-center gap-2 rounded-full bg-white text-body-md font-bold text-[#9f1d1d] shadow-md active:scale-[0.98] disabled:opacity-60">
+        <Button size="lg" onClick={() => setScan(true)} disabled={!units.length}>
           <ScanLine aria-hidden="true" className="size-5" />
           Pindai QR unit
-        </button>
+        </Button>
       </section>
 
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-xs p-space-md">
@@ -125,7 +123,7 @@ export function InspeksiApar() {
 
       {units.length === 0 ? (
         <GlassCard level={1} className="flex flex-col items-center gap-space-sm p-space-md text-center">
-          <span className="text-body-sm text-on-surface-variant">Belum ada unit APAR/APAB di data utama. Minta ABH mendaftarkan unit dan mencetak label QR.</span>
+          <span className="text-body-sm text-on-surface-variant">Belum ada unit. Minta ABH mendaftarkan unit dan mencetak label QR.</span>
           {app.can('/apar/data') && (
             <Link to="/apar/data" className={buttonVariants({ size: 'pill' })}>
               Data utama
@@ -184,8 +182,8 @@ function statusUnit(k: KondisiUnit, today: string): StatusIsi {
 }
 
 const NADA_UNIT: Record<StatusIsi, { teks: string; ikon: string; label: string; Ikon: typeof CircleCheck }> = {
-  sudah: { teks: 'bg-emerald-50 text-emerald-700', ikon: 'bg-emerald-100 text-emerald-700', label: 'Sudah', Ikon: CircleCheck },
-  belum: { teks: 'bg-amber-100 text-amber-900', ikon: 'bg-amber-100 text-amber-800', label: 'Belum', Ikon: Clock },
+  sudah: { teks: 'bg-emerald-50 text-emerald-800', ikon: 'bg-emerald-100 text-emerald-800', label: 'Sudah', Ikon: CircleCheck },
+  belum: { teks: 'bg-amber-100 text-amber-900', ikon: 'bg-amber-100 text-amber-900', label: 'Belum', Ikon: Clock },
   terlewat: { teks: 'bg-error-container text-on-error-container', ikon: 'bg-error-container text-error', label: 'Terlewat', Ikon: TriangleAlert },
   nanti: { teks: 'bg-surface-container-high text-on-surface-variant', ikon: 'bg-surface-container-high text-on-surface-variant', label: 'Nanti', Ikon: Clock },
 }
@@ -211,7 +209,7 @@ function KartuUnit({ k, today, ke }: { k: KondisiUnit; today: string; ke?: strin
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-baseline gap-1.5">
             <span className="tabular text-body-lg font-bold text-on-surface">{k.unit.kode || '-'}</span>
-            <span className="truncate text-xs font-semibold uppercase text-on-surface-variant">{tipeLabel(k.tipe, k.unit.cadangan)}</span>
+            <span className="truncate text-xs font-semibold  text-on-surface-variant">{tipeLabel(k.tipe, k.unit.cadangan)}</span>
           </span>
           <span className="flex items-center gap-1 text-body-sm text-on-surface-variant">
             <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
@@ -228,7 +226,7 @@ function KartuUnit({ k, today, ke }: { k: KondisiUnit; today: string; ke?: strin
           {t ? `Terakhir ${formatTanggalIso(t.tanggal)} · ${t.petugas || '-'}` : 'Belum pernah diinspeksi'}
         </span>
         {k.status === 'temuan' && (
-          <span className="flex items-center gap-1 rounded-full bg-[#fde3d8] px-2 py-0.5 text-xs font-semibold text-[#8a2f0b]">
+          <span className="flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
             <TriangleAlert aria-hidden="true" className="size-3" />
             Ada temuan
           </span>

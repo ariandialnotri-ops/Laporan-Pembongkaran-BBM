@@ -11,8 +11,10 @@ import { SectionHeader } from '@/components/bongkaran/section-header'
 import { HentiInfo, kenaNozzle, PilihNozzle, PilihProduk, ringkasNozzle } from '@/components/insiden/henti'
 import { Bagian, Pelapor, PilihChip, PilihRisiko, Tanya } from '@/components/insiden/form-ui'
 import { IkonIlustrasi } from '@/components/ui/ikon-ilustrasi'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
@@ -47,7 +49,7 @@ export function StopPenyaluranMenu() {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className={cn('animate-entrance-1 flex flex-col gap-space-sm p-space-md', r.aktif.length > 0 && 'ring-1 ring-error/40')}>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-tag uppercase text-primary">Status penyaluran sekarang</span>
+          <span className="text-body-sm font-semibold text-primary">Status penyaluran sekarang</span>
           <InfoPop judul="Status penyaluran">
             <p>Ketuk stop penyaluran yang masih berjalan untuk mengisi tindak lanjut dan jam penyaluran kembali.</p>
           </InfoPop>
@@ -59,7 +61,7 @@ export function StopPenyaluranMenu() {
             </Link>
           ))
         ) : (
-          <span className="text-headline-md font-bold text-emerald-700">Semua produk tersalurkan normal</span>
+          <span className="text-headline-md font-bold text-emerald-800">Semua produk tersalurkan normal</span>
         )}
         <div className="grid grid-cols-2 gap-space-sm">
           <Link to="/stop-penyaluran/baru" className={buttonVariants({ size: 'lg' })}>
@@ -75,7 +77,7 @@ export function StopPenyaluranMenu() {
 
       <GlassCard level={2} className="animate-entrance-2 flex flex-col gap-space-sm p-space-md">
         <Field label="Bulan" htmlFor="sp-bulan">
-          <Input id="sp-bulan" type="month" max={todayIso().slice(0, 7)} value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+          <PemilihBulan id="sp-bulan" max={todayIso().slice(0, 7)} value={bulan} onChange={(b) => setBulan(b)} />
         </Field>
         <section aria-label={`Ringkasan ${formatBulanTahun(new Date(`${bulan}-01T00:00:00`))}`} className="grid grid-cols-2 gap-space-sm lg:grid-cols-4">
           {[
@@ -85,7 +87,7 @@ export function StopPenyaluranMenu() {
             ['Rata-rata', r.rataMenit ? labelMenit(r.rataMenit) : '-', 'per kejadian selesai', false],
           ].map(([l, v, sub, buruk]) => (
             <div key={String(l)} className="flex flex-col rounded-md bg-surface-container-low p-space-sm">
-              <span className="text-tag uppercase text-on-surface-variant">{l}</span>
+              <span className="text-body-sm font-semibold text-on-surface-variant">{l}</span>
               <span className={cn('tabular text-body-lg font-bold', buruk ? 'text-error' : 'text-on-surface')}>{v}</span>
               <span className="text-body-sm text-on-surface-variant">{sub}</span>
             </div>
@@ -365,12 +367,14 @@ export function StopPenyaluranBaru() {
 
       <GlassCard level={2} className="flex flex-col gap-space-md p-space-md">
         <Pelapor id="sp-pelapor" value={d.pelapor} onChange={(v) => set({ pelapor: v })} />
-        <ErrorBox text={error} />
-        <Button size="lg" variant="danger" disabled={busy !== null} onClick={() => void kirim()}>
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
+        <Button size="lg" disabled={busy !== null} onClick={() => void kirim()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           Kirim laporan stop penyaluran
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )

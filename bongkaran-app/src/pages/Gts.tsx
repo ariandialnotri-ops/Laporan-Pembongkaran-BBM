@@ -11,6 +11,7 @@ import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { GAYA_STATUS, LegendaStatus } from '@/components/bongkaran/pilih-status'
 import { SectionHeader } from '@/components/bongkaran/section-header'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -61,19 +62,19 @@ const ada = (recs: GtsRecord[], tanggal: string, slot: number, jenis: JenisGts) 
 function InfoJeda({ aktif }: { aktif: JendelaBongkar[] }) {
   if (!aktif.length) return null
   return (
-    <div className="flex items-start gap-space-sm rounded-lg bg-sky-50 p-space-sm text-sky-900 ring-1 ring-inset ring-sky-200">
+    <div className="flex items-start gap-space-sm rounded-lg bg-primary/5 p-space-sm text-on-surface ring-1 ring-inset ring-primary/30">
       <PauseCircle aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
       <span className="flex flex-col text-body-sm">
         <b>Guard tour dijeda: pembongkaran sedang berlangsung</b>
         <span>
-          {aktif.map((x) => `${x.produk} · ${x.nopol || '-'} (mulai ${new Date(x.mulai).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })})`).join('; ')}. Security mengawasi pembongkaran; slot sampling selama pembongkaran tidak dihitung terlewat.
+          {aktif.map((x) => `${x.produk} · ${x.nopol || '-'} (mulai ${new Date(x.mulai).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })})`).join('; ')}. Slot selama pembongkaran tidak dihitung terlewat.
         </span>
       </span>
     </div>
   )
 }
 
-const GAYA_JEDA = { kartu: 'border-sky-200 bg-sky-50', label: 'text-sky-800' }
+const GAYA_JEDA = { kartu: 'border-primary/30 bg-primary/5', label: 'text-primary' }
 
 function KotakSlot({ slot, status, jbt, jbkp, kini }: { slot: number; status: StatusSlot; jbt: boolean; jbkp: boolean; kini?: boolean }) {
   const g = status === 'dijeda' ? GAYA_JEDA : GAYA_STATUS[status]
@@ -118,7 +119,7 @@ export function GtsMenu() {
             <ScanEye className="size-6" />
           </span>
           <div className="flex min-w-0 flex-col">
-            <span className="text-tag uppercase text-on-surface-variant">Slot berjalan · {formatTanggalIso(now.tanggal)}</span>
+            <span className="text-body-sm font-semibold text-on-surface-variant">Slot berjalan · {formatTanggalIso(now.tanggal)}</span>
             <span className="tabular text-headline-md font-bold text-on-surface">{labelSlot(now.slot)}</span>
             <span className="text-body-sm text-on-surface-variant">
               JBT {jbt ? '✓' : 'belum'} · JBKP {jbkp ? '✓' : 'belum'} · minimal 1 transaksi tiap jenis per 2 jam
@@ -152,9 +153,9 @@ export function GtsMenu() {
                 role="radio"
                 aria-checked={on}
                 onClick={() => setTanggal(t)}
-                className={cn('flex w-16 flex-col items-center gap-0.5 rounded-[14px] py-2', on ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-lowest/80 text-on-surface')}
+                className={cn('flex w-16 flex-col items-center gap-0.5 rounded-md py-2', on ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-lowest/80 text-on-surface')}
               >
-                <span className={cn('text-xs uppercase', on ? 'text-on-primary/80' : 'text-on-surface-variant')}>{hariSingkat(d)}</span>
+                <span className={cn('text-xs ', on ? 'text-on-primary/80' : 'text-on-surface-variant')}>{hariSingkat(d)}</span>
                 <span className="tabular text-body-md font-bold">{d.getDate()}</span>
                 <span className={cn('tabular rounded-full px-1.5 text-xs font-bold', GAYA_STATUS[st].ikon)}>
                   {n}/{m || JUMLAH_SLOT}
@@ -347,7 +348,7 @@ export function GtsForm() {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
         <div className="flex flex-col">
-          <span className="text-tag uppercase text-primary">
+          <span className="text-body-sm font-semibold text-primary">
             Sampling penyaluran subsidi · slot {labelSlot(kini.slot)} · Shift {shift}
           </span>
           <span className="text-headline-md font-bold text-on-surface">
@@ -408,7 +409,7 @@ export function GtsForm() {
         ))}
         <span className="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
           <Camera aria-hidden="true" className="size-4 shrink-0" />
-          Ketiga foto otomatis digabung menjadi satu kolase (kiri: EDC & struk, kanan: kendaraan) dengan jam, nama SPBU, jenis, dan nomor polisi. Foto tidak disimpan di aplikasi, hanya dikirim ke WhatsApp.
+          Ketiga foto digabung menjadi satu kolase dan hanya dikirim ke WhatsApp, tidak disimpan.
         </span>
         <div className="grid grid-cols-2 gap-space-sm">
           <Field label="Petugas" htmlFor="gts-petugas">
@@ -418,12 +419,14 @@ export function GtsForm() {
             <Input id="gts-catatan" autoComplete="off" value={catatan} onChange={(e) => setCatatan(e.target.value)} />
           </Field>
         </div>
-        <ErrorBox text={error} />
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
         <Button size="lg" disabled={busy !== null} onClick={() => void kirim()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Save aria-hidden="true" />}
           {busy === 'kirim' ? 'Menyimpan…' : `Simpan & lanjut kirim ke WhatsApp`}
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )
@@ -471,15 +474,15 @@ export function LaporanGts() {
             <span className="tabular block text-numeric-md font-bold text-on-surface">
               {lengkap}/{lewat || 0}
             </span>
-            <span className="text-xs uppercase text-on-surface-variant">Slot lengkap</span>
+            <span className="text-xs  text-on-surface-variant">Slot lengkap</span>
           </div>
           <div className="rounded-md bg-surface-container-low p-space-xs">
             <span className="tabular block text-numeric-md font-bold text-on-surface">{data.filter((r) => r.jenis === 'JBT').length}</span>
-            <span className="text-xs uppercase text-on-surface-variant">Sampling JBT</span>
+            <span className="text-xs  text-on-surface-variant">Sampling JBT</span>
           </div>
           <div className="rounded-md bg-surface-container-low p-space-xs">
             <span className="tabular block text-numeric-md font-bold text-on-surface">{data.filter((r) => r.jenis === 'JBKP').length}</span>
-            <span className="text-xs uppercase text-on-surface-variant">Sampling JBKP</span>
+            <span className="text-xs  text-on-surface-variant">Sampling JBKP</span>
           </div>
         </div>
         <ErrorBox text={error} />

@@ -107,17 +107,16 @@ function KirimLaporan({ st }: { st: ReturnType<typeof useStatusHarian> }) {
   const [buka, setBuka] = useState(false)
   const siapAda = PILIHAN_KIRIM.some((p) => !syaratKirim(st, p.jenis))
   return (
-    <div className="animate-entrance-3 overflow-hidden rounded-lg bg-surface-container-lowest shadow-sm ring-1 ring-outline-variant/40">
+    <div className="animate-entrance-3 glass-2 overflow-hidden rounded-lg">
       <button
         type="button"
         aria-expanded={buka}
         onClick={() => setBuka((b) => !b)}
-        className={cn('flex min-h-16 w-full items-center gap-space-sm p-space-md text-left', siapAda ? 'bg-[#1fa855] text-white' : 'bg-neutral-200 text-neutral-700')}
+        className={cn('flex min-h-16 w-full items-center gap-space-sm p-space-md text-left', siapAda ? 'bg-emerald-700 text-white' : 'text-on-surface-variant')}
       >
         <Send aria-hidden="true" className="size-6 shrink-0" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-body-md font-bold">Kirim laporan ke grup WA</span>
-          <span className={cn('text-body-sm', siapAda ? 'text-white/90' : '')}>Pilih: kualitas harian, water content, atau semua</span>
         </span>
         <ChevronDown aria-hidden="true" className={cn('size-5 shrink-0 transition-transform duration-200', buka && 'rotate-180')} />
       </button>
@@ -129,7 +128,7 @@ function KirimLaporan({ st }: { st: ReturnType<typeof useStatusHarian> }) {
               const Ikon = p.icon
               const isi = (
                 <>
-                  <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-md', alasan ? 'bg-neutral-200 text-neutral-500' : 'bg-[#1fa855]/12 text-[#1a9149]')}>
+                  <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-md', alasan ? 'bg-surface-container-high text-on-surface-variant' : 'bg-emerald-700/12 text-emerald-800')}>
                     {alasan ? <Lock aria-hidden="true" className="size-5" /> : <Ikon aria-hidden="true" className="size-5" />}
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col">

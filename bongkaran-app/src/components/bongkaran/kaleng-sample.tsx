@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CirclePlus, Clock, Cylinder, Eye, Info, TriangleAlert } from 'lucide-react'
+import { ChevronDown, ChevronRight, CircleCheck, CircleDashed, CirclePlus, Clock, Cylinder, Eye, CircleHelp, TriangleAlert } from 'lucide-react'
 import { KalengDetail } from '@/components/bongkaran/kaleng-detail'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Pill } from '@/components/ui/pill'
@@ -56,7 +56,7 @@ export function KalengSample() {
               Kaleng Sample
             </h2>
             <span className="text-body-sm text-on-surface-variant">
-              Density std. 15 °C sample mobil tangki (diuji saat bongkar) dari 3 bongkaran terakhir tiap produk, dibanding Density std. 15 °C depot (toleransi ±<span className="tabular">{tol}</span>).
+              3 bongkaran terakhir tiap produk dibanding depot (±<span className="tabular">{tol}</span>).
             </span>
           </div>
           <button
@@ -65,7 +65,7 @@ export function KalengSample() {
             aria-label="Ketentuan kaleng sample"
             className="glass-1 flex size-11 shrink-0 items-center justify-center rounded-full text-primary transition-transform active:scale-95"
           >
-            <Info aria-hidden="true" className="size-5" />
+            <CircleHelp aria-hidden="true" className="size-5" />
           </button>
         </div>
         <dl className="grid grid-cols-2 gap-space-xs border-t border-outline-variant/40 pt-space-sm lg:grid-cols-4">
@@ -122,7 +122,7 @@ export function KalengSample() {
                 {latest ? (
                   <span className="flex gap-space-md">
                     <span className="flex flex-col md:items-end">
-                      <span className="text-tag uppercase text-on-surface-variant">Density std. 15 °C terkini</span>
+                      <span className="text-body-sm font-semibold text-on-surface-variant">Density std. 15 °C terkini</span>
                       {latest.menunggu ? (
                         <span className="text-body-sm font-semibold text-on-secondary-fixed-variant">Density std. 15 °C belum ada</span>
                       ) : (
@@ -133,7 +133,7 @@ export function KalengSample() {
                       )}
                     </span>
                     <span className="flex flex-col md:items-end">
-                      <span className="text-tag uppercase text-on-surface-variant">Bongkar terakhir</span>
+                      <span className="text-body-sm font-semibold text-on-surface-variant">Bongkar terakhir</span>
                       <span className="tabular text-body-sm text-on-surface">{formatTanggalIso(latest.tanggal)}</span>
                     </span>
                   </span>
@@ -157,15 +157,15 @@ export function KalengSample() {
                     <Cylinder aria-hidden="true" className="size-6 text-on-surface-variant" />
                     <span className="text-body-md font-semibold text-on-surface">Belum ada kaleng sample {d.produk}</span>
                     <span className="max-w-sm text-body-sm text-on-surface-variant">
-                      Kaleng tersimpan saat bongkaran {d.produk} selesai.
+                      Terisi saat bongkaran {d.produk} selesai.
                       {d.nextPlan ? ` Plan kirim berikutnya ${formatTanggalIso(d.nextPlan)}.` : ''}
                     </span>
                   </div>
                 ) : (
                   <>
                     <div className="flex flex-wrap items-baseline justify-between gap-x-space-sm gap-y-0.5">
-                      <span className="text-tag uppercase text-on-surface-variant">Kiri terbaru, kanan terlama</span>
-                      <span className={cn('text-body-sm', d.cans.length < 3 ? 'font-semibold text-amber-700' : 'text-on-surface-variant')}>
+                      <span className="text-body-sm font-semibold text-on-surface-variant">Kiri terbaru, kanan terlama</span>
+                      <span className={cn('text-body-sm', d.cans.length < 3 ? 'font-semibold text-amber-900' : 'text-on-surface-variant')}>
                         {d.cans.length < 3 ? `${d.cans.length} kaleng terisi, ${3 - d.cans.length} slot kosong` : 'Retensi 3 bongkaran terakhir'}
                       </span>
                     </div>
@@ -209,7 +209,7 @@ function Ringkas({ label, value, tone }: { label: string; value: string; tone?: 
     <div
       className={cn(
         'flex flex-col rounded-md px-space-sm py-space-xs',
-        tone === 'ok' ? 'bg-tertiary-fixed/40' : tone === 'bad' ? 'bg-error-container/60' : tone === 'wait' ? 'bg-secondary-fixed/40' : 'bg-surface-container-low/80',
+        tone === 'ok' ? 'bg-emerald-50' : tone === 'bad' ? 'bg-error-container/60' : tone === 'wait' ? 'bg-amber-50' : 'bg-surface-container-low/80',
       )}
     >
       <dt className="text-body-sm text-on-surface-variant">{label}</dt>
@@ -273,10 +273,10 @@ function KalengCard({ k, slot, onOpen }: { k: Kaleng; slot: number; onOpen: () =
       )}
     >
       {terbaru && (
-        <span className={cn('absolute -top-2.5 left-space-sm rounded-full px-2 py-0.5 text-tag uppercase text-white', bad ? 'bg-error' : 'bg-on-surface')}>Kaleng 1, terbaru</span>
+        <span className={cn('absolute -top-2.5 left-space-sm rounded-full px-2 py-0.5 text-body-sm font-semibold text-white', bad ? 'bg-error' : 'bg-on-surface')}>Kaleng 1, terbaru</span>
       )}
       {terbaru && k.segelOk && (
-        <span className="absolute -top-2.5 right-space-sm rounded-full border border-tertiary/30 bg-tertiary-fixed px-2 py-0.5 text-tag uppercase text-on-tertiary-fixed-variant">Segel sesuai</span>
+        <span className="absolute -top-2.5 right-space-sm rounded-full border border-tertiary/30 bg-tertiary-fixed px-2 py-0.5 text-body-sm font-semibold text-on-tertiary-fixed-variant">Segel sesuai</span>
       )}
       <span className="flex items-start gap-space-sm">
         <Can label={`K${slot + 1}`} produk={k.produk} besar={terbaru} />
@@ -320,7 +320,7 @@ function Baris({ label, value, tone }: { label: string; value: string; tone?: 'b
   return (
     <div className="flex items-baseline justify-between gap-2">
       <dt className="shrink-0 text-on-surface-variant">{label}</dt>
-      <dd className={cn('tabular truncate text-right', tone === 'bad' ? 'font-semibold text-error' : tone === 'wait' ? 'text-amber-700' : 'text-on-surface')}>{value}</dd>
+      <dd className={cn('tabular truncate text-right', tone === 'bad' ? 'font-semibold text-error' : tone === 'wait' ? 'text-amber-900' : 'text-on-surface')}>{value}</dd>
     </div>
   )
 }

@@ -100,7 +100,7 @@ export function MenuOperation() {
     .filter((i) => i.path !== '/stok')
     .map(
       (i): ItemMenu =>
-        i.path === '/ops' ? { ...i, status: !ops ? 'Memuat…' : opsBelum ? `${opsBelum} dari ${opsHarian.length} form belum hari ini` : 'Semua form hari ini terisi', badge: opsBelum } : i,
+        i.path === '/ops' ? { ...i, status: !ops ? 'Memuat…' : opsBelum ? `${opsBelum} dari ${opsHarian.length} form belum` : 'Semua form terisi', badge: opsBelum } : i,
     )
 
   return (
@@ -111,8 +111,8 @@ export function MenuOperation() {
         <Link
           to={stok.missing ? `/stok/${stok.key.tanggal}/${stok.key.shift}` : '/stok'}
           className={cn(
-            'animate-entrance-1 flex min-h-16 items-center gap-space-sm rounded-lg p-space-sm transition-transform active:scale-[0.99]',
-            stok.missing ? 'border border-amber-300 bg-amber-50' : 'glass-1',
+            'animate-entrance-1 flex min-h-16 items-center gap-space-sm rounded-lg p-space-sm pr-space-md transition-transform active:scale-[0.99]',
+            stok.missing ? 'border border-amber-300 bg-amber-50 shadow-[7px_9px_22px_rgba(126,108,82,0.17)]' : 'glass-2',
           )}
         >
           <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', stok.missing ? 'bg-amber-400 text-amber-950' : 'bg-primary-fixed text-primary')}>
@@ -120,9 +120,7 @@ export function MenuOperation() {
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className={cn('text-body-md font-bold', stok.missing ? 'text-amber-950' : 'text-on-surface')}>{stok.missing ? `Isi stok awal ${shiftNama}` : `Stok awal ${shiftNama} terisi`}</span>
-            <span className={cn('text-body-sm', stok.missing ? 'text-amber-900' : 'text-on-surface-variant')}>
-              {stok.missing ? 'Wajib sebelum input bongkaran dan kualitas harian.' : 'Pengeluaran dispenser dihitung dari totalizer.'}
-            </span>
+            {stok.missing && <span className="text-body-sm text-amber-900">Wajib sebelum bongkaran dan kualitas harian.</span>}
           </span>
           <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
         </Link>
@@ -208,13 +206,13 @@ function Daftar({ items, terbuka = {} }: { items: { path: string; icon: ItemMenu
         return (
           <div key={r.path} className="flex items-center pr-space-md">
             <Link to={r.path} className="flex min-h-16 min-w-0 flex-1 items-center gap-space-sm py-space-sm pl-space-md pr-space-sm active:bg-surface-container-low">
-              <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-surface-container-low text-on-surface-variant">
+              <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
                 <Icon className="size-5" strokeWidth={1.7} />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-body-md font-semibold text-on-surface">{r.title}</span>
                 {terbuka[r.path] ? (
-                  <span className="flex items-center gap-1 text-body-sm font-semibold text-amber-800">
+                  <span className="flex items-center gap-1 text-body-sm font-semibold text-amber-900">
                     <BellDot aria-hidden="true" className="size-4 shrink-0" />
                     {terbuka[r.path]}
                   </span>

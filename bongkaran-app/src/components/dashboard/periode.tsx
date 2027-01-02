@@ -1,23 +1,18 @@
-import { useState } from 'react'
-import { Check, ChevronDown, Funnel } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Sheet } from '@/components/ui/sheet'
+import { PemilihPeriode } from '@/components/bongkaran/pemilih-periode'
 import { addDays, formatTanggalIso, todayIso } from '@/lib/date'
 import type { Periode } from '@/lib/kpi'
-import { cn } from '@/lib/utils'
 
 export type PresetPeriode = '7h' | '30h' | 'bulan' | 'bulanLalu' | '3bulan' | 'custom'
 export interface PeriodeDashboard extends Periode {
   preset: PresetPeriode
 }
 
-const PRESET: { key: Exclude<PresetPeriode, 'custom'>; label: string }[] = [
-  { key: '7h', label: '7 hari terakhir' },
-  { key: '30h', label: '30 hari terakhir' },
-  { key: 'bulan', label: 'Bulan ini' },
+const PRESET: { key: Exclude<PresetPeriode, 'custom'>; label: string; pendek?: string }[] = [
+  { key: '7h', label: '7 hari terakhir', pendek: '7H' },
+  { key: '30h', label: '30 hari terakhir', pendek: '30H' },
+  { key: 'bulan', label: 'Bulan ini', pendek: 'Bulan' },
   { key: 'bulanLalu', label: 'Bulan lalu' },
-  { key: '3bulan', label: '3 bulan terakhir' },
+  { key: '3bulan', label: '3 bulan terakhir', pendek: '3B' },
 ]
 
 export function periodeDari(preset: Exclude<PresetPeriode, 'custom'>, now = new Date()): PeriodeDashboard {
@@ -35,94 +30,19 @@ export function periodeDari(preset: Exclude<PresetPeriode, 'custom'>, now = new 
 
 export const labelPeriode = (p: PeriodeDashboard) => (p.preset === 'custom' ? `${formatTanggalIso(p.dari)} – ${formatTanggalIso(p.sampai)}` : (PRESET.find((x) => x.key === p.preset)?.label ?? ''))
 
-/** Rentang ringkas: "1 – 23 Okt 2026" bila sebulan, tahun ditulis sekali bila sama. */
-const rentangRingkas = (p: Periode) => {
-  const a = formatTanggalIso(p.dari).split(' ')
-  const b = formatTanggalIso(p.sampai).split(' ')
-  if (a[2] !== b[2]) return `${a.join(' ')} – ${b.join(' ')}`
-  return a[1] === b[1] ? `${a[0]} – ${b.join(' ')}` : `${a[0]} ${a[1]} – ${b.join(' ')}`
-}
-
-/** Tombol "Filter Tanggal" (ikon corong) periode tarikan dashboard + bottom sheet pilihan & rentang bebas. */
+/** Filter tanggal dashboard (bentuk yang sama dengan arsip & laporan). */
 export function PilihPeriode({ value, onChange, className }: { value: PeriodeDashboard; onChange: (p: PeriodeDashboard) => void; className?: string }) {
-  const [buka, setBuka] = useState(false)
-  const [dari, setDari] = useState(value.dari)
-  const [sampai, setSampai] = useState(value.sampai)
-  const hari = todayIso()
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setDari(value.dari)
-          setSampai(value.sampai)
-          setBuka(true)
-        }}
-        aria-label={`Filter tanggal: ${labelPeriode(value)}, ${rentangRingkas(value)}. Ubah periode`}
-        aria-expanded={buka}
-        className={cn(
-          'group flex min-h-12 items-center gap-space-sm rounded-xl bg-surface-container-lowest py-1.5 shadow-sm pl-1.5 pr-space-sm text-left ring-1 ring-inset ring-outline-variant/50 transition-colors hover:bg-primary/5 active:scale-[0.98]',
-          className,
-        )}
-      >
-        <span aria-hidden="true" className="relative flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary shadow-sm transition-transform duration-200 group-hover:scale-105 group-active:scale-90">
-          <Funnel className="size-4" />
-          {/* Titik: periode bukan bawaan (bulan ini). */}
-          {value.preset !== 'bulan' && <span className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-amber-400 ring-2 ring-surface-container-lowest" />}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-xs font-semibold text-on-surface-variant">Filter Tanggal</span>
-          <span className="truncate text-body-sm font-bold text-on-surface">
-            {labelPeriode(value)}
-            {value.preset !== 'custom' && <span className="tabular font-medium text-on-surface-variant"> · {rentangRingkas(value)}</span>}
-          </span>
-        </span>
-        <ChevronDown aria-hidden="true" className={cn('size-5 shrink-0 text-on-surface-variant transition-transform duration-200', buka && 'rotate-180')} />
-      </button>
-      <Sheet open={buka} onOpenChange={setBuka} title="Filter Tanggal" description="Data grafik & KPI ditarik untuk periode ini">
-        <div className="flex flex-col gap-space-sm pb-space-md">
-          <div className="flex flex-col divide-y divide-outline-variant/40 rounded-lg bg-surface-container-low">
-            {PRESET.map((p) => {
-              const on = value.preset === p.key
-              const r = periodeDari(p.key)
-              return (
-                <button
-                  key={p.key}
-                  type="button"
-                  onClick={() => {
-                    onChange(r)
-                    setBuka(false)
-                  }}
-                  className="flex min-h-14 items-center gap-space-sm px-space-md text-left"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className={cn('text-body-md font-semibold', on ? 'text-primary' : 'text-on-surface')}>{p.label}</span>
-                    <span className="tabular text-xs text-on-surface-variant">
-                      {formatTanggalIso(r.dari)} – {formatTanggalIso(r.sampai)}
-                    </span>
-                  </span>
-                  {on && <Check aria-hidden="true" className="size-5 text-primary" />}
-                </button>
-              )
-            })}
-          </div>
-          <span className="px-space-xs text-body-sm font-semibold text-on-surface-variant">Pilih tanggal sendiri</span>
-          <div className="grid grid-cols-2 gap-space-sm">
-            <Input type="date" aria-label="Dari tanggal" max={sampai || hari} value={dari} onChange={(e) => e.target.value && setDari(e.target.value)} />
-            <Input type="date" aria-label="Sampai tanggal" min={dari} max={hari} value={sampai} onChange={(e) => e.target.value && setSampai(e.target.value)} />
-          </div>
-          <Button
-            disabled={!dari || !sampai || dari > sampai}
-            onClick={() => {
-              onChange({ preset: 'custom', dari, sampai })
-              setBuka(false)
-            }}
-          >
-            Terapkan rentang
-          </Button>
-        </div>
-      </Sheet>
-    </>
+    <PemilihPeriode
+      dipilih={value.preset === 'custom' ? null : value.preset}
+      dari={value.dari}
+      sampai={value.sampai}
+      maks={todayIso()}
+      opsi={PRESET.map((p) => ({ key: p.key, label: p.label, pendek: p.pendek, dari: periodeDari(p.key).dari, sampai: periodeDari(p.key).sampai }))}
+      onPilih={(k) => onChange(periodeDari(k))}
+      onRentang={(dari, sampai) => onChange({ preset: 'custom', dari, sampai })}
+      className={className}
+    />
   )
 }
 

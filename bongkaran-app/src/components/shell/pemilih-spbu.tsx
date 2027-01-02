@@ -15,7 +15,7 @@ export function PemilihSpbu() {
   const [buka, setBuka] = useState(false)
   const [cari, setCari] = useState('')
   const nama = app.settings.namaSpbu || app.spbu?.nama || 'SPBU'
-  if (!app.isAdmin) return <span className="truncate text-tag uppercase text-primary">{nama}</span>
+  if (!app.isAdmin) return <span className="truncate text-body-sm font-semibold text-primary">{nama}</span>
 
   const q = cari.trim().toLowerCase()
   const daftar = app.spbuList.filter((s) => !q || s.nama.toLowerCase().includes(q) || (s.kode ?? '').toLowerCase().includes(q))
@@ -25,7 +25,7 @@ export function PemilihSpbu() {
         type="button"
         onClick={() => (setCari(''), setBuka(true))}
         aria-label={`SPBU aktif: ${nama}. Ganti SPBU`}
-        className="flex min-w-0 items-center gap-0.5 text-left text-tag uppercase text-primary"
+        className="flex min-w-0 items-center gap-0.5 text-left text-body-sm font-semibold text-primary"
       >
         <span className="truncate">{nama}</span>
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />

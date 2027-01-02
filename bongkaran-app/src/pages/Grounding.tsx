@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Check, Plus, Send, Trash2, Zap } from 'lucide-react'
+import { Check, Plus, Send, Trash2 } from 'lucide-react'
 import { RecordTable } from '@/components/bongkaran/record-table'
 import { Field } from '@/components/bongkaran/form-bits'
 import { FotoWajib, type FotoLokal } from '@/components/bongkaran/foto-lokal'
@@ -25,8 +25,9 @@ import type { Photo } from '@/lib/sop'
 import { useKeTerkirim } from '@/lib/terkirim'
 import { useCatatan } from '@/lib/use-catatan'
 import { usePhotoSrc } from '@/lib/use-photo-src'
+import { kelasPilihan } from '@/lib/gaya-pilihan'
 import { cn } from '@/lib/utils'
-import { InfoPop } from '@/components/ui/info-pop'
+import { InfoPop, InfoHalaman } from '@/components/ui/info-pop'
 
 type GroundingRecord = Catatan<GroundingData>
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -48,22 +49,14 @@ export function GroundingMenu() {
   const terakhir = urut[0]
   const berikut = terakhir ? tambahBulan(terakhir.tanggal, SELANG_BULAN) : null
   const lewat = !!berikut && berikut <= todayIso()
-  const titik = titikGrounding(app.settings, tangkiOps())
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <div className="flex items-start gap-space-sm">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-md bg-amber-500 text-white shadow-sm">
-            <Zap className="size-5" />
-          </span>
-          <div className="flex min-w-0 flex-col">
-            <span className="text-tag uppercase text-primary">HSSE · Proteksi listrik statis & petir</span>
-            <span className="text-headline-md font-bold text-on-surface">Pengukuran Grounding SPBU</span>
-            <span className="text-body-sm text-on-surface-variant">
-              Pilih area pengukuran dari {titik.length} titik data SPBU (tangki pendam, dispenser, panel, penangkal petir, fasilitas, area) atau tambah area sendiri. Batas tahanan ≤ {BATAS_OHM} Ω, ukur ulang tiap {SELANG_BULAN} bulan.
-            </span>
-          </div>
-        </div>
+        <InfoHalaman judul="Pengukuran grounding">
+          <p>
+            Batas tahanan ≤ {BATAS_OHM} Ω, ukur ulang tiap {SELANG_BULAN} bulan.
+          </p>
+        </InfoHalaman>
         {recs !== null && (
           <div className={cn('rounded-md p-space-sm text-body-sm', !terakhir || lewat ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900')}>
             {!terakhir ? 'Belum ada pengukuran tercatat.' : `Terakhir ${formatTanggalIso(terakhir.tanggal)} · ukur ulang ${lewat ? 'sudah jatuh tempo' : `paling lambat ${formatTanggalIso(berikut!)}`}.`}
@@ -227,7 +220,7 @@ export function GroundingForm() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <span className="text-tag uppercase text-primary">Pengukuran grounding · {formatTanggalIso(tanggal)}</span>
+        <span className="text-body-sm font-semibold text-primary">Pengukuran grounding · {formatTanggalIso(tanggal)}</span>
         <div className="grid grid-cols-3 gap-space-xs text-center">
           {[
             ['Diukur', `${ringkas.diukur}/${pilih.length}`, false],
@@ -236,7 +229,7 @@ export function GroundingForm() {
           ].map(([k, v, buruk]) => (
             <div key={String(k)} className={cn('rounded-md p-space-xs', buruk ? 'bg-error-container text-on-error-container' : 'bg-surface-container-low')}>
               <span className="tabular block text-headline-md font-bold">{v}</span>
-              <span className="text-xs uppercase">{k}</span>
+              <span className="text-xs ">{k}</span>
             </div>
           ))}
         </div>
@@ -245,16 +238,16 @@ export function GroundingForm() {
 
       <fieldset disabled={!boleh || busy !== null} className="flex min-w-0 flex-col gap-space-md">
         <GlassCard level={2} className="grid grid-cols-2 gap-space-sm p-space-md">
-          <Field label="Alat ukur (earth tester)" htmlFor="gr-alat">
+          <Field label="Alat ukur" htmlFor="gr-alat">
             <Input id="gr-alat" autoComplete="off" placeholder="Mis. Kyoritsu 4105A" value={d.alat} onChange={(e) => ubah({ alat: e.target.value })} />
           </Field>
-          <Field label="Batas maksimum (Ω)" htmlFor="gr-batas">
+          <Field label="Batas (Ω)" htmlFor="gr-batas">
             <Input id="gr-batas" numeric inputMode="decimal" value={String(d.batasOhm)} onChange={(e) => ubah({ batasOhm: nilaiOhm(e.target.value) ?? BATAS_OHM })} />
           </Field>
           <Field label="Petugas" htmlFor="gr-petugas">
             <Input id="gr-petugas" value={d.petugas} onChange={(e) => ubah({ petugas: e.target.value })} />
           </Field>
-          <Field label="Pelaksana / vendor (opsional)" htmlFor="gr-pelaksana">
+          <Field label="Vendor (opsional)" htmlFor="gr-pelaksana">
             <Input id="gr-pelaksana" value={d.pelaksana} onChange={(e) => ubah({ pelaksana: e.target.value })} />
           </Field>
         </GlassCard>
@@ -277,7 +270,7 @@ export function GroundingForm() {
               return (
                 <div key={k} className="flex flex-col gap-space-xs">
                   <div className="flex items-center justify-between gap-space-sm">
-                    <span className="text-tag uppercase text-on-surface-variant">{k}</span>
+                    <span className="text-body-sm font-semibold text-on-surface-variant">{k}</span>
                     <button type="button" className="text-body-sm font-semibold text-primary" onClick={() => togglePilih(ids, !semuaPilih)}>
                       {semuaPilih ? 'Batalkan semua' : 'Pilih semua'}
                     </button>
@@ -293,7 +286,7 @@ export function GroundingForm() {
                             type="button"
                             aria-pressed={on}
                             onClick={() => togglePilih([t.id], !on)}
-                            className={cn('flex min-h-10 items-center gap-1 rounded-full border px-space-sm text-body-sm font-semibold transition-colors', on ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface-container-lowest text-on-surface')}
+                            className={kelasPilihan(on)}
                           >
                             {on && <Check aria-hidden="true" className="size-4" />}
                             {t.area}
@@ -305,7 +298,7 @@ export function GroundingForm() {
               )
             })}
             <div className="flex flex-col gap-space-xs rounded-md bg-surface-container-low p-space-sm">
-              <span className="text-tag uppercase text-primary">Tambah area</span>
+              <span className="text-body-sm font-semibold text-primary">Tambah area</span>
               <div className="grid grid-cols-2 gap-space-xs">
                 <Field label="Nama area" htmlFor="gr-area-baru" className="col-span-2">
                   <Input id="gr-area-baru" autoComplete="off" placeholder="Mis. Tiang lampu area parkir" value={areaBaru} onChange={(e) => (setError(null), setAreaBaru(e.target.value))} />
@@ -329,7 +322,7 @@ export function GroundingForm() {
 
         {!semua.length && (
           <GlassCard level={1} className="p-space-md text-center text-body-sm text-on-surface-variant">
-            Belum ada area dipilih. Pilih area pengukuran di atas untuk mengisi hasil ukur.
+            Pilih area pengukuran di atas untuk mengisi hasil ukur.
           </GlassCard>
         )}
         {kelompok.filter((k) => semua.some((t) => t.kelompok === k)).map((k) => (

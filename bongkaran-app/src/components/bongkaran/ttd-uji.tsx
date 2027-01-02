@@ -15,12 +15,12 @@ export function TtdUjiFields({ value, onChange, petugas, disabled, idPrefix }: {
   return (
     <div className="flex flex-col gap-space-sm rounded-lg bg-surface-container-low p-space-sm">
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-tag uppercase text-on-surface-variant">
+        <span className="flex items-center gap-1.5 text-body-sm font-semibold text-on-surface-variant">
           <ShieldCheck aria-hidden="true" className="size-4" />
           Tanda tangan BA (wajib)
         </span>
         <span className="ml-auto" />
-        {lengkap ? <Pill tone="success">Lengkap</Pill> : <Pill tone="error">Belum</Pill>}
+        {lengkap ? <Pill tone="success">Lengkap</Pill> : <Pill tone="warning">Belum</Pill>}
         <InfoPop judul="Tanda tangan BA">
           <p>Security menyaksikan BBM pump test dituang kembali ke tangki, lalu tanda tangan di sini.</p>
           <p>Tanda tangan petugas dan security tercetak di Berita Acara.</p>

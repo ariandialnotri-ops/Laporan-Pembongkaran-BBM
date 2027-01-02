@@ -50,13 +50,13 @@ export function UnitCard({
             {jenisLengkap(u)}, {u.kapasitasKg || '-'} kg, {u.lokasi || 'lokasi belum diatur'}
           </span>
           {exp && (
-            <span className={cn('tabular text-body-sm font-semibold', exp === 'lewat' ? 'text-error' : exp === 'segera' ? 'text-amber-700' : 'text-on-surface-variant')}>
+            <span className={cn('tabular text-body-sm font-semibold', exp === 'lewat' ? 'text-error' : exp === 'segera' ? 'text-amber-900' : 'text-on-surface-variant')}>
               Isi ulang {formatTanggalIso(u.kedaluwarsa)}
               {exp === 'lewat' ? ' (sudah lewat)' : exp === 'segera' ? ' (kurang dari 30 hari)' : ''}
             </span>
           )}
           {inst && inst !== 'ok' && (
-            <span className={cn('tabular text-body-sm font-semibold', inst === 'lewat' ? 'text-error' : 'text-amber-700')}>
+            <span className={cn('tabular text-body-sm font-semibold', inst === 'lewat' ? 'text-error' : 'text-amber-900')}>
               {inst === 'belum'
                 ? 'Pemeriksaan instansi berwenang belum dicatat'
                 : `Uji instansi berlaku s/d ${formatTanggalIso(berlakuInstansi(u.periksaInstansi))}${inst === 'lewat' ? ' (sudah lewat, maks. 12 bulan)' : ' (kurang dari 30 hari)'}`}

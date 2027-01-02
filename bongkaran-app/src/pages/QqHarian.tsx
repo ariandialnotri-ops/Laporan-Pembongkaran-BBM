@@ -142,7 +142,7 @@ export function QqHarian() {
       <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
         <span className="text-body-md font-bold text-on-surface">Uji kualitas harian {formatTanggalIso(tanggal)}</span>
         <span className="text-body-sm text-on-surface-variant">
-          Uji kualitas harian diisi sekali sehari pada hari yang sama, shift 1, paling lambat pukul {BATAS_HARIAN}.{existing?.data.selesaiAt ? ` Uji tanggal ini selesai pukul ${existing.data.jam}.` : ''}
+          Diisi pada hari yang sama, shift 1, paling lambat pukul {BATAS_HARIAN}.{existing?.data.selesaiAt ? ` Uji tanggal ini selesai pukul ${existing.data.jam}.` : ''}
         </span>
         <Link to="/laporan/kualitas" className={buttonVariants({ variant: 'glass' })}>
           Lihat arsip kualitas
@@ -430,7 +430,7 @@ export function QqHarian() {
               {nBeres} dari {produk.length} selesai
             </span>
           </div>
-          {telat && <span className="text-body-md font-semibold text-amber-900">Batas {BATAS_HARIAN} sudah lewat. Laporan tetap bisa dikirim dan dicatat terlambat.</span>}
+          {telat && <span className="text-body-md font-semibold text-amber-900">Batas {BATAS_HARIAN} sudah lewat. Kiriman dicatat terlambat.</span>}
           <Tersimpan teks={info} />
           <PilihanKetuk label="Produk" value={aktif} onChange={(v) => (setError(null), setInfo(null), setPilih(v))} opsi={[...produk.map((p) => ({ value: p, label: p, selesai: beres(data.kualitas.find((k) => k.produk === p)) })), { value: AKHIR, label: 'Periksa dan kirim' }]} />
         </GlassCard>

@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Camera, LoaderCircle, Smartphone, X } from 'lucide-react'
+import { Camera, LoaderCircle, X } from 'lucide-react'
 import { Pill } from '@/components/ui/pill'
 import type { Photo } from '@/lib/sop'
 import { cn } from '@/lib/utils'
@@ -73,29 +73,19 @@ export function PhotoSlot({
         </div>
       )}
 
-      {!disabled && !done && (
-        <span className="flex items-center gap-space-xs rounded-md bg-sky-50 px-space-sm py-1.5 text-xs font-medium text-sky-900">
-          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-sky-700 shadow-sm">
-            <Smartphone className="hp-tegak size-4" />
-          </span>
-          Pegang HP tegak (vertikal) dan pastikan objek & angka terbaca jelas.
-        </span>
-      )}
-
       {!disabled && (
         <label
           htmlFor={id}
           className={cn(
-            'inset-field flex cursor-pointer items-center justify-center gap-space-sm rounded-lg border-[1.5px] border-dashed border-outline-variant transition-colors duration-200 hover:border-primary focus-within:ring-2 focus-within:ring-primary/40',
-            done ? 'h-14' : 'h-24 flex-col',
+            'flex min-h-14 cursor-pointer items-center justify-between gap-space-sm rounded-md border-[1.5px] p-space-sm focus-within:ring-2 focus-within:ring-primary',
+            done ? 'border-emerald-300 bg-emerald-50' : 'border-dashed border-outline-variant bg-surface-container-lowest',
             busy && 'pointer-events-none opacity-60',
           )}
         >
-          <span className="flex size-9 items-center justify-center rounded-full bg-surface-container-lowest text-primary shadow-sm">
+          <span className="min-w-0 flex-1 text-body-sm text-on-surface-variant">{done ? `${photos.length} foto tersimpan` : 'Pegang HP tegak. Objek dan angka harus terbaca jelas.'}</span>
+          <span className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full glass-1 px-4 text-body-md font-semibold text-primary">
             {busy ? <LoaderCircle aria-hidden="true" className="size-5 animate-spin" /> : <Camera aria-hidden="true" className="size-5" />}
-          </span>
-          <span className="text-body-sm font-semibold text-on-surface-variant">
-            {busy ? 'Memproses foto…' : done ? 'Tambah foto' : 'Ambil / Unggah Foto'}
+            {busy ? 'Memproses' : done ? 'Tambah' : 'Foto'}
           </span>
           <input
             id={id}

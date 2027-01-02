@@ -122,8 +122,8 @@ Hanya untuk titik/garis produk, ikon produk, chip spesifikasi, bar Rencana vs Re
 | Pertalite | PLT | RON 90 | emerald (hijau) |
 | Pertamax | PMX | RON 92 | sky (biru) |
 | Pertamax Turbo | PMT | RON 98 | red (merah) |
-| Biosolar | SOL | CN 48 | amber (kuning) |
-| Pertamina Dex | DEX | CN 53 | teal |
+| Biosolar | SOL | CN 48 | abu-abu (slate) |
+| Pertamina Dex | DEX | CN 53 | kuning bening |
 
 Warna produk **tidak boleh** dipakai untuk status (sesuai/anomali).
 
@@ -479,6 +479,30 @@ Aturan (pedoman, bukan hukum kaku): **Jakob** pola yang sudah dikenal; **Hick** 
 - Komponen `components/bongkaran/form-ringkas.tsx` (Kelompok, Kolom, PilihanKetuk, DiisiOtomatis, FotoRingkas, Tersimpan, BilahAksi) dan `input-liter.tsx` (titik ribuan otomatis). Teks minimal 14 px, angka ukur 24 px. Tombol utama menyebut isian yang kurang dan membawa ke sana. Peringatan tidak muncul saat angka masih diketik.
 - **Density harian**: satu produk per layar (hanya produk yang dijual), volume 1 L dan nozzle tunggal otomatis, pindah ke produk berikutnya setelah disimpan, lalu "Periksa dan kirim".
 - **Totalizer**: satu tombol untuk semua nozzle yang siap (boleh sebagian). Penjualan > `BATAS_JUAL_NOZZLE_L` (5.000 L per nozzle per shift) wajib diperiksa. Catatan terbaru diambil ulang sebelum menyimpan supaya langkah manual dan digital tidak saling menimpa. PIC tersimpan per nozzle.
+
+### 9.12a-2 Satu gaya untuk semua fitur
+- **Kolom** (`Input`, `Select`, `Textarea`, `InputLiter`): putih, garis 1,5 px, fokus biru. **Label**: 15 px tebal, huruf biasa (tidak ada lagi huruf kapital semua). Teks terkecil 13 px.
+- **Pilihan diketuk**: `kelasPilihan(aktif)` di `lib/gaya-pilihan.ts` (terpilih = garis & teks biru, latar biru muda). Biru pekat hanya untuk tombol utama.
+- **Foto**: `FotoRingkas` (dipakai `FotoWajib`) dan `PhotoSlot`, kotak putus-putus lalu hijau setelah terisi.
+- **Filter tanggal**: `DateFilter` / `PilihPeriode` memakai tombol `PemilihPeriode`; filter bulan memakai `PemilihBulan` (mundur/maju satu ketukan). **Filter data**: `ChipFilter`, sampai 4 pilihan berupa tombol, lebih dari itu satu kolom pilihan.
+- **Tombol kirim** form di `BilahAksi`, menempel di bawah layar.
+- **Warna status**: merah = `error` (masalah nyata), kuning = `amber` (belum / perlu dicek), hijau = `emerald`, biru = `primary`. Keluarga warna lain tidak dipakai.
+- **Grafik** (`components/dashboard/charts.tsx`): batang & garis bergradasi, tumbuh sekali saat muncul (mati bila pengguna memilih kurangi gerak), kartu nilai saat disentuh. Rugi merah, untung biru, selalu dengan tanda minus/plus.
+- **Dashboard Losses**: ringkasan biru tua (total, % DO, dibanding periode lalu), kolom dua arah per hari/pekan atau jumlah berjalan, sebaran tiap bongkaran per produk dengan pita batas, peringkat supir/nopol, tabel lengkap dilipat.
+- **Stock opname**: kemajuan kelengkapan di atas, hanya data yang kurang yang tampil, isian berpasangan bersebelahan, angka bertitik otomatis.
+
+### 9.12a-3 Soft UI gading & kobalt (berlaku untuk semua halaman; mengganti warna & kaca di bagian 4 dan 6)
+
+- **Permukaan**: latar `#efe9e0`, kartu gading timbul (`glass-1` tombol & panel kecil, `glass-2` kartu, `glass-3` sheet & bar bawah), jalur/segmen cekung (`cekung`). Tanpa blur dan tanpa orb.
+- **Warna**: kobalt `#1f4fd8` untuk tombol utama (`kobalt`), navigasi aktif, dan seri grafik tunggal; arang `#2b2f36` untuk teks dan pil saringan aktif. Hijau, kuning, merah hanya untuk status.
+- **Huruf**: Figtree. Tombol berbentuk pil, kartu radius 20 px, kolom isian radius 14 px dengan garis tepi tegas.
+- **Navigasi bawah**: pil mengambang, menu aktif terisi kobalt.
+- **Saringan**: satu baris pil (1H, 7H, 30H, Bulan, Semua + kalender untuk pilihan lain/tanggal sendiri), rentangnya ditulis di bawah pil. Saringan dan pilihan tampilan selalu di atas data: di atas halaman, atau tepat di bawah judul kartu bila hanya untuk kartu itu; tidak pernah di bawah grafik. Gaya: `kelasPil`. Dashboard memakai 7H, 30H, Bulan, 3B.
+- **Teks kartu**: kartu hanya memuat judul, angka, dan status yang berubah. Penjelasan tetap ada di tombol "?"; bantuan halaman (`InfoHalaman`) tampil di header. Halaman tidak mengulang judul header.
+- **Grafik**: EvilCharts (Recharts + Motion, MIT) disalin ke `src/components/evilcharts`, dipakai lewat `grafik-evil.tsx` dan dimuat malas. Perubahan terhadap aslinya ditandai komentar `HERMES`.
+- **KPI**: pie progres dengan nilai di tengah (`capaianKpi`); untuk losses dan waktu, penuh = target tercapai.
+- **Stok BBM**: gauge setengah lingkaran berwarna produk dengan volume liter di tengah dan persen di ujung jarum; tanda batas kritis 20% dan rendah 40% lebih tegas.
+- **Batalkan unduhan**: `eksporStore.batal()`; setiap penyimpanan file wajib didahului `cekBatal()`, dan halaman mengabaikan galatnya lewat `dibatalkan(e)`.
 
 ### 9.12b Verifikasi isian & PIC input
 - `src/lib/verifikasi.ts`: angka di luar batas wajar **ditolak** (suhu 15-45 °C; density 15 °C 0,70-0,79 untuk gasoline, 0,80-0,89 untuk solar/dex; density dokumen depot tidak cocok dengan hitungannya). Angka janggal (di luar toleransi, sama persis dengan uji penerimaan, atau sama persis tiga hari) membuka dialog **Periksa angka ini**: centang sudah diukur ulang + penjelasan. `cekPenjelasan` menolak teks asal-asalan.

@@ -8,7 +8,7 @@ import { InfoHalaman } from '@/components/ui/info-pop'
 import { useApp } from '@/lib/app-state'
 import type { FotoBulan, FotoRingkas } from '@/lib/backend'
 import { formatBulanTahun, formatTanggalIso } from '@/lib/date'
-import { ekspor } from '@/lib/ekspor'
+import { ekspor, dibatalkan, cekBatal, tungguAtauBatal } from '@/lib/ekspor'
 import { cn } from '@/lib/utils'
 
 /** Satu ZIP paling besar ±120 MB agar tetap aman dibuat di memori HP; lebih dari itu dipecah per bagian. */
@@ -126,7 +126,7 @@ export function ArsipFoto() {
   if (!supabase)
     return (
       <GlassCard level={1} className="p-space-md text-body-md text-on-surface-variant">
-        Arsip foto tersedia saat aplikasi terhubung ke server. Pada mode lokal, foto tersimpan di perangkat ini.
+        Arsip foto tersedia saat terhubung ke server.
       </GlassCard>
     )
 
@@ -160,7 +160,7 @@ export function ArsipFoto() {
           await Promise.all(
             Array.from({ length: 4 }, async () => {
               for (let f = antre.shift(); f; f = antre.shift()) {
-                const blob = await app.backend.unduhFoto(f.path)
+                const blob = await tungguAtauBatal(app.backend.unduhFoto(f.path))
                 const seg = f.path.split('/')
                 const nama = seg.slice(1).join('_') || seg[0]
                 if (blob) zip.file(`${infoModul(f.modul).label}/${tanggalWib(f.dibuat)}/${nama}`, blob)
@@ -173,6 +173,7 @@ export function ArsipFoto() {
           if (!Object.keys(zip.files).length) continue
           lapor(90, bagian.length > 1 ? `Menyusun ZIP bagian ${i + 1}/${bagian.length}` : 'Menyusun file ZIP')
           const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' })
+          cekBatal()
           const url = URL.createObjectURL(blob)
           const a = document.createElement('a')
           a.href = url
@@ -190,6 +191,7 @@ export function ArsipFoto() {
       const teks = [berkas > 1 ? `${berkas} file ZIP diunduh (dipecah agar tidak terlalu besar).` : 'File ZIP diunduh.', hilang ? `${angka(hilang)} foto sudah tidak ada di server dan tidak ikut diarsipkan.` : ''].filter(Boolean).join(' ')
       setPesan({ kunci, teks })
     } catch (e) {
+      if (dibatalkan(e)) return
       setPesan({ kunci, teks: `Gagal membuat arsip: ${e instanceof Error ? e.message : String(e)}`, galat: true })
     } finally {
       setProses(null)
@@ -272,7 +274,7 @@ export function ArsipFoto() {
               <div className="flex flex-col border-t border-outline-variant/40">
                 {b.akanDihapus && (
                   <p className="bg-error-container/60 px-space-md py-space-sm text-body-sm text-on-error-container">
-                    Foto bulan ini melewati masa simpan dan akan dihapus pada cut-off tanggal 5. Unduh arsipnya bila masih diperlukan.
+                    Akan dihapus tanggal 5. Unduh bila masih diperlukan.
                   </p>
                 )}
                 <ul className="flex flex-col divide-y divide-outline-variant/40">
@@ -306,7 +308,7 @@ export function ArsipFoto() {
                     {proses === kunciSemua ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}
                     Unduh semua {namaBulan(b.bulan)}
                   </Button>
-                  {b.ukuran > BATAS_ZIP && <span className="text-body-sm text-on-surface-variant">Ukuran besar: ZIP dipecah menjadi beberapa file (±120 MB per file). Izinkan unduhan beberapa file bila browser bertanya.</span>}
+                  {b.ukuran > BATAS_ZIP && <span className="text-body-sm text-on-surface-variant">ZIP dipecah ±120 MB per file. Izinkan unduhan beberapa file bila browser bertanya.</span>}
                   <Pesan kunci={kunciSemua} />
                 </div>
               </div>

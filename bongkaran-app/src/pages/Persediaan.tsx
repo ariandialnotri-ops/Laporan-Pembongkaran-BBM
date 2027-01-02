@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
-import { ekspor } from '@/lib/ekspor'
+import { ekspor, dibatalkan } from '@/lib/ekspor'
 import { useApp } from '@/lib/app-state'
 import type { StokRecord } from '@/lib/daily'
 import { formatTanggalIso, todayIso } from '@/lib/date'
@@ -59,6 +59,7 @@ export function Persediaan() {
         else await ex.exportPersediaanPdf(data, `${name}.pdf`, lapor)
       })
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat laporan: ${e instanceof Error ? e.message : String(e)}`, TriangleAlert)
     } finally {
       setBusy(null)
@@ -67,7 +68,7 @@ export function Persediaan() {
 
   return (
     <div className="flex flex-col gap-space-md">
-      {baru && <BannerTerkirim teks="Stok shift tersimpan. Catatan persediaan di bawah sudah memuat data terbaru." />}
+      {baru && <BannerTerkirim teks="Stok shift tersimpan." />}
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <Field label="Produk" htmlFor="persediaan-produk" hint={tank ? tankName(tank.tankNo) : undefined}>
           <Select value={produk} onValueChange={setProduk}>
@@ -107,7 +108,7 @@ export function Persediaan() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[34rem] text-left text-body-sm">
               <thead className="bg-surface-container-low/80">
-                <tr className="text-tag uppercase text-on-surface-variant">
+                <tr className="text-body-sm font-semibold text-on-surface-variant">
                   <th scope="col" className="px-space-sm py-space-xs font-semibold">Tanggal</th>
                   <th scope="col" className="px-space-xs py-space-xs font-semibold">Shift</th>
                   <th scope="col" className="px-space-xs py-space-xs text-right font-semibold">Stok awal</th>

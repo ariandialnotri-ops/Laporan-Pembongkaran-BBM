@@ -6,6 +6,7 @@ import { useApp } from '@/lib/app-state'
 import { formatTanggalIso, todayIso } from '@/lib/date'
 import { durasiHenti, labelMenit, labelWaktu, ringkasHenti, type HentiPenyaluran } from '@/lib/insiden'
 import type { Dispenser, Nozzle } from '@/lib/sop'
+import { kelasPilihan } from '@/lib/gaya-pilihan'
 import { cn } from '@/lib/utils'
 import { warnaProduk } from '@/lib/warna-produk'
 
@@ -91,7 +92,7 @@ export function PilihProduk({ value, onChange, options }: { value: string[]; onC
             type="button"
             aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== p) : [...value, p])}
-            className={cn('min-h-10 rounded-full border px-space-sm text-body-sm font-semibold transition-colors', on ? 'border-error bg-error text-on-error' : 'border-outline-variant bg-surface-container-lowest text-on-surface')}
+            className={kelasPilihan(on)}
           >
             {p}
           </button>
@@ -108,7 +109,7 @@ export function KartuStopPenyaluran({ className }: { className?: string }) {
   return (
     <GlassCard level={2} className={cn('flex flex-col gap-space-sm p-space-md', r.aktif.length > 0 && 'ring-1 ring-error/40', className)}>
       <div className="flex items-start gap-space-sm">
-        <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-md', r.aktif.length ? 'bg-error-container text-error' : 'bg-emerald-100 text-emerald-700')}>
+        <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-md', r.aktif.length ? 'bg-error-container text-error' : 'bg-emerald-100 text-emerald-800')}>
           {r.aktif.length ? <Ban className="size-5" /> : <CircleCheck className="size-5" />}
         </span>
         <div className="flex min-w-0 flex-1 flex-col">

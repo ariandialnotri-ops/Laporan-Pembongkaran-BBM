@@ -10,6 +10,7 @@ import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { TandaRevisi } from '@/components/ui/tanda-revisi'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -38,7 +39,7 @@ export function WbsMenu() {
             <Megaphone className="size-5" />
           </span>
           <div className="flex min-w-0 flex-col">
-            <span className="text-tag uppercase text-primary">Whistleblowing System</span>
+            <span className="text-body-sm font-semibold text-primary">Whistleblowing System</span>
             <span className="text-headline-md font-bold text-on-surface">Laporkan pelanggaran</span>
             <span className="text-body-sm text-on-surface-variant">Untuk semua petugas SPBU. Laporan bersifat rahasia.</span>
           </div>
@@ -46,7 +47,7 @@ export function WbsMenu() {
         <ul className="flex flex-col gap-space-xs text-body-sm text-on-surface">
           <li className="flex items-start gap-2">
             <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-            Laporan hanya dapat dibaca <b>ABH</b>. Pengawas, kepala shift, dan rekan kerja tidak dapat melihatnya.
+            Hanya dibaca <b>ABH</b>. Pengawas dan rekan kerja tidak dapat melihatnya.
           </li>
           <li className="flex items-start gap-2">
             <EyeOff aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -135,7 +136,7 @@ export function WbsForm() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-xs p-space-md">
-        <span className="text-tag uppercase text-primary">Laporan rahasia · hanya ABH</span>
+        <span className="text-body-sm font-semibold text-primary">Laporan rahasia · hanya ABH</span>
         <span className="text-headline-md font-bold text-on-surface">{k.label}</span>
         <span className="text-body-sm text-on-surface-variant">{k.desc}</span>
       </GlassCard>
@@ -183,12 +184,14 @@ export function WbsForm() {
             <Input id="wbs-kontak" autoComplete="off" placeholder="No. HP / WhatsApp" value={d.kontak} onChange={(e) => set({ kontak: e.target.value })} />
           </Field>
         )}
-        <ErrorBox text={error} />
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
         <Button size="lg" disabled={busy !== null} onClick={() => void kirim()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           {busy === 'kirim' ? 'Mengirim…' : 'Kirim laporan rahasia'}
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )
@@ -330,7 +333,7 @@ export function WbsDetail() {
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <TandaRevisi dari={r} />
         <div className="flex items-start justify-between gap-2">
-          <span className="tabular text-tag uppercase text-primary">{r.id}</span>
+          <span className="tabular text-body-sm font-semibold text-primary">{r.id}</span>
           <Pill tone={statusWbs(r.status).tone}>{statusWbs(r.status).label}</Pill>
         </div>
         <dl className="flex flex-col divide-y divide-outline-variant/40">

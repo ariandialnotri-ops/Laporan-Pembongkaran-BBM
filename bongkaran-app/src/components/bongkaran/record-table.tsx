@@ -6,7 +6,7 @@ import { TandaRevisi } from '@/components/ui/tanda-revisi'
 import { cn } from '@/lib/utils'
 
 /** Sorotan baris: oranye = perlu perhatian (mis. SO/LO belum terbit), biru = data yang baru dikirim. */
-export const BARIS_ORANYE = 'bg-orange-50 shadow-[inset_4px_0_0_#f97316]'
+export const BARIS_ORANYE = 'bg-amber-50 shadow-[inset_4px_0_0_#f59e0b]'
 export const BARIS_BARU = 'bg-primary-fixed/50 shadow-[inset_4px_0_0_var(--primary)]'
 
 export type Col<T> = {
@@ -71,7 +71,7 @@ export function RecordTable<T>({
   return (
     <GlassCard level={1} className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-space-sm border-b border-outline-variant/50 px-space-md py-space-sm">
-        <h2 className={tabelDiHp ? 'text-body-lg font-bold text-on-surface' : 'text-body-md font-bold uppercase tracking-wide text-on-surface'}>{title}</h2>
+        <h2 className={tabelDiHp ? 'text-body-lg font-bold text-on-surface' : 'text-body-md font-bold  text-on-surface'}>{title}</h2>
         <span className="tabular rounded-full border border-primary/30 bg-primary-fixed/60 px-3 py-0.5 text-body-sm font-semibold text-primary">
           {rows.length} dari {total}
         </span>
@@ -128,7 +128,7 @@ export function RecordTable<T>({
             <WadahGeser id={idTabel}>
   <table className="w-full text-left text-body-sm">
                 <thead className={tabelDiHp ? '' : 'bg-surface-container-low/70'}>
-                  <tr className={tabelDiHp ? 'text-body-sm font-bold text-on-surface' : 'text-tag uppercase text-on-surface-variant'}>
+                  <tr className={tabelDiHp ? 'text-body-sm font-bold text-on-surface' : 'text-body-sm font-semibold text-on-surface-variant'}>
                     {tableCols.map((c) => (
                       <th key={c.header} scope="col" className={cn('whitespace-nowrap px-space-sm py-space-sm font-semibold first:pl-space-md', c.align === 'right' && 'text-right', c.sorot && SOROT_TH)}>
                         {c.header}
@@ -190,7 +190,7 @@ export function RecordTable<T>({
             <div className="hidden overflow-x-auto md:block">
   <table className="w-full text-left text-body-sm">
                 <thead className={tabelDiHp ? '' : 'bg-surface-container-low/70'}>
-                  <tr className={tabelDiHp ? 'text-body-sm font-bold text-on-surface' : 'text-tag uppercase text-on-surface-variant'}>
+                  <tr className={tabelDiHp ? 'text-body-sm font-bold text-on-surface' : 'text-body-sm font-semibold text-on-surface-variant'}>
                     {tableCols.map((c) => (
                       <th key={c.header} scope="col" className={cn('whitespace-nowrap px-space-sm py-space-sm font-semibold first:pl-space-md', c.align === 'right' && 'text-right', c.sorot && SOROT_TH)}>
                         {c.header}

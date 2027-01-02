@@ -5,7 +5,7 @@
  *   ke gambar; PDF Berita Acara ditambah lampiran foto evidence.
  */
 import { jsPDF } from 'jspdf'
-import type { Lapor } from '@/lib/ekspor'
+import { cekBatal, type Lapor } from '@/lib/ekspor'
 import { LEGACY_PHOTO_SLOTS, STEPS, type Derived, type Report, type Settings } from '@/lib/sop'
 import { buildBa } from './ba'
 import { paginate, persediaanCells, type PersediaanRow } from './persediaan'
@@ -17,6 +17,7 @@ const BA_SHEET = 'BERITA ACARA PEMBONGKARAN'
 const PERSEDIAAN_SHEET = 'Catatan Persediaan BBM,'
 
 export function downloadBlob(blob: Blob, filename: string) {
+  cekBatal()
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -133,6 +134,7 @@ export async function exportBaJpg(report: Report, x: Derived, settings: Settings
   const canvas = await baRender(report, x, settings)
   lapor(85, 'Menyimpan gambar JPG')
   await jeda()
+  cekBatal()
   const a = document.createElement('a')
   a.href = canvas.toDataURL('image/jpeg', 0.92)
   a.download = filename
@@ -297,6 +299,7 @@ export async function exportBaPdf(report: Report, x: Derived, settings: Settings
   if (photoData) await lampiranFoto(doc, report, photoData, lapor, 62, 92)
   lapor(95, 'Menyimpan file PDF')
   await jeda()
+  cekBatal()
   doc.save(filename)
 }
 
@@ -310,5 +313,6 @@ export async function exportPersediaanPdf(data: PersediaanExport, filename: stri
     if (i) doc.addPage()
     placeCanvas(doc, await drawSheet('persediaan', valuesOf(persediaanCells(pages[i], data.header))), 18)
   }
+  cekBatal()
   doc.save(filename)
 }

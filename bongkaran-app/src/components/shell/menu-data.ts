@@ -79,6 +79,7 @@ export interface ItemMenu {
   ilustrasi?: NamaIlustrasi
   title: string
   desc: string
+  /** Kondisi saat ini, mis. "2 berjalan"; kosong bila tidak ada yang perlu diketahui. */
   status: string
   /** Perlu dikerjakan: badge oranye. */
   badge?: number
@@ -177,7 +178,7 @@ export function useMenu(): GrupMenu[] {
           icon: FlaskConical,
           title: 'Kualitas Harian',
           desc: 'Density harian & water content harian (shift 1, maks. 10:00), kirim gabungan ke grup WA',
-          status: diuji ? 'Density hari ini sudah diuji' : lewat10 ? 'Density terlewat (batas 10:00)' : 'Density belum diuji (batas 10:00)',
+          status: diuji ? 'Sudah diuji hari ini' : lewat10 ? 'Density terlewat (batas 10:00)' : 'Density belum diuji (batas 10:00)',
           badge: diuji ? 0 : 1,
           nada: diuji ? 'ok' : lewat10 ? 'anomali' : 'pengingat',
         },
@@ -187,7 +188,7 @@ export function useMenu(): GrupMenu[] {
           icon: TestTube,
           title: 'Kualitas Pasca Penerimaan',
           desc: 'Wajib setelah setiap penerimaan BBM',
-          status: sample.length ? `${sample.length} penerimaan belum diuji` : 'Semua penerimaan sudah diuji',
+          status: sample.length ? `${sample.length} penerimaan belum diuji` : 'Semua sudah diuji',
           badge: sample.length,
         },
         {
@@ -196,7 +197,7 @@ export function useMenu(): GrupMenu[] {
           icon: Cylinder,
           title: 'Kaleng Sample',
           desc: 'Sample mobil tangki dari hasil pembongkaran, 3 terakhir per produk',
-          status: `${app.reports.filter((r) => r.status === 'selesai').length} bongkaran selesai`,
+          status: '',
         },
         {
           to: '/stop-penyaluran', ilustrasi: 'stop' as const,
@@ -204,7 +205,7 @@ export function useMenu(): GrupMenu[] {
           icon: Ban,
           title: 'Stop Penyaluran',
           desc: 'Lapor penghentian penyaluran produk, jam penyaluran kembali, dashboard lama berhenti',
-          status: hentiAktif.length ? `Berhenti: ${[...new Set(hentiAktif.flatMap((x) => x.h.produk))].join(', ')}` : 'Semua produk tersalurkan normal',
+          status: hentiAktif.length ? `Berhenti: ${[...new Set(hentiAktif.flatMap((x) => x.h.produk))].join(', ')}` : 'Semua tersalurkan',
           badge: hentiAktif.length,
           nada: hentiAktif.length ? 'anomali' : 'ok',
         },
@@ -214,7 +215,7 @@ export function useMenu(): GrupMenu[] {
           icon: Gauge,
           title: 'Totalizer',
           desc: 'Totalisator manual + foto (security) dan digital akhir shift (kepala shift) per nozzle',
-          status: (s.nozzles ?? []).length ? `${(s.nozzles ?? []).length} nozzle · manual & digital akhir shift` : 'Database nozzle belum diisi',
+          status: (s.nozzles ?? []).length ? `${(s.nozzles ?? []).length} nozzle` : 'Database nozzle belum diisi',
           nada: (s.nozzles ?? []).length ? 'ok' : 'pengingat',
         },
         {
@@ -235,7 +236,7 @@ export function useMenu(): GrupMenu[] {
                 icon: Wrench,
                 title: 'Perawatan',
                 desc: 'Kartu perawatan per tangki & peralatan, jadwal & kalender progres',
-                status: 'Format laporan operasional SPBU',
+                status: '',
               },
             ]
           : []),
@@ -247,7 +248,7 @@ export function useMenu(): GrupMenu[] {
                 icon: BrushCleaning,
                 title: 'Housekeeping',
                 desc: 'Kalender progres bulanan; ketuk tanggal untuk mengisi checklist kebersihan per area',
-                status: app.role === 'cs' ? 'Diisi Cleaning Service' : 'Diisi Cleaning Service, diparaf pengawas',
+                status: '',
               },
             ]
           : []),
@@ -266,7 +267,7 @@ export function useMenu(): GrupMenu[] {
           icon: Megaphone,
           title: 'Briefing Pergantian Shift',
           desc: 'Peserta & paraf, materi, foto, checklist operator dan kebersihan; PDF dikirim ke grup WA',
-          status: 'Diisi kepala shift tiap pergantian shift',
+          status: '',
           nada: 'ok',
         },
         {
@@ -275,7 +276,7 @@ export function useMenu(): GrupMenu[] {
           icon: TrendingUp,
           title: app.role === 'abh' ? 'Performance Personil' : 'Performance Saya',
           desc: app.role === 'abh' ? 'Kehadiran, ketepatan waktu, dan input data tiap personil per bulan' : 'Kehadiran, ketepatan waktu, dan input data Anda per bulan',
-          status: app.role === 'abh' ? 'Semua personil' : 'Hanya Anda & ABH',
+          status: '',
           nada: 'ok',
         },
         {
@@ -284,7 +285,7 @@ export function useMenu(): GrupMenu[] {
           icon: ClipboardCheck,
           title: 'Asesmen SOP',
           desc: app.role === 'abh' ? 'Rekap nilai asesmen 25 soal SOP tiap personil per bulan' : '25 soal SOP SPBU sesuai jabatan, sebulan sekali, lulus ≥ 80',
-          status: app.role === 'abh' ? 'Rekap semua personil' : 'Sekali per bulan',
+          status: '',
           nada: 'ok',
         },
         {
@@ -293,7 +294,7 @@ export function useMenu(): GrupMenu[] {
           icon: MessagesSquare,
           title: '360 Feedback',
           desc: app.role === 'abh' ? 'Rekap penilaian anonim antar personil per bulan' : 'Nilai rekan, atasan, dan bawahan secara anonim tiap bulan',
-          status: 'Nama penilai dirahasiakan',
+          status: '',
           nada: 'ok',
         },
         {
@@ -302,7 +303,7 @@ export function useMenu(): GrupMenu[] {
           icon: ScanLine,
           title: 'Absensi Personil',
           desc: 'Absen masuk, istirahat & keluar cukup GPS di area SPBU, dengan peta posisi; rekap bulanan',
-          status: typeof s.absensi?.lat === 'number' ? `Radius ${s.absensi.radius} m dari titik SPBU` : 'Lokasi absensi belum diatur',
+          status: typeof s.absensi?.lat === 'number' ? '' : 'Lokasi absensi belum diatur',
           nada: typeof s.absensi?.lat === 'number' ? 'ok' : 'pengingat',
         },
       ],
@@ -329,7 +330,7 @@ export function useMenu(): GrupMenu[] {
           icon: TrendingDown,
           title: 'Dashboard Losses',
           desc: 'Transport loss & discharge loss bongkaran, ranking loss tertinggi per supir dan nopol MT',
-          status: lossBulan ? `${lossBulan} bongkaran loss bulan ini` : 'Ranking supir & nopol MT',
+          status: lossBulan ? `${lossBulan} bongkaran loss bulan ini` : '',
           nada: lossBulan ? 'pengingat' : 'ok',
         },
       ],
@@ -347,7 +348,7 @@ export function useMenu(): GrupMenu[] {
           icon: FireExtinguisher,
           title: 'Inspeksi APAR & APAB',
           desc: 'Pindai QR di unit, checklist & foto',
-          status: !unitApar ? 'Data utama unit belum diisi' : aparBelum ? `${aparBelum} dari ${unitApar} unit belum bulan ini` : 'Semua unit sudah bulan ini',
+          status: !unitApar ? 'Data utama unit belum diisi' : aparBelum ? `${aparBelum} dari ${unitApar} unit belum` : 'Semua unit lengkap',
           badge: aparBelum,
           nada: !unitApar || aparBelum ? 'pengingat' : 'ok',
         },
@@ -367,7 +368,7 @@ export function useMenu(): GrupMenu[] {
           icon: UserRoundCheck,
           title: 'Temuan & PIC',
           desc: 'Temuan pengawas dan ABH, PIC tindak lanjut, dan verifikasinya',
-          status: app.role === 'abh' || app.role === 'pengawas' ? 'Kirim temuan ke satu, beberapa, atau seluruh personil' : 'Temuan yang ditugaskan kepada Anda',
+          status: '',
           nada: 'ok',
         },
         {
@@ -376,7 +377,7 @@ export function useMenu(): GrupMenu[] {
           icon: Zap,
           title: 'Pengukuran Grounding',
           desc: 'Tahanan pentanahan tangki, dispenser, panel, penangkal petir & fasilitas (≤ 5 Ω)',
-          status: 'Titik ukur otomatis dari data SPBU',
+          status: '',
         },
         {
           to: '/patrol', ilustrasi: 'patrol' as const,
@@ -384,7 +385,7 @@ export function useMenu(): GrupMenu[] {
           icon: ScanEye,
           title: 'Guard Patrol System',
           desc: 'Sampling penyaluran subsidi dan whistleblowing system',
-          status: app.can('/gts') ? `Slot sampling berjalan ${labelSlot(slotKini().slot)}` : 'Whistleblowing system',
+          status: app.can('/gts') ? `Slot ${labelSlot(slotKini().slot)}` : '',
         },
         ...(adaOpsLingkungan
           ? [
@@ -394,7 +395,7 @@ export function useMenu(): GrupMenu[] {
                 icon: Waves,
                 title: 'Sumur Pantau & Oil Catcher',
                 desc: 'Pantauan lingkungan harian',
-                status: 'Harian, foto bila ada temuan',
+                status: '',
               },
             ]
           : []),
@@ -413,7 +414,7 @@ export function useMenu(): GrupMenu[] {
           icon: Banknote,
           title: 'Closing Shift',
           desc: 'Hitung buta setoran tiap akhir shift (format One Touch), penjualan dari totalizer, laporan WhatsApp',
-          status: 'Kepala shift, setiap akhir shift',
+          status: '',
         },
         {
           to: '/finance/petty', ilustrasi: 'petty' as const,
@@ -421,7 +422,7 @@ export function useMenu(): GrupMenu[] {
           icon: HandCoins,
           title: namaModulPetty(app.role),
           desc: app.role === 'abh' ? 'Persetujuan akhir pengajuan pengadaan & reimburse' : 'Pengajuan pengadaan barang/jasa atau reimburse, lalu Create Settlement (struk & foto barang)',
-          status: 'Persetujuan Admin/Cashier lalu ABH',
+          status: '',
         },
         {
           to: '/nfr/pos',
@@ -429,7 +430,7 @@ export function useMenu(): GrupMenu[] {
           icon: ShoppingCart,
           title: 'POS Pelumas & LPG',
           desc: 'Kasir penjualan tunai pelumas & LPG, stok, penerimaan barang, stock opname',
-          status: 'Stok berkurang otomatis tiap penjualan',
+          status: '',
         },
         {
           to: '/nfr/sales',
@@ -437,7 +438,7 @@ export function useMenu(): GrupMenu[] {
           icon: ChartColumn,
           title: 'Sales NFR',
           desc: 'Unggah sales dari BOS (Excel/CSV), rekap harian, mingguan, bulanan & produk terlaris',
-          status: 'Data BOS & POS aplikasi',
+          status: '',
         },
         {
           to: '/nfr/izin',
@@ -445,7 +446,7 @@ export function useMenu(): GrupMenu[] {
           icon: FileClock,
           title: 'Izin Tenant & BAK',
           desc: 'Masa berlaku izin prinsip tenant NFR & BAK, status dan progres pengajuan perpanjangan',
-          status: 'Pengingat email H-90, H-60, H-30',
+          status: '',
         },
         ...(['admin', 'abh'].includes(app.role)
           ? [
@@ -455,7 +456,7 @@ export function useMenu(): GrupMenu[] {
                 icon: ReceiptText,
                 title: 'Realisasi Petty Cash',
                 desc: 'Admin/Cashier: pilih akun COA, catat nota, bayar reimburse, unduh voucher realisasi',
-                status: 'Voucher per tanggal realisasi',
+                status: '',
               },
             ]
           : []),
@@ -469,9 +470,9 @@ export function useMenu(): GrupMenu[] {
       desc: 'Arsip laporan, arsip foto, stock opname, export file, dan berita acara',
       items: [
         { to: '/laporan/riwayat', ilustrasi: 'riwayat' as const, path: '/laporan/riwayat', icon: History, title: 'Arsip', desc: 'Bongkaran, kualitas, APAR, uji takaran, insiden', status: nTerbuka ? `${nTerbuka} laporan belum closing` : temuanApar ? `${temuanApar} temuan APAR perlu ditindaklanjuti` : 'Semua sudah closing', badge: nTerbuka + temuanApar },
-        { to: '/laporan/so', ilustrasi: 'so' as const, path: '/laporan/so', icon: ClipboardList, title: 'Laporan Stock Opname', desc: 'BA Laporan Bulanan: SO tangki, totalisator, arus minyak, penerimaan, tera, cash opname', status: 'Excel BA per bulan' },
-        { to: '/laporan/export', ilustrasi: 'export' as const, path: '/laporan/export', icon: FileDown, title: 'Export File', desc: 'Catatan persediaan BBM & laporan operasional (Excel)', status: 'Excel & PDF' },
-        { to: '/laporan/arsip', ilustrasi: 'arsip' as const, path: '/laporan/arsip', icon: Archive, title: 'Arsip Foto', desc: 'Foto bukti per bulan & per modul. Unduh ZIP sebelum foto lama terhapus otomatis pada cut-off tanggal 5.', status: 'Unduh ZIP per bulan' },
+        { to: '/laporan/so', ilustrasi: 'so' as const, path: '/laporan/so', icon: ClipboardList, title: 'Laporan Stock Opname', desc: 'BA Laporan Bulanan: SO tangki, totalisator, arus minyak, penerimaan, tera, cash opname', status: '' },
+        { to: '/laporan/export', ilustrasi: 'export' as const, path: '/laporan/export', icon: FileDown, title: 'Export File', desc: 'Catatan persediaan BBM & laporan operasional (Excel)', status: '' },
+        { to: '/laporan/arsip', ilustrasi: 'arsip' as const, path: '/laporan/arsip', icon: Archive, title: 'Arsip Foto', desc: 'Foto bukti per bulan & per modul. Unduh ZIP sebelum foto lama terhapus otomatis pada cut-off tanggal 5.', status: '' },
         {
           to: '/laporan/ba', ilustrasi: 'ba' as const,
           path: '/laporan/ba',
@@ -507,7 +508,7 @@ export function patrolItems(can: (p: string) => boolean): ItemMenu[] {
       icon: ScanEye,
       title: 'Sampling Penyaluran Subsidi',
       desc: 'Sampling JBT/JBKP tiap 2 jam: kolase foto EDC, struk, kendaraan + laporan WhatsApp',
-      status: `Slot berjalan ${labelSlot(slotKini().slot)}`,
+      status: `Slot ${labelSlot(slotKini().slot)}`,
     },
     {
       to: '/wbs', ilustrasi: 'wbs' as const,
@@ -515,7 +516,7 @@ export function patrolItems(can: (p: string) => boolean): ItemMenu[] {
       icon: Megaphone,
       title: 'Whistleblowing System',
       desc: 'Laporkan pelanggaran secara rahasia',
-      status: 'Hanya dibaca ABH, boleh anonim',
+      status: 'Boleh anonim',
     },
   ]
   return items.filter((i) => can(i.path))

@@ -22,6 +22,7 @@ import { ambilMedia } from '@/lib/lapor-media'
 import { shiftKey, shiftLabel } from '@/lib/shift'
 import type { Photo } from '@/lib/sop'
 import { usePhotoSrc } from '@/lib/use-photo-src'
+import { kelasPilihan } from '@/lib/gaya-pilihan'
 import { cn } from '@/lib/utils'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -104,7 +105,7 @@ function Chips({ label, options, value, onChange }: { label: string; options: st
             type="button"
             aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== o) : [...value, o])}
-            className={cn('min-h-11 rounded-full px-space-md text-body-sm font-semibold transition-colors', on ? 'bg-primary text-on-primary' : 'bg-surface-container-lowest text-on-surface ring-1 ring-outline-variant')}
+            className={kelasPilihan(on)}
           >
             {o}
           </button>
@@ -384,7 +385,7 @@ export function LaporKerusakan() {
         <>
           {nozzles.length > 0 && (
             <section aria-label="Nozzle" className="flex flex-col gap-space-xs">
-              <span className="px-space-xs text-body-sm text-on-surface-variant">Ketuk nozzle yang rusak, boleh lebih dari satu. Pompa/dispenser rusak: ketuk Pilih semua.</span>
+              <span className="px-space-xs text-body-sm text-on-surface-variant">Boleh lebih dari satu. Dispenser rusak: ketuk Pilih semua.</span>
               <PilihNozzleRusak
                 nozzles={nozzles}
                 dispensers={dispensers}
@@ -408,7 +409,7 @@ export function LaporKerusakan() {
                   </span>
                 </span>
               ))}
-              <span>Supaya tidak dobel, cek laporan itu dulu. Tambahkan info lewat tindak lanjut di sana.</span>
+              <span>Tambahkan info lewat tindak lanjut di laporan itu.</span>
               <div className="flex flex-wrap gap-space-xs">
                 <Link to={`/laporan/insiden/${encodeURIComponent(dobel[0].r.id)}`} className={buttonVariants({ size: 'sm' })}>
                   Buka laporan itu
@@ -483,7 +484,7 @@ export function LaporKerusakan() {
             <div className="flex items-start gap-2 rounded-lg bg-primary-fixed/60 p-space-md text-body-sm text-on-surface">
               <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
               <span>
-                <b>Stop penyaluran dicatat otomatis</b> untuk Nozzle {hentiNama.join(', ')} ({hentiProduk.join(', ')}). Dibuka lagi saat tindak lanjut perbaikan diisi.
+                <b>Stop penyaluran dicatat otomatis</b> untuk Nozzle {hentiNama.join(', ')} ({hentiProduk.join(', ')}). Dibuka lagi lewat tindak lanjut.
               </span>
             </div>
           )}
@@ -555,7 +556,7 @@ export function LaporKerusakan() {
             </Ringkas>
           </GlassCard>
           <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
-            <Tanya label="Tingkat risiko" hint={risiko ? undefined : 'Dihitung dari jawaban Anda. Ketuk pilihan lain bila kurang tepat.'}>
+            <Tanya label="Tingkat risiko" hint={risiko ? undefined : 'Dari jawaban Anda. Ubah bila kurang tepat.'}>
               <PilihRisiko value={risikoAkhir} onChange={(v) => setRisiko(v)} />
             </Tanya>
             <Pelapor id="lk-pelapor" value={pelapor} onChange={(v) => (setError(null), setPelapor(v))} />
@@ -582,7 +583,7 @@ function Terkirim({ id, info }: { id: string; info: { waktu: string; aset: strin
   return (
     <div className="flex flex-col gap-space-md">
       <div className="flex flex-col items-center gap-space-xs pt-space-sm text-center">
-        <span aria-hidden="true" className="flex size-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+        <span aria-hidden="true" className="flex size-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-800">
           <CircleCheck className="size-9" />
         </span>
         <h2 className="text-headline-md font-bold text-on-surface">Laporan terkirim</h2>

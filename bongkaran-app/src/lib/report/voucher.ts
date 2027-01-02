@@ -8,6 +8,7 @@ import type { Voucher } from '@/lib/petty'
 import type { Settings } from '@/lib/sop'
 import { terbilang } from '@/lib/so'
 import { Lembar, tulisXlsx, type Gaya } from './xlsx-tulis'
+import { cekBatal } from '@/lib/ekspor'
 
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const BARIS_MIN = 8
@@ -69,6 +70,7 @@ export function lembarVoucher({ bulan, vouchers, settings, ttd }: VoucherInput) 
 
 export async function exportVoucherXlsx(input: VoucherInput, filename: string) {
   const blob = await tulisXlsx([lembarVoucher(input)])
+  cekBatal()
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

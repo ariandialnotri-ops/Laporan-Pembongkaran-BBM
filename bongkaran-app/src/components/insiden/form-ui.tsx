@@ -3,6 +3,7 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { GlassCard } from '@/components/ui/glass-card'
 import type { TingkatInsiden } from '@/lib/insiden'
+import { kelasPilihan } from '@/lib/gaya-pilihan'
 import { cn } from '@/lib/utils'
 
 /**
@@ -55,10 +56,7 @@ export function PilihChip({ value, onChange, options, label }: { value: string; 
             role="radio"
             aria-checked={aktif}
             onClick={() => onChange(o)}
-            className={cn(
-              'min-h-11 rounded-full px-4 text-body-sm font-semibold ring-1 transition-colors duration-150 active:scale-[0.97]',
-              aktif ? 'bg-primary text-on-primary ring-primary' : 'bg-surface-container-lowest text-on-surface ring-outline-variant',
-            )}
+            className={kelasPilihan(aktif)}
           >
             {o}
           </button>

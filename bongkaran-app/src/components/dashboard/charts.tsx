@@ -1,19 +1,18 @@
-import { useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 /**
- * Grafik ringan (SVG, tanpa pustaka) untuk dashboard HP, gaya tenang:
- * - garis bantu 1 px polos dan samar, sumbu nol sedikit lebih tegas;
- * - batang ≤ 24 px, ujung membulat 4 px, dasar rata; area di bawah garis warna seri 10% rata;
- * - angka langsung hanya di titik penting (tertinggi & terakhir), nilai lain lewat ketuk/hover;
- * - garis acuan (rata-rata, target, batas) abu putus-putus 1,5 px dengan nama & angka di kunci bawah grafik;
+ * Grafik dashboard, satu gaya di semua fitur. Batang, tren, dan donat memakai komponen EvilCharts
+ * (Recharts, lihat grafik-evil.tsx) yang dimuat terpisah supaya halaman tetap cepat terbuka; daftar
+ * peringkat dan sebaran digambar langsung di sini.
+ * - rugi merah di bawah nol, untung kobalt di atas nol, selalu dengan tanda − / +;
+ * - garis acuan (rata-rata, target, batas) putus-putus dengan nama & angka di kunci bawah grafik;
  * - teks memakai warna teks, warna seri hanya untuk tanda; status selalu disertai ikon & label;
- * - setiap grafik punya "Lihat tabel" supaya angka lengkap terbaca tanpa mengetuk satu per satu.
- * Palet kategori & produk tervalidasi (CVD & normal-vision, pasangan bersebelahan).
+ * - "Lihat tabel" menampilkan angka lengkap.
  */
 
-import { KATEGORI, WARNA_PRODUK, warnaProduk } from '@/lib/warna-produk'
-export { KATEGORI, WARNA_PRODUK, warnaProduk }
+import { KATEGORI, KOBALT, WARNA_PRODUK, warnaProduk } from '@/lib/warna-produk'
+export { KATEGORI, KOBALT, WARNA_PRODUK, warnaProduk }
 
 /**
  * Warna status (bukan untuk seri biasa). Tervalidasi berurutan baik → peringatan → kritis → serius
@@ -21,21 +20,26 @@ export { KATEGORI, WARNA_PRODUK, warnaProduk }
  */
 export const STATUS_WARNA = { baik: '#3fae5f', peringatan: '#e9a31b', kritis: '#b8312f', serius: '#f0855a' }
 
-const SURFACE = '#ffffff'
-const GRID = '#edf0f5'
-const SUMBU = '#c9d0dc'
-const ACUAN = '#4b5468'
+/** Rugi & untung (losses): selalu disertai tanda minus/plus. */
+const WARNA_RUGI = '#d03b3b'
+const WARNA_UNTUNG = KOBALT
+const BatangEvil = lazy(() => import('./grafik-evil').then((m) => ({ default: m.BatangEvil })))
+const TrenEvil = lazy(() => import('./grafik-evil').then((m) => ({ default: m.TrenEvil })))
+const DonatEvil = lazy(() => import('./grafik-evil').then((m) => ({ default: m.DonatEvil })))
 
-/** Skala sumbu "rapi": 0..maks dibulatkan ke 1/2/2,5/5 × 10^n, ±4 garis. Data bilangan bulat → langkah ≥ 1. */
-function skala(maks: number, bulat = false) {
-  if (maks <= 0) return { atas: 4, langkah: 1 }
-  const kasar = maks / 4
-  const p = 10 ** Math.floor(Math.log10(kasar))
-  const n = kasar / p
-  let langkah = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p
-  if (bulat) langkah = Math.max(1, Math.ceil(langkah))
-  return { atas: langkah * Math.max(1, Math.ceil(maks / langkah - 1e-9)), langkah }
-}
+/** Ruang grafik setinggi aslinya selama modulnya dimuat, agar halaman tidak melompat. */
+const Ruang = ({ tinggi, children }: { tinggi: number; children: ReactNode }) => (
+  <div style={{ height: tinggi }}>
+    <Suspense fallback={<div className="cekung size-full animate-pulse rounded-md bg-surface-container-low" />}>{children}</Suspense>
+  </div>
+)
+
+const SURFACE = '#faf7f1'
+const GRID = '#e6dfd3'
+const SUMBU = '#b9b1a3'
+const ACUAN = '#555961'
+
+/** 12.500 → "12,5 rb". */
 const singkat = (v: number) => (Math.abs(v) >= 1e6 ? `${(v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt` : Math.abs(v) >= 1e3 ? `${(v / 1e3).toLocaleString('id-ID', { maximumFractionDigits: 1 })} rb` : v.toLocaleString('id-ID', { maximumFractionDigits: 1 }))
 
 function Kosong({ label, className }: { label: string; className?: string }) {
@@ -45,6 +49,17 @@ function Kosong({ label, className }: { label: string; className?: string }) {
     </div>
   )
 }
+
+/** Angka penting di atas grafik. */
+const Sorot = ({ label, nilai, sub, warna }: { label: string; nilai: string; sub?: string; warna?: string }) => (
+  <span className="flex flex-col">
+    <span className="text-xs text-on-surface-variant">{label}</span>
+    <span className="tabular text-headline-md font-bold leading-tight" style={{ color: warna }}>
+      {nilai}
+    </span>
+    {sub && <span className="text-xs text-on-surface-variant">{sub}</span>}
+  </span>
+)
 
 /** Kunci garis acuan di bawah grafik: "- - - Rata-rata 32.500 L". */
 function KunciAcuan({ items }: { items: string[] }) {
@@ -100,10 +115,16 @@ function TabelData({ kolom, baris }: { kolom: string[]; baris: ReactNode[][] }) 
   )
 }
 
-function Tooltip({ kiriPersen, children }: { kiriPersen: number; children: ReactNode }) {
+/** Kartu nilai saat titik disentuh: judul, nilai besar, penanda warna seri. */
+function Tooltip({ kiriPersen, warna, judul, nilai, sub }: { kiriPersen: number; warna?: string; judul: ReactNode; nilai: ReactNode; sub?: ReactNode }) {
   return (
-    <div role="status" className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-on-surface px-2.5 py-1.5 text-xs leading-snug text-surface shadow-md" style={{ left: `${Math.min(84, Math.max(16, kiriPersen))}%` }}>
-      {children}
+    <div role="status" className="grafik-kartu pointer-events-none absolute -top-2 z-10 -translate-x-1/2 whitespace-nowrap rounded-md bg-surface-container-lowest px-3 py-2 shadow-[0_10px_26px_rgba(84,70,50,0.24)]" style={{ left: `${Math.min(80, Math.max(20, kiriPersen))}%` }}>
+      <span className="block text-xs text-on-surface-variant">{judul}</span>
+      <span className="tabular flex items-center gap-1.5 text-body-lg font-bold text-on-surface">
+        {warna && <span aria-hidden="true" className="h-3.5 w-1 rounded-full" style={{ background: warna }} />}
+        {nilai}
+      </span>
+      {sub && <span className="block text-xs text-on-surface-variant">{sub}</span>}
     </div>
   )
 }
@@ -118,7 +139,7 @@ export interface Batang {
 /** Grafik batang satu seri (judul kartu menamai serinya, jadi tanpa legenda). */
 export function BarChart({
   data,
-  warna = KATEGORI[0],
+  warna = KOBALT,
   satuan = '',
   format = singkat,
   tinggi = 190,
@@ -142,93 +163,21 @@ export function BarChart({
   /** Kalimat ringkas di atas grafik (nilai tertinggi). */
   ringkas?: boolean
 }) {
-  const [aktif, setAktif] = useState<number | null>(null)
   if (!data.some((d) => d.value > 0)) return <Kosong label={label} className={className} />
-  const { atas, langkah } = skala(Math.max(0, rujukan?.value ?? 0, ...data.map((d) => d.value)), data.every((d) => Number.isInteger(d.value)))
   const rata = rataRata && data.length >= 3 ? data.reduce((a, d) => a + d.value, 0) / data.length : null
-  const kiri = 44
-  const kanan = 6
-  const bawah = 22
-  const atasPad = 18
-  const lebar = 320
-  const tPlot = tinggi - bawah - atasPad
-  const band = (lebar - kiri - kanan) / Math.max(1, data.length)
-  const bw = Math.min(24, Math.max(4, band * 0.62))
-  const y = (v: number) => atasPad + tPlot - (v / atas) * tPlot
-  const iMaks = data.reduce((m, d, i) => (d.value > data[m].value ? i : m), 0)
-  const iAkhir = data.length - 1
-  const tiap = Math.ceil(data.length / 7)
-  const pilih = aktif !== null ? data[aktif] : null
-  const garisGrid: number[] = []
-  for (let v = 0; v <= atas + 1e-9; v += langkah) garisGrid.push(v)
+  const maks = data.reduce((m, d) => (d.value > m.value ? d : m))
   const fmt = (v: number) => `${format(v)}${satuan}`
   return (
-    <div className={cn('flex flex-col', className)}>
+    <div className={cn('flex flex-col gap-space-xs', className)}>
       {ringkas && (
-        <p className="mb-1 text-body-sm text-on-surface">
-          Tertinggi <b>{data[iMaks].judul ?? data[iMaks].label}</b>, <span className="tabular">{fmt(data[iMaks].value)}</span>
+        <p className="flex flex-wrap gap-x-space-lg gap-y-1">
+          <Sorot label="Tertinggi" nilai={fmt(maks.value)} sub={maks.judul ?? maks.label} />
+          {rata !== null && <Sorot label="Rata-rata" nilai={fmt(Math.round(rata * 10) / 10)} />}
         </p>
       )}
-      <div className="relative">
-        <svg viewBox={`0 0 ${lebar} ${tinggi}`} className="w-full overflow-visible" role="img" aria-label={`${label}: ${data.map((d) => `${d.judul ?? d.label} ${fmt(d.value)}`).join(', ')}`} onMouseLeave={() => setAktif(null)}>
-          {garisGrid.map((v, i) => (
-            <g key={i}>
-              <line x1={kiri} x2={lebar - kanan} y1={y(v)} y2={y(v)} stroke={i ? GRID : SUMBU} strokeWidth={1} />
-              <text x={kiri - 6} y={y(v) + 4} textAnchor="end" className="tabular fill-on-surface-variant text-[11px]">
-                {format(v)}
-              </text>
-            </g>
-          ))}
-          {data.map((d, i) => {
-            const cx = kiri + band * i + band / 2
-            const h = Math.max(0, y(0) - y(d.value))
-            const r = Math.min(4, h, bw / 2)
-            const x0 = cx - bw / 2
-            const yt = y(d.value)
-            return (
-              <g key={i}>
-                {h > 0 && <path d={`M${x0},${y(0)} V${yt + r} Q${x0},${yt} ${x0 + r},${yt} H${x0 + bw - r} Q${x0 + bw},${yt} ${x0 + bw},${yt + r} V${y(0)} Z`} fill={warna} opacity={aktif === null || aktif === i ? 1 : 0.35} />}
-                {(i === iMaks || i === iAkhir) && d.value > 0 && aktif === null && (
-                  <text x={cx} y={yt - 6} textAnchor="middle" className="tabular fill-on-surface text-[11px] font-bold">
-                    {format(d.value)}
-                  </text>
-                )}
-                {(iAkhir - i) % tiap === 0 && (
-                  <text x={cx} y={tinggi - 6} textAnchor="middle" className="fill-on-surface-variant text-[11px]">
-                    {d.label}
-                  </text>
-                )}
-              </g>
-            )
-          })}
-          {rata !== null && <line x1={kiri} x2={lebar - kanan} y1={y(rata)} y2={y(rata)} stroke={ACUAN} strokeDasharray="6 4" strokeWidth={1.5} aria-hidden="true" />}
-          {rujukan && <line x1={kiri} x2={lebar - kanan} y1={y(rujukan.value)} y2={y(rujukan.value)} stroke={ACUAN} strokeDasharray="2 3" strokeWidth={1.5} aria-hidden="true" />}
-          {data.map((d, i) => (
-            <rect
-              key={i}
-              x={kiri + band * i}
-              y={atasPad}
-              width={band}
-              height={tPlot}
-              fill="transparent"
-              tabIndex={0}
-              aria-label={`${d.judul ?? d.label}: ${fmt(d.value)}`}
-              className="cursor-pointer outline-none"
-              onMouseEnter={() => setAktif(i)}
-              onFocus={() => setAktif(i)}
-              onBlur={() => setAktif(null)}
-              onClick={() => setAktif(aktif === i ? null : i)}
-            />
-          ))}
-        </svg>
-        {pilih && aktif !== null && (
-          <Tooltip kiriPersen={((kiri + band * aktif + band / 2) / lebar) * 100}>
-            {pilih.judul ?? pilih.label}
-            <br />
-            <b className="tabular">{fmt(pilih.value)}</b>
-          </Tooltip>
-        )}
-      </div>
+      <Ruang tinggi={tinggi}>
+        <BatangEvil data={data} warna={warna} warnaNegatif={WARNA_RUGI} sumbu={format} format={fmt} label={label} acuan={[...(rata !== null ? [rata] : []), ...(rujukan ? [rujukan.value] : [])]} />
+      </Ruang>
       <KunciAcuan items={[...(rata !== null ? [`Rata-rata ${fmt(Math.round(rata * 10) / 10)}`] : []), ...(rujukan ? [`${rujukan.label} ${fmt(rujukan.value)}`] : [])]} />
       <TabelData kolom={['Periode', 'Nilai']} baris={data.map((d) => [d.judul ?? d.label, fmt(d.value)])} />
     </div>
@@ -243,16 +192,9 @@ export interface Irisan {
   ikon?: ReactNode
 }
 
-/** Warna latar terang → teks gelap di dalam segmen. */
-function terang(hex: string) {
-  const n = parseInt(hex.slice(1), 16)
-  return 0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150
-}
-
 /**
- * Komposisi (bagian dari keseluruhan): satu bar mendatar bersegmen dengan celah putih 2 px, persen di dalam
- * segmen bila muat, lalu daftar legenda (nilai & persen). Menggantikan donat: lebih mudah membandingkan.
- * Nama komponen tetap DonutChart agar pemakai lama tidak berubah.
+ * Komposisi (bagian dari keseluruhan): donat dengan total di tengah dan daftar nilai & persen di sampingnya.
+ * Ketuk baris atau irisan untuk menyorot satu bagian.
  */
 export function DonutChart({ data, tengah, subTengah, label, format = singkat, satuan = '' }: { data: Irisan[]; tengah?: string; subTengah?: string; label: string; format?: (v: number) => string; satuan?: string }) {
   const [aktif, setAktif] = useState<number | null>(null)
@@ -260,32 +202,23 @@ export function DonutChart({ data, tengah, subTengah, label, format = singkat, s
   const total = isi.reduce((a, d) => a + d.value, 0)
   const pct = (v: number) => (total ? Math.round((v / total) * 100) : 0)
   if (!isi.length) return <Kosong label={label} />
+  const p = aktif === null ? null : isi[aktif]
   return (
-    <div className="flex flex-col gap-space-sm">
-      <div className="flex items-baseline gap-1.5">
-        <span className="tabular text-headline-md font-bold leading-tight text-on-surface">{tengah ?? format(total)}</span>
-        <span className="text-body-sm text-on-surface-variant">{tengah ? subTengah : [satuan.trim(), subTengah].filter(Boolean).join(' ')}</span>
+    <div className="flex flex-col items-center gap-space-sm sm:flex-row sm:gap-space-lg">
+      <div className="relative w-48 shrink-0" role="img" aria-label={`${label}: ${isi.map((d) => `${d.label} ${pct(d.value)}%`).join(', ')}`}>
+        <Ruang tinggi={192}>
+          <DonatEvil data={isi} aktif={aktif} onPilih={(i) => setAktif(aktif === i ? null : i)} />
+        </Ruang>
+        <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-9 text-center">
+          <span className="tabular text-headline-md font-bold leading-tight text-on-surface">{p ? `${pct(p.value)}%` : (tengah ?? format(total))}</span>
+          <span className="line-clamp-2 text-xs text-on-surface-variant">{p ? p.label : tengah ? subTengah : [satuan.trim(), subTengah].filter(Boolean).join(' ')}</span>
+        </span>
       </div>
-      <div className="flex h-7 w-full gap-[2px] overflow-hidden rounded-lg" role="img" aria-label={`${label}: ${isi.map((d) => `${d.label} ${pct(d.value)}%`).join(', ')}`}>
-        {isi.map((d, i) => (
-          <span
-            key={d.label}
-            aria-hidden="true"
-            onClick={() => setAktif(aktif === i ? null : i)}
-            onMouseEnter={() => setAktif(i)}
-            onMouseLeave={() => setAktif(null)}
-            className="flex h-full min-w-[3px] cursor-pointer items-center justify-center transition-opacity"
-            style={{ flexGrow: d.value, flexBasis: 0, background: d.warna, opacity: aktif === null || aktif === i ? 1 : 0.3 }}
-          >
-            {pct(d.value) >= 12 && <span className={cn('tabular text-[11px] font-bold', terang(d.warna) ? 'text-[#0a1c30]' : 'text-white')}>{pct(d.value)}%</span>}
-          </span>
-        ))}
-      </div>
-      <ul className="flex flex-col">
+      <ul className="flex w-full min-w-0 flex-col">
         {isi.map((d, i) => (
           <li key={d.label}>
-            <button type="button" aria-pressed={aktif === i} onClick={() => setAktif(aktif === i ? null : i)} className={cn('flex min-h-9 w-full items-center gap-2.5 rounded-md px-1.5 py-1 text-left text-body-sm', aktif === i && 'bg-surface-container-low')}>
-              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-[3px]" style={{ background: d.warna }} />
+            <button type="button" aria-pressed={aktif === i} onClick={() => setAktif(aktif === i ? null : i)} className={cn('flex min-h-11 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-body-sm', aktif === i && 'bg-surface-container')}>
+              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: d.warna }} />
               {d.ikon && <span className="flex shrink-0 items-center">{d.ikon}</span>}
               <span className="min-w-0 flex-1 leading-snug text-on-surface">{d.label}</span>
               <span className="tabular shrink-0 text-xs text-on-surface-variant">
@@ -327,8 +260,8 @@ export function HBarChart({ data, format = singkat, label }: { data: BarisH[]; f
               </span>
               <span className="tabular shrink-0 text-body-sm font-bold text-on-surface">{format(d.value)}</span>
             </span>
-            <span aria-hidden="true" className="block h-2.5 w-full">
-              <span className="block h-full rounded-r-[4px] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.max(2, (d.value / maks) * 100)}%`, background: d.warna }} />
+            <span aria-hidden="true" className="cekung block h-3 w-full overflow-hidden rounded-full bg-surface-container">
+              <span className="grafik-sapu block h-full rounded-full" style={{ width: `${Math.max(2, (d.value / maks) * 100)}%`, background: `linear-gradient(90deg, color-mix(in srgb, ${d.warna} 62%, white), ${d.warna})` }} />
             </span>
           </li>
         ))}
@@ -347,18 +280,19 @@ export interface TitikTren {
 }
 
 /**
- * Grafik tren (garis 2 px + area 10%) untuk deret waktu; mendukung nilai negatif dengan garis nol tegas
- * (mis. losses: di bawah nol = loss). Geser/ketuk untuk garis bantu & nilai; nilai terakhir diberi label.
+ * Grafik tren (garis mulus + area memudar) untuk deret waktu; nilai negatif berwarna `warnaNegatif` di bawah
+ * garis nol (mis. losses). Geser/ketuk untuk nilai tiap titik.
  */
 export function TrendChart({
   data,
-  warna = KATEGORI[0],
+  warna = KOBALT,
   format = singkat,
   satuan = '',
-  tinggi = 190,
+  tinggi = 200,
   label,
   rujukan,
   warnaNegatif,
+  ringkas = true,
   className,
 }: {
   data: TitikTren[]
@@ -368,105 +302,28 @@ export function TrendChart({
   tinggi?: number
   label: string
   rujukan?: { value: number; label: string }
-  /** Warna titik akhir/terpilih bila bernilai negatif (mis. merah untuk loss). */
+  /** Warna garis & area di bawah nol (mis. merah untuk loss). */
   warnaNegatif?: string
+  /** Nilai terakhir & rata-rata di atas grafik. */
+  ringkas?: boolean
   className?: string
 }) {
-  const [aktif, setAktif] = useState<number | null>(null)
-  const ada = data.map((d, i) => ({ ...d, i })).filter((d): d is TitikTren & { i: number; value: number } => d.value !== null && Number.isFinite(d.value))
+  const ada = data.filter((d): d is TitikTren & { value: number } => d.value !== null && Number.isFinite(d.value))
   if (!ada.length) return <Kosong label={label} className={className} />
-  const nilai = ada.map((d) => d.value).concat(rujukan ? [rujukan.value] : [])
-  let mn = Math.min(0, ...nilai)
-  let mx = Math.max(0, ...nilai)
-  if (mn === mx) mx = mn + 1
-  const pad = (mx - mn) * 0.12
-  mn = mn < 0 ? mn - pad : mn
-  mx = mx + pad
-  const kiri = 46
-  const kanan = 34
-  const atasPad = 14
-  const bawah = 22
-  const lebar = 320
-  const tPlot = tinggi - atasPad - bawah
-  const x = (i: number) => kiri + (data.length <= 1 ? (lebar - kiri - kanan) / 2 : (i / (data.length - 1)) * (lebar - kiri - kanan))
-  const y = (v: number) => atasPad + (1 - (v - mn) / (mx - mn)) * tPlot
-  let garis = ''
-  let sebelum = -2
-  for (const d of ada) {
-    garis += `${d.i === sebelum + 1 ? 'L' : 'M'}${x(d.i).toFixed(1)},${y(d.value).toFixed(1)} `
-    sebelum = d.i
-  }
-  const nol = y(0)
-  const area = `M${x(ada[0].i).toFixed(1)},${nol.toFixed(1)} ${ada.map((d) => `L${x(d.i).toFixed(1)},${y(d.value).toFixed(1)}`).join(' ')} L${x(ada[ada.length - 1].i).toFixed(1)},${nol.toFixed(1)} Z`
-  const grid = [0, 1, 2, 3].map((k) => mn + ((mx - mn) * k) / 3)
-  const tiap = Math.ceil(data.length / 6)
   const akhir = ada[ada.length - 1]
-  const pilih = aktif !== null ? data[aktif] : null
-  const titikWarna = (v: number) => (v < 0 && warnaNegatif ? warnaNegatif : warna)
   const fmt = (v: number) => `${format(v)}${satuan}`
-  const iDari = (clientX: number, el: SVGSVGElement) => {
-    const r = el.getBoundingClientRect()
-    const sx = ((clientX - r.left) / r.width) * lebar
-    return Math.max(0, Math.min(data.length - 1, Math.round(((sx - kiri) / (lebar - kiri - kanan)) * (data.length - 1))))
-  }
   const rata = ada.reduce((a, d) => a + d.value, 0) / ada.length
   return (
-    <div className={cn('flex flex-col', className)}>
-      <p className="mb-1 text-body-sm text-on-surface">
-        Terakhir <b>{akhir.judul ?? akhir.label}</b>, <span className="tabular font-bold">{fmt(akhir.value)}</span>
-        {ada.length >= 3 && (
-          <span className="text-on-surface-variant">
-            {' '}
-            · rata-rata <span className="tabular">{fmt(Math.round(rata * 100) / 100)}</span>
-          </span>
-        )}
-      </p>
-      <div className="relative">
-        <svg
-          viewBox={`0 0 ${lebar} ${tinggi}`}
-          className="w-full touch-pan-y overflow-visible"
-          role="img"
-          aria-label={`${label}: ${ada.map((d) => `${d.judul ?? d.label} ${fmt(d.value)}`).join(', ')}`}
-          onPointerMove={(e) => setAktif(iDari(e.clientX, e.currentTarget))}
-          onPointerDown={(e) => setAktif(iDari(e.clientX, e.currentTarget))}
-          onPointerLeave={() => setAktif(null)}
-        >
-          {grid.map((v, k) => (
-            <g key={k}>
-              <line x1={kiri} x2={lebar - kanan} y1={y(v)} y2={y(v)} stroke={GRID} strokeWidth={1} />
-              <text x={kiri - 6} y={y(v) + 4} textAnchor="end" className="tabular fill-on-surface-variant text-[11px]">
-                {format(Math.round(v * 10) / 10 || 0)}
-              </text>
-            </g>
-          ))}
-          <line x1={kiri} x2={lebar - kanan} y1={nol} y2={nol} stroke={SUMBU} strokeWidth={1.5} />
-          <path d={area} fill={warna} fillOpacity={0.1} />
-          {rujukan && <line x1={kiri} x2={lebar - kanan} y1={y(rujukan.value)} y2={y(rujukan.value)} stroke={ACUAN} strokeDasharray="6 4" strokeWidth={1.5} aria-hidden="true" />}
-          <path d={garis} fill="none" stroke={warna} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-          {aktif !== null && <line x1={x(aktif)} x2={x(aktif)} y1={atasPad} y2={atasPad + tPlot} stroke="#6b7486" strokeWidth={1} />}
-          {aktif !== null && pilih?.value != null && <circle cx={x(aktif)} cy={y(pilih.value)} r={5} fill={titikWarna(pilih.value)} stroke={SURFACE} strokeWidth={2} />}
-          <circle cx={x(akhir.i)} cy={y(akhir.value)} r={4.5} fill={titikWarna(akhir.value)} stroke={SURFACE} strokeWidth={2} />
-          {aktif === null && (
-            <text x={x(akhir.i) + 8} y={y(akhir.value) + 4} className="tabular fill-on-surface text-[11px] font-bold">
-              {format(akhir.value)}
-            </text>
-          )}
-          {data.map((d, i) =>
-            (data.length - 1 - i) % tiap === 0 ? (
-              <text key={i} x={x(i)} y={tinggi - 6} textAnchor="middle" className="fill-on-surface-variant text-[11px]">
-                {d.label}
-              </text>
-            ) : null,
-          )}
-        </svg>
-        {pilih && aktif !== null && (
-          <Tooltip kiriPersen={(x(aktif) / lebar) * 100}>
-            {pilih.judul ?? pilih.label}
-            <br />
-            <b className="tabular">{pilih.value === null ? 'tidak ada data' : fmt(pilih.value)}</b>
-          </Tooltip>
-        )}
-      </div>
+    <div className={cn('flex flex-col gap-space-xs', className)}>
+      {ringkas && (
+        <p className="flex flex-wrap gap-x-space-lg gap-y-1">
+          <Sorot label="Terakhir" nilai={fmt(akhir.value)} sub={akhir.judul ?? akhir.label} warna={akhir.value < 0 ? warnaNegatif : undefined} />
+          {ada.length >= 3 && <Sorot label="Rata-rata" nilai={fmt(Math.round(rata * 100) / 100)} />}
+        </p>
+      )}
+      <Ruang tinggi={tinggi}>
+        <TrenEvil data={data} warna={warna} warnaNegatif={warnaNegatif ?? warna} sumbu={format} format={fmt} label={label} acuan={rujukan ? [rujukan.value] : []} />
+      </Ruang>
       <KunciAcuan items={rujukan ? [`${rujukan.label} ${fmt(rujukan.value)}`] : []} />
       <TabelData kolom={['Periode', 'Nilai']} baris={data.map((d) => [d.judul ?? d.label, d.value === null ? '-' : fmt(d.value)])} />
     </div>
@@ -491,8 +348,8 @@ export function DivergingBars({
   label,
   aktif,
   onPilih,
-  warnaNegatif = '#d03b3b',
-  warnaPositif = KATEGORI[0],
+  warnaNegatif = WARNA_RUGI,
+  warnaPositif = WARNA_UNTUNG,
 }: {
   data: BarisDua[]
   format?: (v: number) => string
@@ -507,11 +364,12 @@ export function DivergingBars({
   const adaPositif = data.some((d) => d.value > 0)
   const adaNegatif = data.some((d) => d.value < 0)
   const dua = adaPositif && adaNegatif
-  const nol = dua ? 50 : adaNegatif ? 100 : 0
+  // Satu arah saja: semua batang mulai dari kiri supaya mudah dibandingkan.
+  const nol = dua ? 50 : 0
   return (
     <div className="flex flex-col gap-space-xs">
       {dua && (
-        <span aria-hidden="true" className="flex justify-between pl-8 text-[11px] font-semibold text-on-surface-variant">
+        <span aria-hidden="true" className="flex justify-between pl-8 text-xs font-semibold text-on-surface-variant">
           <span>← loss</span>
           <span>gain →</span>
         </span>
@@ -520,21 +378,23 @@ export function DivergingBars({
         {data.map((d, i) => {
           const w = (Math.abs(d.value) / maks) * (dua ? 50 : 100)
           const neg = d.value < 0
+          const keKiri = neg && dua
+          const w0 = neg ? warnaNegatif : warnaPositif
           const isi = (
             <>
               <span className="flex items-baseline gap-2 text-body-sm">
-                <span className="tabular w-5 shrink-0 text-right text-xs font-bold text-on-surface-variant">{i + 1}</span>
+                <span className={cn('tabular flex size-6 shrink-0 items-center justify-center self-center rounded-full text-xs font-bold', i < 3 ? 'bg-on-surface text-surface' : 'bg-surface-container text-on-surface-variant')}>{i + 1}</span>
                 <span className="min-w-0 flex-1 truncate font-semibold text-on-surface">{d.label}</span>
                 <span className="tabular shrink-0 font-bold text-on-surface">{format(d.value)}</span>
               </span>
-              <span className="relative ml-7 block h-2.5" aria-hidden="true">
+              <span className="cekung relative ml-8 block h-3 rounded-full bg-surface-container" aria-hidden="true">
                 {nol > 0 && nol < 100 && <span className="absolute -inset-y-1 w-px" style={{ left: `${nol}%`, background: SUMBU }} />}
                 <span
-                  className={cn('absolute inset-y-0 transition-[width] duration-500 motion-reduce:transition-none', neg ? 'rounded-l-[4px]' : 'rounded-r-[4px]')}
-                  style={{ width: `${Math.max(1, w)}%`, background: neg ? warnaNegatif : warnaPositif, ...(neg ? { right: `${100 - nol}%` } : { left: `${nol}%` }) }}
+                  className={cn('absolute inset-y-0', keKiri ? 'grafik-sapu-kiri rounded-l-full' : cn('grafik-sapu', dua ? 'rounded-r-full' : 'rounded-full'))}
+                  style={{ width: `${Math.max(1, w)}%`, background: `linear-gradient(${keKiri ? 270 : 90}deg, color-mix(in srgb, ${w0} 62%, white), ${w0})`, ...(keKiri ? { right: `${100 - nol}%` } : { left: `${nol}%` }) }}
                 />
               </span>
-              {d.sub && <span className="ml-7 block truncate text-xs text-on-surface-variant">{d.sub}</span>}
+              {d.sub && <span className="ml-8 block text-xs text-on-surface-variant">{d.sub}</span>}
             </>
           )
           return (
@@ -550,6 +410,94 @@ export function DivergingBars({
           )
         })}
       </ol>
+    </div>
+  )
+}
+
+export interface KolomDua {
+  label: string
+  judul?: string
+  /** null = tidak ada bongkaran pada titik itu. */
+  value: number | null
+  sub?: string
+}
+
+/** Kolom dua arah per hari/pekan: rugi turun (merah), untung naik (kobalt) dari garis nol. */
+export function KolomDuaArah({ data, label, format = singkat, tinggi = 210 }: { data: KolomDua[]; label: string; format?: (v: number) => string; tinggi?: number }) {
+  if (!data.some((d) => d.value !== null)) return <Kosong label={label} />
+  return (
+    <Ruang tinggi={tinggi}>
+      <BatangEvil data={data} warna={WARNA_UNTUNG} warnaNegatif={WARNA_RUGI} sumbu={format} format={format} label={label} kosong="Tidak ada bongkaran" acuan={[]} />
+    </Ruang>
+  )
+}
+
+export interface TitikSebaran {
+  kunci: string
+  /** Baris (mis. produk). */
+  baris: string
+  value: number
+  judul: string
+  sub?: string
+}
+
+/**
+ * Sebaran: setiap titik satu kejadian, satu baris per kelompok, sumbu mendatar sama untuk semua baris.
+ * Pita hijau = dalam batas. Menunjukkan apakah kerugian merata atau berasal dari beberapa kejadian saja.
+ */
+export function SebaranChart({ data, label, format = singkat, batas, warnaBaris, onPilih }: { data: TitikSebaran[]; label: string; format?: (v: number) => string; batas?: number; warnaBaris: (b: string, i: number) => string; onPilih?: (kunci: string) => void }) {
+  const [aktif, setAktif] = useState<string | null>(null)
+  if (!data.length) return <Kosong label={label} />
+  const baris = [...new Set(data.map((d) => d.baris))]
+  const ujung = Math.max(batas ?? 0, ...data.map((d) => Math.abs(d.value))) * 1.08 || 1
+  const lebar = 320
+  const tb = 56
+  const pad = 8
+  const tinggi = baris.length * tb + 26
+  const x = (v: number) => pad + ((v + ujung) / (2 * ujung)) * (lebar - pad * 2)
+  const p = data.find((d) => d.kunci === aktif)
+  // Titik berdekatan ditumpuk ke atas/bawah supaya tidak saling menutupi.
+  const titik = baris.flatMap((b, r) => {
+    const isi = data.filter((d) => d.baris === b).sort((a, c) => a.value - c.value)
+    const pos: { x: number; y: number }[] = []
+    return isi.map((d) => {
+      const cx = x(d.value)
+      let geser = 0
+      for (let k = 0; k < 7; k++) {
+        geser = (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 8
+        if (!pos.some((q) => Math.hypot(q.x - cx, q.y - geser) < 9)) break
+      }
+      pos.push({ x: cx, y: geser })
+      return { d, cx, cy: r * tb + 37 + Math.max(-9, Math.min(12, geser)) }
+    })
+  })
+  return (
+    <div className="relative">
+      <svg viewBox={`0 0 ${lebar} ${tinggi}`} className="w-full overflow-visible" role="img" aria-label={`${label}: ${data.length} titik, ${data.filter((d) => d.value < 0).length} di bawah nol`}>
+        {batas !== undefined && <rect x={x(-batas)} y={0} width={x(batas) - x(-batas)} height={tinggi - 24} rx={6} fill={STATUS_WARNA.baik} opacity={0.16} />}
+        <line x1={x(0)} x2={x(0)} y1={0} y2={tinggi - 24} stroke={ACUAN} strokeWidth={1.25} />
+        {baris.map((b, r) => (
+          <g key={b}>
+            <line x1={pad} x2={lebar - pad} y1={(r + 1) * tb} y2={(r + 1) * tb} stroke={GRID} />
+            <rect x={pad} y={r * tb + 6} width={8} height={8} rx={2} fill={warnaBaris(b, r)} />
+            <text x={pad + 12} y={r * tb + 14} className="fill-on-surface text-[11px] font-semibold" stroke={SURFACE} strokeWidth={3} paintOrder="stroke">
+              {b}
+            </text>
+          </g>
+        ))}
+        {titik.map(({ d, cx, cy }, i) => (
+          <g key={d.kunci} tabIndex={0} role="button" aria-label={`${d.judul}: ${format(d.value)}`} className="cursor-pointer outline-none" onMouseEnter={() => setAktif(d.kunci)} onFocus={() => setAktif(d.kunci)} onMouseLeave={() => setAktif(null)} onBlur={() => setAktif(null)} onClick={() => (aktif === d.kunci ? onPilih?.(d.kunci) : setAktif(d.kunci))}>
+            <circle cx={cx} cy={cy} r={11} fill="transparent" />
+            <circle cx={cx} cy={cy} r={aktif === d.kunci ? 6.5 : 4.5} fill={d.value < 0 ? WARNA_RUGI : WARNA_UNTUNG} stroke={SURFACE} strokeWidth={1.5} opacity={aktif && aktif !== d.kunci ? 0.45 : 0.92} className="grafik-titik" style={{ animationDelay: `${Math.min(i, 40) * 12}ms` }} />
+          </g>
+        ))}
+        {[-ujung, 0, ujung].map((v, i) => (
+          <text key={i} x={i === 0 ? pad : i === 1 ? x(0) : lebar - pad} y={tinggi - 6} textAnchor={i === 0 ? 'start' : i === 1 ? 'middle' : 'end'} className="tabular fill-on-surface-variant text-[11px]">
+            {i === 1 ? '0' : format(Math.round(v))}
+          </text>
+        ))}
+      </svg>
+      {p && <Tooltip kiriPersen={(x(p.value) / lebar) * 100} warna={p.value < 0 ? WARNA_RUGI : WARNA_UNTUNG} judul={p.judul} nilai={format(p.value)} sub={p.sub} />}
     </div>
   )
 }

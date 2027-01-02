@@ -1,6 +1,6 @@
 import * as React from 'react'
 import * as SelectPrimitive from '@radix-ui/react-select'
-import { Check, ChevronsUpDown } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const Select = SelectPrimitive.Root
@@ -20,7 +20,8 @@ function klikHantu(el: HTMLElement) {
   return tutupLuar.x >= r.left && tutupLuar.x <= r.right && tutupLuar.y >= r.top && tutupLuar.y <= r.bottom
 }
 
-function SelectTrigger({ className, children, onPointerDown, onClick, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+/** `pil`: bentuk saringan data (pil gading timbul), bukan kolom isian. */
+function SelectTrigger({ className, children, onPointerDown, onClick, pil, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger> & { pil?: boolean }) {
   return (
     <SelectPrimitive.Trigger
       onPointerDown={(e) => {
@@ -34,8 +35,9 @@ function SelectTrigger({ className, children, onPointerDown, onClick, ...props }
         tutupLuar = { x: -1, y: -1, waktu: 0 }
       }}
       className={cn(
-        'inset-field flex h-12 w-full items-center justify-between gap-2 rounded-md px-3.5 text-left text-body-lg text-on-surface',
-        'transition-shadow duration-200 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+        'flex w-full items-center justify-between gap-2 text-left text-on-surface',
+        pil ? 'glass-1 h-10 rounded-full px-4 text-body-sm' : 'inset-field h-12 rounded-md px-3.5 text-body-lg',
+        'transition-shadow duration-200 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
         'data-[placeholder]:text-on-surface-variant',
         className,
       )}
@@ -43,9 +45,7 @@ function SelectTrigger({ className, children, onPointerDown, onClick, ...props }
     >
       <span className="min-w-0 truncate">{children}</span>
       <SelectPrimitive.Icon asChild>
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-container-lowest text-primary shadow-sm">
-          <ChevronsUpDown className="size-4" aria-hidden="true" />
-        </span>
+        <ChevronDown className="size-5 shrink-0 text-primary" aria-hidden="true" />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   )
@@ -71,7 +71,7 @@ function SelectContent({
         }}
         className={cn(
           // Latar padat: teks di belakang daftar tidak ikut terlihat (terutama di iOS tanpa blur).
-          'z-[70] overflow-hidden rounded-lg border border-outline-variant/50 bg-surface-container-lowest shadow-[0_12px_32px_rgba(15,23,42,0.18)]',
+          'z-[70] overflow-hidden rounded-lg glass-3',
           // Daftar panjang dibatasi setinggi ruang yang tersedia di layar, lalu digulir.
           position === 'popper' && 'max-h-[min(var(--radix-select-content-available-height),24rem)] w-[var(--radix-select-trigger-width)]',
           className,

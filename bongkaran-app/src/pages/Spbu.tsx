@@ -157,7 +157,7 @@ export function UnitBisnis() {
             <Building2 className="size-5" />
           </span>
           <div className="flex min-w-0 flex-col">
-            <span className="text-tag uppercase text-primary">Area Business Head</span>
+            <span className="text-body-sm font-semibold text-primary">Area Business Head</span>
             <span className="text-headline-md font-bold text-on-surface">{semua.length} unit bisnis</span>
           </div>
         </div>
@@ -269,7 +269,7 @@ export function TambahSpbu() {
         <Input id="spbu-kode" autoComplete="off" placeholder="Mis. 54.644.01" value={kode} onChange={(e) => (setError(null), setKode(e.target.value))} />
       </Field>
       <span className="text-body-sm text-on-surface-variant">
-        Setelah dibuat, buat akun pengawas SPBU ini di Profil &gt; Anggota. Pengawas wajib melengkapi identitas SPBU dan database tangki saat pertama masuk.
+        Setelah itu buat akun pengawasnya di Profil &gt; Anggota. Pengawas melengkapi identitas SPBU dan tangki saat pertama masuk.
       </span>
       <ErrorBox text={error} />
       <Button size="lg" disabled={simpan} onClick={() => void kirim()}>
@@ -302,17 +302,17 @@ export function SiapkanSpbu() {
             <Building2 className="size-5" />
           </span>
           <div className="flex min-w-0 flex-col">
-            <span className="text-tag uppercase text-primary">{app.spbu?.nama || 'SPBU baru'}</span>
+            <span className="text-body-sm font-semibold text-primary">{app.spbu?.nama || 'SPBU baru'}</span>
             <span className="text-headline-md font-bold text-on-surface">Lengkapi data SPBU dulu</span>
             <span className="text-body-sm text-on-surface-variant">
-              SPBU ini belum punya database. Isi identitas SPBU sebelum memakai modul lain. Database tangki (tabel kalibrasi) boleh menyusul: tanpa tangki, stok awal shift dan hitung volume dari tinggi belum tersedia.
+              Isi identitas SPBU dulu. Data tangki boleh menyusul; tanpa tangki, stok awal shift belum bisa diisi.
             </span>
           </div>
         </div>
         <ol className="grid grid-cols-2 gap-space-xs">
           {langkah.map((l) => (
-            <li key={l.no} className={cn('flex items-center gap-2 rounded-md px-space-sm py-space-xs text-body-sm font-semibold', l.selesai ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800')}>
-              <span aria-hidden="true" className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold', l.selesai ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white')}>
+            <li key={l.no} className={cn('flex items-center gap-2 rounded-md px-space-sm py-space-xs text-body-sm font-semibold', l.selesai ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900')}>
+              <span aria-hidden="true" className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold', l.selesai ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white')}>
                 {l.selesai ? '✓' : l.no}
               </span>
               <span>
@@ -341,7 +341,7 @@ export function SiapkanSpbu() {
             <JumlahField id="siap-dispenser" label="Jumlah dispenser" value={s.jumlahDispenser ?? 0} max={60} onChange={(n) => app.updateSettings({ jumlahDispenser: n })} />
           </div>
           {!app.identitasLengkap && (
-            <span className="flex items-start gap-1.5 text-body-sm text-amber-800">
+            <span className="flex items-start gap-1.5 text-body-sm text-amber-900">
               <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
               Wajib: nama, kode SPBU, dan jumlah pulau pompa.
             </span>
@@ -367,12 +367,12 @@ export function SpbuBelumSiap() {
   const app = useApp()
   return (
     <GlassCard level={2} className="flex flex-col items-center gap-space-sm p-space-md text-center">
-      <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+      <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-amber-50 text-amber-900">
         <Cylinder className="size-6" />
       </span>
       <span className="text-body-md font-bold text-on-surface">Data {app.spbu?.nama || 'SPBU'} belum lengkap</span>
       <span className="text-body-sm text-on-surface-variant">
-        Pengawas SPBU perlu mengisi identitas SPBU terlebih dahulu. Setelah itu modul untuk peran {roleLabel(app.role)} dapat dipakai.
+        Modul {roleLabel(app.role)} dapat dipakai setelah pengawas mengisi identitas SPBU.
       </span>
       <Button variant="glass" size="pill" onClick={() => window.location.reload()}>
         <RefreshCw aria-hidden="true" />

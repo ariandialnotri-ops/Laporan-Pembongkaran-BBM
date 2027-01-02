@@ -14,8 +14,8 @@ import { GRUP_PERSETUJUAN, GRUP_TEMUAN, useInbox, type ItemInbox } from '@/lib/u
 import { cn } from '@/lib/utils'
 
 const NADA: Record<ItemInbox['tingkat'], { kelas: string; Ikon: typeof Clock }> = {
-  tugas: { kelas: 'bg-orange-500 text-white', Ikon: Clock },
-  lewat: { kelas: 'bg-red-600 text-white', Ikon: CircleAlert },
+  tugas: { kelas: 'bg-amber-400 text-amber-950', Ikon: Clock },
+  lewat: { kelas: 'bg-error text-white', Ikon: CircleAlert },
   segera: { kelas: 'bg-amber-400 text-amber-950', Ikon: CalendarClock },
 }
 
@@ -121,7 +121,7 @@ export function Inbox() {
 
       {!semua.length && (
         <GlassCard level={1} className="flex flex-col items-center gap-space-xs p-space-lg text-center">
-          <Zap aria-hidden="true" className="size-6 text-emerald-600" />
+          <Zap aria-hidden="true" className="size-6 text-emerald-800" />
           <span className="text-body-md font-semibold text-on-surface">Semua tugas sudah dikerjakan</span>
         </GlassCard>
       )}

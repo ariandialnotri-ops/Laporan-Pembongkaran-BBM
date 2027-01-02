@@ -20,14 +20,14 @@ export function TandaRevisi({ dari, ringkas = false, className }: { dari: unknow
   return ringkas ? (
     <span
       title={`Revised by Developer · ${waktu(r.at)}${kali}`}
-      className={cn('inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-violet-800', className)}
+      className={cn('inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold  text-primary', className)}
     >
       <Wrench aria-hidden="true" className="size-3" />
       Revised by Developer
     </span>
   ) : (
-    <span role="note" className={cn('flex items-center gap-2 rounded-md border border-violet-200 bg-violet-50 px-space-sm py-1.5 text-body-sm text-violet-900', className)}>
-      <Wrench aria-hidden="true" className="size-4 shrink-0 text-violet-700" />
+    <span role="note" className={cn('flex items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-space-sm py-1.5 text-body-sm text-on-surface', className)}>
+      <Wrench aria-hidden="true" className="size-4 shrink-0 text-primary" />
       <span>
         <b>Revised by Developer</b> · {waktu(r.at)}
         {kali}

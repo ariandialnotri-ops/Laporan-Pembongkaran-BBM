@@ -37,14 +37,14 @@ const BULATAN: Record<NadaLangkah, string> = {
   aktif: 'bg-primary text-on-primary ring-4 ring-primary/20',
   nanti: 'bg-surface-container-high text-on-surface-variant',
   error: 'bg-error text-on-error',
-  info: 'bg-cyan-600 text-white',
+  info: 'bg-primary text-white',
 }
 const GARIS: Record<NadaLangkah, string> = {
   selesai: 'bg-emerald-500',
   aktif: 'bg-primary/40',
   nanti: 'bg-outline-variant/60',
   error: 'bg-error/50',
-  info: 'bg-cyan-500',
+  info: 'bg-primary',
 }
 
 /**
@@ -73,7 +73,7 @@ export function Stepper({ langkah, judul, className }: { langkah: Langkah[]; jud
           return (
             <li key={l.key} className="flex gap-space-sm" aria-current={aktif ? 'step' : undefined}>
               <div className="flex w-11 shrink-0 flex-col items-center">
-                <span className={cn('h-4 text-[11px] font-bold leading-4 tracking-wide', d ? (l.nada === 'error' ? 'text-error' : 'text-primary') : 'text-transparent')}>{d ? BLN[d.getMonth()] : '·'}</span>
+                <span className={cn('h-4 text-xs font-bold leading-4 ', d ? (l.nada === 'error' ? 'text-error' : 'text-primary') : 'text-transparent')}>{d ? BLN[d.getMonth()] : '·'}</span>
                 <span className={cn('tabular flex size-9 shrink-0 items-center justify-center rounded-full text-body-sm font-bold shadow-sm', BULATAN[l.nada])}>
                   {d ? String(d.getDate()).padStart(2, '0') : l.nada === 'error' ? <X aria-hidden="true" className="size-4" /> : l.nada === 'selesai' ? <Check aria-hidden="true" className="size-4" /> : i + 1}
                 </span>
@@ -90,7 +90,7 @@ export function Stepper({ langkah, judul, className }: { langkah: Langkah[]; jud
               >
                 <span className="flex items-start justify-between gap-2">
                   <span className="text-body-md font-bold text-on-surface">{l.judul}</span>
-                  {l.tag && <span className={cn('shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wide', l.nada === 'error' ? 'bg-error-container text-on-error-container' : l.nada === 'selesai' ? 'bg-emerald-50 text-emerald-700' : 'bg-primary/10 text-primary')}>{l.tag}</span>}
+                  {l.tag && <span className={cn('shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-bold ', l.nada === 'error' ? 'bg-error-container text-on-error-container' : l.nada === 'selesai' ? 'bg-emerald-50 text-emerald-800' : 'bg-primary/10 text-primary')}>{l.tag}</span>}
                 </span>
                 <span className="tabular flex flex-wrap items-center gap-1 text-xs font-semibold text-on-surface-variant">
                   <Clock aria-hidden="true" className="size-3.5" />

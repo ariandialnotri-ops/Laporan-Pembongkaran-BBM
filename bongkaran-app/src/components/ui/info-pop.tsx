@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { CircleHelp } from 'lucide-react'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
@@ -30,11 +31,9 @@ export function InfoPop({ judul, children, className, label }: { judul: string; 
   )
 }
 
-/** Baris kecil di atas halaman: ikon Bantuan di kanan, membuka penjelasan fitur. */
+/** Bantuan halaman: tombol "?" di header (sebelah profil), supaya isi halaman langsung dimulai dari datanya. */
 export function InfoHalaman({ judul, children }: { judul: string; children: ReactNode }) {
-  return (
-    <div className="animate-entrance-1 -mb-space-xs flex justify-end px-space-xs">
-      <InfoPop judul={judul}>{children}</InfoPop>
-    </div>
-  )
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => setSlot(document.getElementById('bantuan-halaman')), [])
+  return slot ? createPortal(<InfoPop judul={judul} className="glass-1 size-11 text-primary">{children}</InfoPop>, slot) : null
 }

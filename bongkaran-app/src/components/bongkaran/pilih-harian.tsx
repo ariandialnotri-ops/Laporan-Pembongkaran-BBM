@@ -41,9 +41,9 @@ export function PilihHarian({
                 role="radio"
                 aria-checked={aktif}
                 onClick={() => setTanggal(t)}
-                className={cn('flex w-14 flex-col items-center gap-1 rounded-[14px] py-2 transition-colors', aktif ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-lowest/80 text-on-surface')}
+                className={cn('flex w-14 flex-col items-center gap-1 rounded-md py-2 transition-colors', aktif ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-lowest/80 text-on-surface')}
               >
-                <span className={cn('text-xs uppercase', aktif ? 'text-on-primary/80' : 'text-on-surface-variant')}>{hariSingkat(d)}</span>
+                <span className={cn('text-xs ', aktif ? 'text-on-primary/80' : 'text-on-surface-variant')}>{hariSingkat(d)}</span>
                 <span className="tabular text-body-md font-bold">{d.getDate()}</span>
                 <span className={cn('flex rounded-full px-1 py-0.5', aktif && 'bg-white/90')}>
                   <TitikStatus status={s} label={`${formatTanggalIso(t)}: ${s}`} />
@@ -59,7 +59,7 @@ export function PilihHarian({
           status={st}
           statis={!bisaIsi}
           judul={`${judul} · ${formatTanggalIso(tanggal)}`}
-          sub={`Shift 1 · paling lambat ${BATAS_HARIAN}${bisaIsi ? '' : ' · hanya dapat diisi pada hari yang sama'}`}
+          sub={`Shift 1 · paling lambat ${BATAS_HARIAN}${bisaIsi ? '' : '  · hanya hari yang sama'}`}
           keterangan={keterangan?.(tanggal, st)}
         />
       </div>

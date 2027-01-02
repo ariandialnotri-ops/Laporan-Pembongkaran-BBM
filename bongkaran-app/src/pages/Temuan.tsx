@@ -8,6 +8,7 @@ import { FotoWajib } from '@/components/bongkaran/foto-lokal'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { Loading } from '@/components/bongkaran/load-state'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -80,7 +81,7 @@ export function DaftarTemuan() {
         </ul>
       ) : (
         <GlassCard level={1} className="flex flex-col items-center gap-space-xs p-space-lg text-center">
-          <CircleCheck aria-hidden="true" className="size-8 text-emerald-600" />
+          <CircleCheck aria-hidden="true" className="size-8 text-emerald-800" />
           <span className="text-body-md font-semibold text-on-surface">{aktif === 'saya' ? 'Tidak ada temuan yang menunggu Anda' : 'Tidak ada temuan di sini'}</span>
         </GlassCard>
       )}
@@ -234,12 +235,14 @@ export function TemuanBaru() {
           {!tampil.length && <span className="py-space-sm text-body-sm text-on-surface-variant">Tidak ada personil yang cocok.</span>}
         </div>
         <span className="text-body-sm text-on-surface-variant">Hanya personil yang punya akun HERMES di SPBU ini.</span>
-        <ErrorBox text={error} />
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
         <Button size="lg" disabled={busy} onClick={() => void kirim()}>
           {busy ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           Kirim ke {sah.length || ''} PIC
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )

@@ -291,7 +291,7 @@ export function WaKartu({ waText }: { waText: string }) {
   return (
     <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
       <h2 className="text-body-lg font-bold text-on-surface">Laporan WhatsApp</h2>
-      <pre className="inset-field tabular max-h-72 overflow-auto whitespace-pre-wrap rounded-md p-space-sm text-numeric-sm text-on-surface">{waText}</pre>
+      <pre className="bg-surface-container-low tabular max-h-72 overflow-auto whitespace-pre-wrap rounded-md p-space-sm text-numeric-sm text-on-surface">{waText}</pre>
       <div className="grid grid-cols-2 gap-space-xs">
         <Button variant="glass" size="pill" onClick={copy}>
           <Copy aria-hidden="true" />

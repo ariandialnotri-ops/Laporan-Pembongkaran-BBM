@@ -42,8 +42,8 @@ export function PilihCari({ id, value, onChange, options, placeholder = 'Pilih',
         aria-expanded={buka}
         onClick={() => (setQ(''), setBuka(true))}
         className={cn(
-          'flex min-h-12 w-full items-center gap-space-xs rounded-md border bg-surface-container-lowest px-space-sm py-1.5 text-left text-body-md shadow-sm transition-colors hover:bg-surface-container-low',
-          invalid ? 'border-error' : 'border-outline-variant',
+          'flex min-h-12 w-full items-center gap-space-xs inset-field rounded-md px-3.5 py-1.5 text-left text-body-md',
+          invalid && 'ring-2 ring-error',
         )}
       >
         <span className="flex min-w-0 flex-1 flex-col">
@@ -56,7 +56,7 @@ export function PilihCari({ id, value, onChange, options, placeholder = 'Pilih',
             <span className="text-on-surface-variant">{placeholder}</span>
           )}
         </span>
-        <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />
+        <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-primary" />
       </button>
       <Sheet open={buka} onOpenChange={setBuka} title={judul} description={deskripsi}>
         <div className="flex flex-col gap-space-sm pb-space-md">
@@ -90,7 +90,7 @@ export function PilihCari({ id, value, onChange, options, placeholder = 'Pilih',
                       <span className={cn('text-body-md font-semibold', on ? 'text-primary' : 'text-on-surface')}>{o.label}</span>
                       {o.sub && <span className="text-xs leading-snug text-on-surface-variant">{o.sub}</span>}
                     </span>
-                    {o.tanda && <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">{o.tanda}</span>}
+                    {o.tanda && <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-800">{o.tanda}</span>}
                     {on && <Check aria-hidden="true" className="size-5 shrink-0 text-primary" />}
                   </button>
                 </li>

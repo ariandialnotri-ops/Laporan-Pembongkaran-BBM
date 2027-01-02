@@ -20,6 +20,7 @@ import { genId } from '@/lib/image'
 import { angka, awalHitung, bacaSoh, hitungStok, tebakKategori, type BarisBos, type BarisSoh, type BosHari, jamKini, KATEGORI_NFR, labelKategori, muatRentang, rupiah, type ItemNfr, type KategoriNfr, type Produk, type ProdukNfr, type Stok, type StokNfr, type Trx, type TrxNfr } from '@/lib/nfr'
 import { currentShift } from '@/lib/shift'
 import { bacaFileTabel } from '@/lib/tabel-impor'
+import { kelasPilihan } from '@/lib/gaya-pilihan'
 import { cn } from '@/lib/utils'
 import { InfoPop } from '@/components/ui/info-pop'
 
@@ -158,7 +159,7 @@ function Kasir({ produk, stok, trx, onSimpan }: { produk: Produk[]; stok: Map<st
       </div>
       <div className="flex gap-2 overflow-x-auto pb-1">
         {[{ key: 'semua' as const, label: 'Semua' }, ...KATEGORI_NFR].map((x) => (
-          <button key={x.key} type="button" onClick={() => setKat(x.key)} className={cn('h-10 shrink-0 rounded-full border px-4 text-body-sm font-semibold', kat === x.key ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface-container-lowest text-on-surface-variant')}>
+          <button key={x.key} type="button" onClick={() => setKat(x.key)} className={cn(kelasPilihan(kat === x.key), 'shrink-0')}>
             {x.label}
           </button>
         ))}
@@ -360,7 +361,7 @@ function LembarStok({ jenis, produk, stok, onTutup, onUbah }: { jenis: 'terima' 
       open
       onOpenChange={(o) => !o && onTutup()}
       title={jenis === 'terima' ? 'Terima barang' : 'Stock opname NFR'}
-      description={jenis === 'terima' ? 'Isi jumlah barang yang diterima sesuai DO/faktur.' : 'Isi hasil hitung fisik tiap barang. Kosongkan barang yang tidak dihitung.'}
+      description={jenis === 'terima' ? 'Jumlah diterima sesuai DO/faktur.' : 'Hasil hitung fisik. Kosongkan yang tidak dihitung.'}
       footer={
         <Button size="lg" className="flex-1" disabled={busy} onClick={() => void simpan()}>
           {busy ? 'Menyimpan…' : 'Simpan'}
@@ -739,7 +740,7 @@ function LembarImporSoh({ produk, onTutup, onUbah }: { produk: Produk[]; onTutup
               <span className="block text-body-sm text-on-surface-variant">Stok sistem diganti angka Stock dari BOS.</span>
             </span>
           </label>
-          <p className="text-body-sm text-on-surface-variant">Produk baru dengan stok 0 disimpan nonaktif. Harga jual diambil dari data sales BOS bila ada; sisanya isi di Kelola produk & harga.</p>
+          <p className="text-body-sm text-on-surface-variant">Produk baru berstok 0 disimpan nonaktif. Harga yang belum ada diisi di Kelola produk & harga.</p>
           <ul className="flex max-h-72 flex-col divide-y divide-outline-variant/50 overflow-y-auto rounded-md border border-outline-variant/60">
             {baris.map((b, i) => (
               <li key={`${b.kode}-${i}`} className="flex items-center gap-2 px-space-sm py-1.5 text-body-sm">

@@ -136,7 +136,7 @@ export function IdentitasSpbu() {
             <input ref={logoRef} type="file" accept="image/*" className="sr-only" onChange={(e) => void onLogo(e.target.files?.[0])} />
           </fieldset>
         </GlassCard>
-        <Link to="/pengaturan/fasilitas" className="animate-entrance-2 flex items-center gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md shadow-sm">
+        <Link to="/pengaturan/fasilitas" className="animate-entrance-2 flex items-center gap-space-sm glass-2 rounded-lg p-space-md">
           <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
             <Warehouse className="size-5" />
           </span>
@@ -153,8 +153,7 @@ export function IdentitasSpbu() {
           <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
             <JumlahField id="set-simpan-foto" label="Lama foto disimpan (bulan)" value={fotoSimpanBulan(s)} max={24} onChange={(n) => app.updateSettings({ fotoSimpanBulan: Math.max(1, n) })} />
             <span className="text-body-sm text-on-surface-variant">
-              Setiap tanggal 5 pukul 01.00 WIB, foto yang diunggah sebelum tanggal 1 {fotoSimpanBulan(s)} bulan lalu dihapus dari server agar penyimpanan gratis tidak penuh.
-              Data laporan tetap tersimpan. Pengawas/ABH dapat mengunduh arsip ZIP foto per bulan kapan saja di Report &gt; Arsip Foto.
+              Setiap tanggal 5 pukul 01.00 WIB, foto yang diunggah sebelum tanggal 1 {fotoSimpanBulan(s)} bulan lalu dihapus dari server. Data laporan tetap tersimpan. Arsip ZIP ada di Report &gt; Arsip Foto.
             </span>
           </GlassCard>
         </section>
@@ -196,7 +195,7 @@ export function AturanPemeriksaan() {
       {readOnly && (
         <GlassCard level={1} className="animate-entrance-1 flex items-center gap-space-sm p-space-md text-body-sm text-on-surface-variant">
           <Lock aria-hidden="true" className="size-4 shrink-0 text-primary" />
-          Aturan pemeriksaan hanya dapat diubah oleh Admin Aplikasi. ABH dan peran lain hanya dapat melihat.
+          Hanya Admin Aplikasi yang dapat mengubah aturan.
         </GlassCard>
       )}
       <fieldset disabled={readOnly} className="min-w-0">
@@ -212,7 +211,7 @@ export function AturanPemeriksaan() {
               <RuleInput id="set-do" suffix="L" value={r.literPerDO} onChange={(n) => setRule('literPerDO', n)} />
             </Field>
           </div>
-          <span className="text-tag uppercase text-primary">Batas peringatan input bongkaran</span>
+          <span className="text-body-sm font-semibold text-primary">Batas peringatan input bongkaran</span>
           <div className="grid grid-cols-2 gap-space-sm">
             <Field label="Deepstick vs ATG (langkah 7)" htmlFor="set-dip-mm">
               <RuleInput id="set-dip-mm" suffix="mm" value={r.batasDipAtgMm} onChange={(n) => setRule('batasDipAtgMm', n)} />
@@ -233,7 +232,7 @@ export function AturanPemeriksaan() {
               <RuleInput id="set-totalisator" suffix="L" value={r.batasTotalisatorL} onChange={(n) => setRule('batasTotalisatorL', n)} />
             </Field>
           </div>
-          <Field label="PIN penanggung jawab (opsional)" htmlFor="set-pin" hint="Bila diisi, izin lanjut saat selisih tera di luar batas wajib memasukkan PIN ini.">
+          <Field label="PIN penanggung jawab (opsional)" htmlFor="set-pin" hint="Diminta saat memberi izin lanjut selisih tera di luar batas.">
             <Input id="set-pin" type="password" inputMode="numeric" value={s.pinPenanggungJawab} onChange={(e) => app.updateSettings({ pinPenanggungJawab: e.target.value })} />
           </Field>
         </GlassCard>
@@ -247,7 +246,7 @@ export function DataAcuan() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-xs p-space-md">
-        <span className="text-tag uppercase text-primary">Tabel ASTM 53, density reduction to 15°C</span>
+        <span className="text-body-sm font-semibold text-primary">Tabel ASTM 53, density reduction to 15°C</span>
         <span className="text-body-sm text-on-surface">Cakupan densitas observasi {TABLE53_COVERAGE}. Di luar cakupan dipakai rumus ASTM D1250 Tabel 53B.</span>
         {TABLE53_CORRECTIONS.length > 0 && (
           <span className="text-body-sm text-on-surface-variant">
@@ -314,12 +313,12 @@ export function FasilitasSpbu() {
     <div className="flex flex-col gap-space-md">
       {readOnly && <HanyaAbh />}
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <span className="text-tag uppercase text-primary">Fasilitas SPBU</span>
+        <span className="text-body-sm font-semibold text-primary">Fasilitas SPBU</span>
         <span className="tabular text-headline-md font-bold text-on-surface">
           {ada.length} dari {FASILITAS.length} fasilitas ada
         </span>
         <span className="text-body-sm text-on-surface-variant">
-          Fasilitas menentukan kartu perawatan & checklist housekeeping di Operasional SPBU, serta titik ukur di Pengukuran Grounding. Matikan fasilitas yang tidak dimiliki SPBU ini: form-nya otomatis N/A dan tidak masuk KPI.
+          Matikan fasilitas yang tidak dimiliki SPBU: form-nya menjadi N/A dan tidak masuk KPI.
         </span>
       </GlassCard>
       <fieldset disabled={readOnly} className="flex min-w-0 flex-col gap-space-md">
@@ -340,7 +339,7 @@ export function FasilitasSpbu() {
                         {!on && form.length > 0 ? ' · N/A, tidak masuk KPI' : ''}
                       </span>
                     </span>
-                    <span className={cn('shrink-0 text-body-sm font-semibold', on ? 'text-emerald-700' : 'text-on-surface-variant')}>{on ? 'Ada' : 'Tidak ada'}</span>
+                    <span className={cn('shrink-0 text-body-sm font-semibold', on ? 'text-emerald-800' : 'text-on-surface-variant')}>{on ? 'Ada' : 'Tidak ada'}</span>
                     <input type="checkbox" role="switch" aria-label={`${f.label} ada`} className="mt-0.5 size-5 shrink-0 accent-primary" checked={on} onChange={(e) => ubah(f.key, e.target.checked)} />
                   </label>
                 )

@@ -10,6 +10,7 @@ import { parseAngka } from '@/lib/format'
 import type { Settings } from '@/lib/sop'
 import { FOTO_TAKAR, fotoTakar, opsiLabel, takarStatus, TOLERANSI_TAKAR_ML } from '@/lib/takar'
 import { ABU, adaTidak, baris, blokTtd, ddmmyyyy, hash, HIJAU, kakiHalaman, kepala, kotakRingkas, lampiranFoto, LEBAR, M, MERAH, BAWAH, penandaUnik, pita, tabel } from '@/lib/report/ba-umum'
+import { cekBatal } from '@/lib/ekspor'
 
 export interface BaTakarInput {
   tanggal: string
@@ -182,5 +183,6 @@ export async function exportBaTakarPdf({ tanggal, records, settings, fotoData }:
   }
 
   kakiHalaman(doc, noBa, verif)
+  cekBatal()
   doc.save(filename)
 }

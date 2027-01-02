@@ -10,6 +10,7 @@ import type { CellValue } from './numfmt'
 import { HALAMAN_SHEET, type LembarOps } from './ops'
 import type { Layout } from './sheet-canvas'
 import type { Photo, Settings } from '@/lib/sop'
+import { cekBatal } from '@/lib/ekspor'
 
 type RGB = [number, number, number]
 const NAVY: RGB = [31, 78, 121]
@@ -277,5 +278,7 @@ export async function buatOpsPdf(input: OpsPdfInput & { lembar: LembarOps[] }) {
 }
 
 export async function exportOpsPdf(input: OpsPdfInput & { lembar: LembarOps[] }, filename: string) {
-  ;(await buatOpsPdf(input)).save(filename)
+  const doc = await buatOpsPdf(input)
+  cekBatal()
+  doc.save(filename)
 }

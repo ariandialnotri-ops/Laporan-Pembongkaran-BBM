@@ -10,6 +10,7 @@ import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { PilihShift, useKunciShift } from '@/components/bongkaran/pilih-shift'
 import { SectionHeader } from '@/components/bongkaran/section-header'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -252,7 +253,7 @@ function ClosingForm({ tanggal, shift, totalizer }: { tanggal: string; shift: Sh
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-xs p-space-md">
-        <span className="text-tag uppercase text-primary">Closing shift · {formatTanggalIso(tanggal)}</span>
+        <span className="text-body-sm font-semibold text-primary">Closing shift · {formatTanggalIso(tanggal)}</span>
         <span className="text-headline-md font-bold text-on-surface">{shiftLabel(shift)}</span>
         <span className="flex items-start gap-space-xs text-body-sm text-on-surface-variant">
           <EyeOff aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
@@ -303,7 +304,7 @@ function ClosingForm({ tanggal, shift, totalizer }: { tanggal: string; shift: Sh
       <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
         <FotoWajib
           label="Foto struk settlement EDC / amplop setoran"
-          hint="Struk settlement EDC & QRIS, rekap non tunai, amplop/cash bag. Maks. 4 foto, digabung menjadi kolase untuk WhatsApp (tidak disimpan)."
+          hint="Struk settlement EDC & QRIS, rekap non tunai, cash bag. Maks. 4 foto, hanya untuk WhatsApp."
           fotos={foto}
           busy={busy === 'foto'}
           disabled={busy === 'kirim'}
@@ -323,12 +324,14 @@ function ClosingForm({ tanggal, shift, totalizer }: { tanggal: string; shift: Sh
         <Field label="Catatan (opsional)" htmlFor="cl-catatan">
           <Input id="cl-catatan" autoComplete="off" value={catatan} onChange={(e) => setCatatan(e.target.value)} />
         </Field>
-        <ErrorBox text={error} />
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
         <Button size="lg" disabled={busy !== null} onClick={() => void kirim()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Lock aria-hidden="true" />}
           Kirim & kunci closing {namaShift}
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )
@@ -368,7 +371,7 @@ function ClosingDetail({ rec, onHapus }: { rec: ClosingRecord; onHapus: () => vo
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-xs p-space-md">
         <div className="flex items-start justify-between gap-space-sm">
           <span className="flex flex-col">
-            <span className="text-tag uppercase text-primary">Closing · {formatTanggalIso(rec.tanggal)}</span>
+            <span className="text-body-sm font-semibold text-primary">Closing · {formatTanggalIso(rec.tanggal)}</span>
             <span className="text-headline-md font-bold text-on-surface">{shiftLabel(rec.shift as Shift)}</span>
           </span>
           <Pill tone={r.selisih === null ? 'neutral' : r.selisih < 0 ? 'error' : 'success'}>{labelSelisih(r.selisih)}</Pill>

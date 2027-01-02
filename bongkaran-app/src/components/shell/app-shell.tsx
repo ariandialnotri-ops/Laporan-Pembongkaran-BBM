@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useApp } from '@/lib/app-state'
 import { cn } from '@/lib/utils'
-import { AmbientOrbs } from './ambient-orbs'
 import { AppHeader } from './app-header'
 import { DockNav } from './dock-nav'
 import { PeringatanRuang } from './peringatan-ruang'
@@ -62,7 +61,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
 
       <div className="print:hidden">
-        <AmbientOrbs />
       </div>
       <SidebarTetap tertutup={tertutup} />
       <SidebarLaci open={laci} onOpenChange={setLaci} />
@@ -73,7 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className={cn('transition-[padding] duration-300 motion-reduce:transition-none print:p-0', !tertutup && 'lg:pl-72')}>
         <main
           id="konten"
-          className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-margin pb-[calc(6rem+env(safe-area-inset-bottom,0px))] pt-[calc(5rem+env(safe-area-inset-top,0px))] lg:pb-12 print:max-w-none print:p-0"
+          className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col px-margin pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] pt-[calc(5rem+env(safe-area-inset-top,0px))] lg:pb-12 print:max-w-none print:p-0"
         >
           {/* Kunci berganti setelah tarik-segarkan: isi halaman dipasang ulang dan memuat ulang datanya. */}
           <div key={segar.kunci} className="flex flex-1 flex-col">

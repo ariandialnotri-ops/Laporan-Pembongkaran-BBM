@@ -55,7 +55,7 @@ function Angka({ items }: { items: [string, string | number, boolean?][] }) {
     <div className={cn('grid gap-space-xs', items.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3')}>
       {items.map(([l, v, buruk]) => (
         <div key={l} className={cn('rounded-md p-space-xs text-center', buruk ? 'bg-amber-50' : 'bg-surface-container-low')}>
-          <span className={cn('tabular block text-numeric-md font-bold', buruk ? 'text-amber-800' : 'text-on-surface')}>{v}</span>
+          <span className={cn('tabular block text-numeric-md font-bold', buruk ? 'text-amber-900' : 'text-on-surface')}>{v}</span>
           <span className="text-xs font-semibold text-on-surface-variant">{l}</span>
         </div>
       ))}
@@ -110,7 +110,7 @@ function GrafikHenti({ periode }: { periode: Periode }) {
   })
   const total = items.reduce((n, x) => n + x.menit, 0)
   return (
-    <Kartu icon={Ban} judul="Lama stop penyaluran per produk" sub={items.length ? `${items.length} kejadian · total ${jamMenit(total)} pada periode` : 'Tidak ada stop penyaluran pada periode'} ke="/stop-penyaluran" aksi="Detail" className="animate-entrance-2">
+    <Kartu icon={Ban} judul="Lama stop penyaluran per produk" sub={items.length ? `${items.length} kejadian · ${jamMenit(total)}` : 'Tidak ada'} ke="/stop-penyaluran" aksi="Detail" className="animate-entrance-2">
       <HBarChart data={data} format={jamMenit} label="Lama stop penyaluran per produk" />
     </Kartu>
   )
@@ -130,23 +130,23 @@ export function DashboardHsse({ periode }: { periode: Periode }) {
     <div className="grid grid-cols-1 gap-space-md lg:grid-cols-2 lg:items-start">
       <KpiHsse periode={periode} className="animate-entrance-1 lg:col-span-2" />
       {apar.length > 0 && (
-        <Kartu icon={FireExtinguisher} judul="Kondisi APAR & APAB" sub={`${apar.length} unit · status saat ini`} ke="/apar" aksi="APAR" className="animate-entrance-2">
+        <Kartu icon={FireExtinguisher} judul="Kondisi APAR & APAB" sub={`${apar.length} unit`} ke="/apar" aksi="APAR" className="animate-entrance-2">
           <DonutChart
             label="Kondisi APAR & APAB"
             subTengah="unit"
             tengah={String(apar.length)}
             satuan=" unit"
             data={[
-              { label: 'Baik', value: nApar('baik'), warna: STATUS_WARNA.baik, ikon: <CircleCheck aria-hidden="true" className="size-3.5 text-emerald-700" /> },
-              { label: 'Belum diperiksa bulan ini', value: nApar('belum'), warna: STATUS_WARNA.peringatan, ikon: <Clock aria-hidden="true" className="size-3.5 text-amber-700" /> },
-              { label: 'Isi ulang / uji lewat', value: nApar('lewat'), warna: STATUS_WARNA.kritis, ikon: <CircleAlert aria-hidden="true" className="size-3.5 text-red-700" /> },
-              { label: 'Ada temuan', value: nApar('temuan'), warna: STATUS_WARNA.serius, ikon: <TriangleAlert aria-hidden="true" className="size-3.5 text-orange-700" /> },
+              { label: 'Baik', value: nApar('baik'), warna: STATUS_WARNA.baik, ikon: <CircleCheck aria-hidden="true" className="size-3.5 text-emerald-800" /> },
+              { label: 'Belum diperiksa bulan ini', value: nApar('belum'), warna: STATUS_WARNA.peringatan, ikon: <Clock aria-hidden="true" className="size-3.5 text-amber-900" /> },
+              { label: 'Isi ulang / uji lewat', value: nApar('lewat'), warna: STATUS_WARNA.kritis, ikon: <CircleAlert aria-hidden="true" className="size-3.5 text-error" /> },
+              { label: 'Ada temuan', value: nApar('temuan'), warna: STATUS_WARNA.serius, ikon: <TriangleAlert aria-hidden="true" className="size-3.5 text-amber-900" /> },
             ]}
           />
         </Kartu>
       )}
-      <Kartu icon={ShieldAlert} judul="Lapor kejadian" sub={`${ins.length} laporan pada periode`} ke="/laporan/insiden" aksi="Arsip" className="animate-entrance-2">
-        <BarChart data={batangIns} warna={KATEGORI[1]} satuan=" laporan" format={(v) => String(Math.round(v))} label={`Laporan insiden per ${jumlahHari(periode) > HARIAN_MAKS ? 'pekan' : 'hari'}`} />
+      <Kartu icon={ShieldAlert} judul="Lapor kejadian" sub={`${ins.length} laporan`} ke="/laporan/insiden" aksi="Arsip" className="animate-entrance-2">
+        <BarChart data={batangIns} warna="#c2541f" satuan=" laporan" format={(v) => String(Math.round(v))} label={`Laporan insiden per ${jumlahHari(periode) > HARIAN_MAKS ? 'pekan' : 'hari'}`} />
       </Kartu>
       <GrafikHenti periode={periode} />
       <KartuStopPenyaluran className="animate-entrance-1 lg:col-span-2" />
@@ -201,18 +201,18 @@ export function DashboardSales({ periode }: { periode: Periode }) {
     <div className="flex flex-col gap-space-md">
       <KpiFinance periode={periode} className="animate-entrance-1" />
       <div className="grid grid-cols-1 gap-space-md lg:grid-cols-2 lg:items-start">
-        <Kartu icon={TrendingUp} judul="Penjualan BBM per hari" sub={`${formatNumber(totalLiter, 0)} L pada periode${totalRp ? ` · ${rupiah(totalRp)}` : ''}`} ke="/laporan/totalizer" aksi="Totalizer" className="animate-entrance-2">
-          <BarChart data={batangJual} warna={KATEGORI[2]} satuan=" L" label="Penjualan BBM" />
+        <Kartu icon={TrendingUp} judul="Penjualan BBM per hari" sub={`${formatNumber(totalLiter, 0)} L${totalRp ? ` · ${rupiah(totalRp)}` : ''}`} ke="/laporan/totalizer" aksi="Totalizer" className="animate-entrance-2">
+          <BarChart data={batangJual} satuan=" L" label="Penjualan BBM" />
         </Kartu>
-        <Kartu icon={Fuel} judul="Penjualan per produk" sub="Komposisi volume penjualan" className="animate-entrance-2">
+        <Kartu icon={Fuel} judul="Penjualan per produk" className="animate-entrance-2">
           <DonutChart data={jual.map((x, i) => ({ label: x.produk, value: x.liter, warna: warnaProduk(x.produk, i) }))} subTengah="volume" satuan=" L" label="Penjualan per produk" />
         </Kartu>
         {bayar.some((b) => b.value > 0) && (
-          <Kartu icon={Banknote} judul="Metode pembayaran" sub="Dari closing shift pada periode" ke="/finance/closing" aksi="Closing" className="animate-entrance-3">
+          <Kartu icon={Banknote} judul="Metode pembayaran" ke="/finance/closing" aksi="Closing" className="animate-entrance-3">
             <DonutChart data={bayar} subTengah="setoran" format={(v) => rupiah(v)} label="Metode pembayaran" />
           </Kartu>
         )}
-        <Kartu icon={Fuel} judul="Penjualan BBM" sub="Dari totalizer × harga jual" ke="/laporan/totalizer" aksi="Totalizer" className="animate-entrance-2">
+        <Kartu icon={Fuel} judul="Penjualan BBM" ke="/laporan/totalizer" aksi="Totalizer" className="animate-entrance-2">
           {tot === null ? (
             <span className="text-body-sm text-on-surface-variant">Memuat…</span>
           ) : (
@@ -237,7 +237,7 @@ export function DashboardSales({ periode }: { periode: Periode }) {
           )}
         </Kartu>
 
-        <Kartu icon={Banknote} judul="Closing shift" sub="Hitung buta kepala shift: setoran & selisih" ke="/finance/closing" aksi="Closing" className="animate-entrance-2">
+        <Kartu icon={Banknote} judul="Closing shift" ke="/finance/closing" aksi="Closing" className="animate-entrance-2">
           {closing === null ? (
             <span className="text-body-sm text-on-surface-variant">Memuat…</span>
           ) : (
@@ -265,7 +265,7 @@ export function DashboardSales({ periode }: { periode: Periode }) {
           )}
         </Kartu>
 
-        <Kartu icon={HandCoins} judul="Petty cash" sub="Pengajuan, settlement & realisasi pada periode" ke={lihatRp ? '/finance/petty/realisasi' : '/finance/petty'} aksi={lihatRp ? 'Realisasi' : 'Lihat'} className="animate-entrance-3 lg:col-span-2">
+        <Kartu icon={HandCoins} judul="Petty cash" ke={lihatRp ? '/finance/petty/realisasi' : '/finance/petty'} aksi={lihatRp ? 'Realisasi' : 'Lihat'} className="animate-entrance-3 lg:col-span-2">
           {pr === null ? (
             <span className="text-body-sm text-on-surface-variant">Memuat…</span>
           ) : (

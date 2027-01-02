@@ -161,7 +161,7 @@ export function RingkasanBongkaran({
               <div key={r.id} className={cn('flex flex-col gap-1 rounded-md bg-surface-container-low p-space-sm', r.ok === false && 'bg-error-container/50 ring-1 ring-error')}>
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-body-md font-bold text-on-surface">Kompartemen {r.kompartemenNo}</span>
-                  <span className={cn('text-body-sm font-bold', r.ok ? 'text-emerald-700' : r.ok === false ? 'text-error' : 'text-on-surface-variant')}>{r.ok ? 'Sesuai' : r.ok === false ? 'Tidak sesuai' : '-'}</span>
+                  <span className={cn('text-body-sm font-bold', r.ok ? 'text-emerald-800' : r.ok === false ? 'text-error' : 'text-on-surface-variant')}>{r.ok ? 'Sesuai' : r.ok === false ? 'Tidak sesuai' : '-'}</span>
                 </div>
                 <span className="tabular text-body-sm text-on-surface-variant">
                   Obs {r.obs !== null ? formatDensity(r.obs) : '-'} · {r.suhu || '-'}°C · D15 {r.d15 ? formatDensity(r.d15.value) : '-'} · selisih {r.selisih !== null ? formatSigned(r.selisih, 4) : '-'}

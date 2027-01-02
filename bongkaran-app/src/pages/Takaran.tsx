@@ -15,6 +15,7 @@ import { SectionHeader } from '@/components/bongkaran/section-header'
 import { usePic } from '@/components/bongkaran/verifikasi-dialog'
 import { TtdUjiFields } from '@/components/bongkaran/ttd-uji'
 import { cekTtdUji, simpanTtdUji, ttdUjiAwal } from '@/lib/ttd-uji'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -23,7 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet } from '@/components/ui/sheet'
 import { useToast } from '@/components/ui/toast'
 import { InfoHalaman, InfoPop } from '@/components/ui/info-pop'
-import { ekspor, muatFoto } from '@/lib/ekspor'
+import { ekspor, muatFoto, dibatalkan } from '@/lib/ekspor'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
 import type { TakarRecord } from '@/lib/daily'
 import { formatTanggalIso, nowHm, todayIso } from '@/lib/date'
@@ -348,18 +349,9 @@ export function UjiTakaran() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
-        <div className="flex items-start gap-space-sm">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary shadow-sm">
-            <Beaker className="size-5" />
-          </span>
-          <div className="flex min-w-0 flex-col">
-            <span className="text-tag uppercase text-primary">Bejana ukur 20 liter</span>
-            <span className="text-headline-md font-bold text-on-surface">Uji takaran nozzle</span>
-            <span className="text-body-sm text-on-surface-variant">
-              Toleransi: selisih tidak boleh kurang dari {TOLERANSI_TAKAR_ML} ml. Beberapa nozzle bisa dikerjakan bersamaan.
-            </span>
-          </div>
-        </div>
+        <InfoHalaman judul="Uji takaran nozzle">
+          <p>Bejana ukur 20 liter. Selisih tidak boleh kurang dari {TOLERANSI_TAKAR_ML} ml.</p>
+        </InfoHalaman>
 
         {info && (
           <div role="status" className="flex items-start gap-space-sm rounded-md bg-emerald-50 p-space-sm text-body-sm font-semibold text-emerald-900">
@@ -439,13 +431,13 @@ export function UjiTakaran() {
                 role="radio"
                 aria-checked={on}
                 onClick={() => ubah(() => ubahUji(aktif.id, { opsi: o.value }))}
-                className={cn('flex min-h-16 flex-col items-start justify-center rounded-md px-space-sm py-space-xs text-left', on ? 'bg-primary text-on-primary' : 'inset-field text-on-surface')}
+                className={cn('flex min-h-16 flex-col items-start justify-center rounded-md px-space-sm py-space-xs text-left', 'border-[1.5px]', on ? 'border-primary bg-primary/10 text-primary' : 'border-outline-variant bg-surface-container-lowest text-on-surface')}
               >
                 <span className="flex items-center gap-1.5 text-body-md font-bold">
                   {o.label}
                   {done && <CircleCheck aria-label="sudah diuji hari ini" className="size-4" />}
                 </span>
-                <span className={cn('text-body-sm leading-snug', on ? 'text-on-primary' : 'text-on-surface-variant')}>{o.desc}</span>
+                <span className={'text-body-sm leading-snug text-on-surface-variant'}>{o.desc}</span>
               </button>
             )
           })}
@@ -498,12 +490,14 @@ export function UjiTakaran() {
             {siap.length === uji.length ? `Tanda tangan berlaku untuk ${uji.length} uji di halaman ini.` : `${siap.length} dari ${uji.length} uji lengkap. Yang belum lengkap tetap di halaman ini setelah dikirim.`}
           </span>
         )}
-        <ErrorBox text={error} />
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
         <Button size="lg" disabled={busy !== null} onClick={() => void kirim()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           {busy === 'kirim' ? 'Mengirim…' : uji.length === 1 ? `Kirim hasil Nozzle ${nozzle.trim() || '-'} · ${opsiLabel(opsi)}` : siap.length ? `Kirim ${siap.length} hasil lengkap` : 'Kirim hasil'}
         </Button>
-      </GlassCard>
+      </BilahAksi>
 
       {guard.dialog}
     </div>
@@ -544,7 +538,7 @@ function DetailTakar({ r, onClose }: { r: TakarRecord | null; onClose: () => voi
       {d.catatan && <span className="text-body-sm text-on-surface">Catatan: {d.catatan}</span>}
       {FOTO_TAKAR.filter((f) => fotoTakar(d, f.key).length).map((f) => (
         <div key={f.key} className="flex flex-col gap-space-xs">
-          <span className="text-tag uppercase text-on-surface-variant">{f.label}</span>
+          <span className="text-body-sm font-semibold text-on-surface-variant">{f.label}</span>
           <div className="grid grid-cols-2 gap-space-xs">
             {fotoTakar(d, f.key).map((p) =>
               srcOf(p) ? (
@@ -577,7 +571,7 @@ export function TtdTersimpan({ ttd }: { ttd: TakarData['ttd'] }) {
   ]
   return (
     <div className="flex flex-col gap-space-xs">
-      <span className="text-tag uppercase text-on-surface-variant">Tanda tangan</span>
+      <span className="text-body-sm font-semibold text-on-surface-variant">Tanda tangan</span>
       <div className="grid grid-cols-2 gap-space-xs">
         {daftar.map(({ label, t }) => (
           <div key={label} className="flex flex-col items-center gap-1 rounded-md bg-white p-space-xs text-center">
@@ -688,6 +682,7 @@ function CetakBaTakar({ semua }: { semua: TakarRecord[] }) {
       })
       toast(lampiran ? 'BA + lampiran foto diunduh' : 'Berita Acara diunduh')
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat PDF: ${pesan(e)}`, TriangleAlert)
     } finally {
       setBusy(null)

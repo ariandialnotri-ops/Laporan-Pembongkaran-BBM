@@ -80,10 +80,10 @@ export function PopupTugas() {
               onClick={tutup}
               className={cn(
                 'flex min-h-14 items-center gap-space-sm rounded-md border px-space-sm py-space-xs active:scale-[0.99]',
-                x.tingkat === 'lewat' ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50',
+                'glass-1',
               )}
             >
-              <BellRing aria-hidden="true" className={cn('size-5 shrink-0', x.tingkat === 'lewat' ? 'text-red-700' : 'text-amber-700')} />
+              <BellRing aria-hidden="true" className={cn('size-5 shrink-0', x.tingkat === 'lewat' ? 'text-error' : 'text-amber-900')} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-body-md font-semibold text-on-surface">{x.judul}</span>
                 <span className="line-clamp-2 text-body-sm text-on-surface-variant">

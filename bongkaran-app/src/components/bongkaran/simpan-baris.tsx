@@ -28,7 +28,7 @@ export function SimpanBaris({
 }) {
   const jam = savedAt && savedAt.length > 5 ? jamDari(savedAt) : savedAt
   return (
-    <div className={cn('flex flex-col gap-space-xs rounded-md border-2 p-space-sm', savedAt ? 'border-emerald-300 bg-emerald-50' : 'border-amber-400 bg-amber-50')}>
+    <div className={cn('flex flex-col gap-space-xs rounded-md border-2 p-space-sm', savedAt ? 'border-emerald-300 bg-emerald-50' : 'border-amber-300 bg-amber-50')}>
       <div className="flex flex-wrap items-center justify-between gap-space-xs">
         <span className="flex flex-wrap items-center gap-space-xs">
           {ok !== null && <Pill tone={ok ? 'success' : 'error'}>{okText}</Pill>}

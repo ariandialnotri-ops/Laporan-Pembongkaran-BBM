@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Archive, ChevronRight, Download, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { ekspor } from '@/lib/ekspor'
+import { ekspor, dibatalkan, cekBatal, tungguAtauBatal } from '@/lib/ekspor'
 import { useApp } from '@/lib/app-state'
 import type { FotoArsip } from '@/lib/backend'
 import { formatTanggalIso } from '@/lib/date'
@@ -37,7 +37,7 @@ export function ArsipFotoBanner({ className }: { className?: string }) {
   const total = daftar.reduce((n, f) => n + f.ukuran, 0)
   const batas = daftar[0].batas.slice(0, 10)
   const hari = new Date().getDate()
-  const kapan = hari < 5 ? `tanggal 5 bulan ini pukul 01.00 WIB` : 'pada cut-off berikutnya'
+  const kapan = hari < 5 ? 'tanggal 5' : 'tanggal 5 bulan depan'
 
   const unduh = async () => {
     setError(null)
@@ -54,7 +54,7 @@ export function ArsipFotoBanner({ className }: { className?: string }) {
         await Promise.all(
           Array.from({ length: 4 }, async () => {
             for (let f = antre.shift(); f; f = antre.shift()) {
-              const blob = await app.backend.unduhFoto(f.path)
+              const blob = await tungguAtauBatal(app.backend.unduhFoto(f.path))
               if (blob) zip.file(f.path, blob)
               else hilang++
               selesai++
@@ -65,6 +65,7 @@ export function ArsipFotoBanner({ className }: { className?: string }) {
         )
         setProses('Membuat ZIP…')
         const isi = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, (m) => lapor(85 + m.percent * 0.12, 'Menyusun file ZIP'))
+        cekBatal()
         const url = URL.createObjectURL(isi)
         const a = document.createElement('a')
         a.href = url
@@ -76,6 +77,7 @@ export function ArsipFotoBanner({ className }: { className?: string }) {
         if (hilang) setError(`${hilang} foto sudah tidak ada di server dan tidak ikut diarsipkan.`)
       })
     } catch (e) {
+      if (dibatalkan(e)) return
       setError(`Gagal membuat arsip: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setProses(null)
@@ -83,33 +85,33 @@ export function ArsipFotoBanner({ className }: { className?: string }) {
   }
 
   return (
-    <div className={cn('flex flex-col gap-space-sm rounded-lg border border-error/30 bg-error-container/60 p-space-md', className)} role="status">
+    <div className={cn('flex flex-col gap-space-sm glass-2 rounded-lg p-space-md', className)} role="status">
       <div className="flex items-start gap-space-sm">
-        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-error text-on-error">
+        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-error-container text-error">
           <Archive className="size-5" />
         </span>
         <div className="flex min-w-0 flex-col">
-          <span className="text-body-md font-bold text-on-error-container">
+          <span className="text-body-md font-bold text-on-surface">
             {daftar.length.toLocaleString('id-ID')} foto ({mb(total)}) akan dihapus {kapan}
           </span>
-          <span className="text-body-sm text-on-error-container">
-            Foto bukti yang diunggah sebelum {formatTanggalIso(batas)}. Data laporan tetap tersimpan; unduh arsipnya bila foto masih diperlukan.
+          <span className="text-body-sm text-on-surface-variant">
+            Foto sebelum {formatTanggalIso(batas)}. Data laporan tetap tersimpan.
           </span>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-space-sm">
-        <Button variant="danger" size="pill" disabled={!!proses} onClick={() => void unduh()}>
+        <Button size="pill" disabled={!!proses} onClick={() => void unduh()}>
           {proses ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}
-          {proses ?? 'Unduh arsip ZIP'}
+          {proses ? 'Mengunduh…' : 'Unduh ZIP'}
         </Button>
         {app.can('/laporan/arsip') && (
-          <Link to="/laporan/arsip" className="flex min-h-11 items-center gap-1 rounded-full px-3 text-body-md font-semibold text-on-error-container underline-offset-2 hover:underline">
+          <Link to="/laporan/arsip" className="flex min-h-11 items-center gap-1 rounded-full px-3 text-body-md font-semibold text-primary">
             Arsip per bulan
             <ChevronRight aria-hidden="true" className="size-4" />
           </Link>
         )}
       </div>
-      {error && <span className="text-body-sm text-on-error-container">{error}</span>}
+      {error && <span className="text-body-sm text-on-surface-variant">{error}</span>}
     </div>
   )
 }

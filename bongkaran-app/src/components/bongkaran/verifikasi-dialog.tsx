@@ -57,10 +57,10 @@ export function useVerifikasi() {
         <Dialog.Content
           role="alertdialog"
           aria-describedby={undefined}
-          className="modal-konfirmasi fixed left-1/2 top-1/2 z-[91] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-space-sm overflow-y-auto rounded-2xl bg-surface-container-lowest p-space-md shadow-2xl focus:outline-none"
+          className="modal-konfirmasi fixed left-1/2 top-1/2 z-[91] flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 flex-col gap-space-sm overflow-y-auto rounded-lg bg-surface-container-lowest p-space-md shadow-2xl focus:outline-none"
         >
           <div className="flex items-center gap-space-sm">
-            <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+            <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-900">
               <ScanSearch className="size-6" />
             </span>
             <Dialog.Title className="text-headline-md font-bold text-on-surface">Periksa angka ini</Dialog.Title>

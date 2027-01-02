@@ -68,7 +68,7 @@ export function InsidenDaftar() {
         </ul>
       ) : (
         <GlassCard level={1} className="animate-entrance-3 flex flex-col items-center gap-space-xs p-space-lg text-center">
-          <CircleCheck aria-hidden="true" className="size-8 text-emerald-600" />
+          <CircleCheck aria-hidden="true" className="size-8 text-emerald-800" />
           <span className="text-body-md font-semibold text-on-surface">{status === 'belum' && semua.length ? `Semua laporan ${nama} sudah closed` : `Belum ada laporan ${nama}${status === 'belum' ? '' : ' dengan status ini'}`}</span>
         </GlassCard>
       )}
@@ -100,7 +100,7 @@ function Kartu({ r }: { r: InsidenRecord }) {
         {d.status === 'selesai' ? (
           closed && <span className="text-body-sm font-semibold text-emerald-800">Closed {formatTanggalIso(closed.tanggal)}{closed.oleh ? ` oleh ${closed.oleh}` : ''}</span>
         ) : (
-          <span className={cn('text-body-sm font-semibold', umur >= 7 ? 'text-error' : 'text-amber-800')}>{umur ? `Belum closed ${umur} hari` : 'Dilaporkan hari ini'}</span>
+          <span className={cn('text-body-sm font-semibold', umur >= 7 ? 'text-error' : 'text-amber-900')}>{umur ? `Belum closed ${umur} hari` : 'Dilaporkan hari ini'}</span>
         )}
       </span>
       <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-on-surface-variant" />

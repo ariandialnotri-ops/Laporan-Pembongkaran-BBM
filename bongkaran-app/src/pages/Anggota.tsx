@@ -97,7 +97,7 @@ export function Anggota() {
     <div className="flex flex-col gap-space-md">
       {pengawas && (
         <GlassCard level={1} className="animate-entrance-1 p-space-md text-body-sm text-on-surface-variant">
-          Pengawas dapat menghapus anggota SPBU ini (kepala shift, operator, security, CS, admin). Akun baru, ubah peran, dan atur ulang kata sandi oleh ABH.
+          Pengawas dapat menghapus anggota. Akun baru, peran, dan kata sandi diatur ABH.
         </GlassCard>
       )}
       {!pengawas && (
@@ -229,7 +229,7 @@ export function AnggotaBaru() {
   return (
     <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
       <div className="flex flex-col">
-        <span className="text-tag uppercase text-primary">Buat akun baru di {app.spbu?.nama || 'SPBU ini'}</span>
+        <span className="text-body-sm font-semibold text-primary">Buat akun baru di {app.spbu?.nama || 'SPBU ini'}</span>
         <span className="text-body-sm text-on-surface-variant">Akun langsung aktif setelah dibuat.</span>
       </div>
       <div className="grid grid-cols-2 gap-space-sm">

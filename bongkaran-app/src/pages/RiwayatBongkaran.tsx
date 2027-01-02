@@ -56,7 +56,7 @@ const COLS: Col<Row>[] = [
     cell: (r) => (
       <span className="tabular whitespace-nowrap">
         {r.noSO || '-'}
-        {r.soManual && <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">manual</span>}
+        {r.soManual && <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900">manual</span>}
       </span>
     ),
     mobile: 'hide',
@@ -130,7 +130,7 @@ const COLS: Col<Row>[] = [
     },
     mobile: 'badge',
   },
-  { header: 'Status', cell: (r) => <span className={cn('whitespace-nowrap', sudahClosing(r) ? 'font-semibold text-emerald-700' : 'text-on-surface-variant')}>{statusLaporan(r)}</span>, mobile: 'hide' },
+  { header: 'Status', cell: (r) => <span className={cn('whitespace-nowrap', sudahClosing(r) ? 'font-semibold text-emerald-800' : 'text-on-surface-variant')}>{statusLaporan(r)}</span>, mobile: 'hide' },
   {
     header: 'Progress tindakan',
     cell: (r) => <span className={cn('whitespace-nowrap', progress(r) === 'Closing' ? 'text-on-surface-variant' : 'font-semibold text-primary')}>{progress(r)}</span>,
@@ -165,7 +165,7 @@ export function RiwayatBongkaran() {
         <DateFilter id="mt-range" value={range} onChange={setRange} />
         <ChipFilter label="Produk" value={produk} onChange={setProduk} options={[{ value: 'semua', label: 'Semua produk' }, ...PRODUK_OPTIONS.map((p) => ({ value: p, label: p }))]} />
         <span className="tabular text-body-sm text-on-surface-variant">
-          {rows.length} bongkaran, {formatNumber(liter)} L diterima. SLA: request MS2 dan gate out depot sampai selesai bongkar.
+          {rows.length} bongkaran, {formatNumber(liter)} L diterima
         </span>
       </GlassCard>
       <div className="animate-entrance-2">

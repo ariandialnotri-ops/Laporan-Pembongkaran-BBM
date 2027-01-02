@@ -46,8 +46,8 @@ export default function IzinTenant() {
         {(
           [
             ['berakhir', 'Sudah berakhir', 'text-error'],
-            ['segera', '≤ 90 hari', 'text-amber-700'],
-            ['berlaku', 'Berlaku', 'text-emerald-700'],
+            ['segera', '≤ 90 hari', 'text-amber-900'],
+            ['berlaku', 'Berlaku', 'text-emerald-800'],
           ] as const
         ).map(([k, l, c]) => (
           <div key={k} className="flex flex-col">
@@ -75,7 +75,7 @@ export default function IzinTenant() {
           const akhir = r.data.progres[r.data.progres.length - 1]
           return (
             <li key={r.id}>
-              <button type="button" onClick={() => setBuka(r)} className={cn('flex w-full flex-col gap-1 rounded-md border bg-surface-container-lowest p-space-sm text-left', k.kode === 'berakhir' ? 'border-error/60' : k.kode === 'segera' ? 'border-amber-400' : 'border-outline-variant/60')}>
+              <button type="button" onClick={() => setBuka(r)} className={cn('flex w-full flex-col gap-1 rounded-md border bg-surface-container-lowest p-space-sm text-left', k.kode === 'berakhir' ? 'border-error/60' : k.kode === 'segera' ? 'border-amber-300' : 'border-outline-variant/60')}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-col">
                     <span className="text-body-md font-semibold text-on-surface">
@@ -300,7 +300,7 @@ function LembarIzin({ izin, onTutup, onUbah }: { izin: Izin | null; onTutup: () 
             <Input id="pcat" value={prog.catatan} onChange={(e) => setProg({ ...prog, catatan: e.target.value })} placeholder="Mis. dokumen dikirim ke Pertamina" />
           </Field>
         </div>
-        {d.status === 'disetujui' || prog.status === 'disetujui' ? <span className="text-body-sm text-on-surface-variant">Bila perpanjangan disetujui, ubah juga tanggal berlaku & berakhir ke masa yang baru.</span> : null}
+        {d.status === 'disetujui' || prog.status === 'disetujui' ? <span className="text-body-sm text-on-surface-variant">Perpanjangan disetujui: ubah juga tanggal berlaku & berakhir.</span> : null}
         {d.progres.length > 0 && (
           <ol className="flex flex-col gap-1 border-l-2 border-outline-variant pl-space-sm">
             {[...d.progres].reverse().map((p, i) => (

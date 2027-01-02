@@ -123,7 +123,7 @@ export function KualitasHighlight({ kunci }: { kunci: string }) {
         </div>
         <div className="flex items-end justify-between gap-space-sm">
           <div className="flex flex-col">
-            <span className="text-tag uppercase text-on-surface-variant">Density std. 15 °C</span>
+            <span className="text-body-sm font-semibold text-on-surface-variant">Density std. 15 °C</span>
             <span className="tabular text-[2.5rem] font-bold leading-none text-on-surface">{formatDensity(uji.d15)}</span>
             <span className="text-body-sm text-on-surface-variant">g/ml</span>
           </div>
@@ -141,7 +141,7 @@ export function KualitasHighlight({ kunci }: { kunci: string }) {
                 Tidak sesuai
               </Pill>
             )}
-            <span className={cn('tabular text-numeric-lg font-bold', tone === 'bad' ? 'text-error' : tone === 'ok' ? 'text-emerald-700' : 'text-on-surface-variant')}>
+            <span className={cn('tabular text-numeric-lg font-bold', tone === 'bad' ? 'text-error' : tone === 'ok' ? 'text-emerald-800' : 'text-on-surface-variant')}>
               {uji.selisih !== null ? formatDensitySigned(uji.selisih) : '-'}
             </span>
             <span className="text-body-sm text-on-surface-variant">vs acuan, toleransi ±{formatDensity(app.rules.densityTolerance)}</span>

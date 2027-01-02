@@ -53,7 +53,7 @@ export function TangkiBelumAda({ className, detail = 'Stok awal shift dan hitung
   return (
     <GlassCard level={1} role="status" className={cn('flex flex-col gap-space-sm border border-amber-300 bg-amber-50/80 p-space-sm', className)}>
       <div className="flex items-start gap-space-sm">
-        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-700">
+        <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-900">
           <Cylinder className="size-5" />
         </span>
         <div className="flex min-w-0 flex-col">

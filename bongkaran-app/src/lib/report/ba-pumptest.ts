@@ -9,6 +9,7 @@ import { formatNumber } from '@/lib/format'
 import { LABEL_PUMP_TEST, type BarisPumpTest } from '@/lib/pumptest'
 import type { Settings } from '@/lib/sop'
 import { adaTidak, BAWAH, baris, blokTtd, ddmmyyyy, hash, HIJAU, kakiHalaman, kepala, kotakRingkas, lampiranFoto, LEBAR, M, MERAH, penandaUnik, pita, tabel, type GrupFoto } from '@/lib/report/ba-umum'
+import { cekBatal } from '@/lib/ekspor'
 
 export interface BaPumpTestInput {
   tanggal: string
@@ -171,5 +172,6 @@ export async function exportBaPumpTestPdf({ tanggal, rows: masuk, settings, foto
   }
 
   kakiHalaman(doc, noBa, verif)
+  cekBatal()
   doc.save(filename)
 }

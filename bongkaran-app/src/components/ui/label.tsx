@@ -2,7 +2,7 @@ import * as React from 'react'
 import * as LabelPrimitive from '@radix-ui/react-label'
 import { cn } from '@/lib/utils'
 
-/** Uppercase micro-label with +0.05em tracking for glare-prone forecourts. */
+/** Label isian: huruf biasa, tebal, warna teks utama (sama di semua form). */
 export function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimitive.Root>) {
-  return <LabelPrimitive.Root className={cn('text-tag uppercase text-on-surface-variant', className)} {...props} />
+  return <LabelPrimitive.Root className={cn('text-body-md font-semibold text-on-surface', className)} {...props} />
 }

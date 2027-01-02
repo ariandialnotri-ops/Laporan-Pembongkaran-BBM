@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight, BadgeCheck, Beaker, ChartPie, CircleCheck, ClipboardCheck, Columns3, Droplet, FileDown, FireExtinguisher, Fuel, Gauge, LoaderCircle, Ruler, ShieldAlert, Sparkles, Truck, TriangleAlert, UserRound, Users, type LucideIcon } from 'lucide-react'
 import { Loading } from '@/components/bongkaran/load-state'
 import { TrendChart, warnaProduk } from '@/components/dashboard/charts'
-import { kodeProduk } from '@/lib/warna-produk'
+import { kodeProduk, teksDiAtas } from '@/lib/warna-produk'
 import { useKpiHsse, useKpiOperation, type HasilKpi } from '@/components/dashboard/kpi-highlight'
 import { labelPeriode, periodeDari, PilihPeriode, titikPeriode, type PeriodeDashboard } from '@/components/dashboard/periode'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,7 @@ import { useToast } from '@/components/ui/toast'
 import { BATAS_DISCHARGE_PCT, daftarAnomali, KATEGORI_ANOMALI, kunciAnomali, kualitasPerProduk, statusApar, stopPerProduk, trenDischarge, type Anomali, type KategoriAnomali, type KualitasProduk, type StatusAparUnit } from '@/lib/anomali'
 import { useApp } from '@/lib/app-state'
 import { formatTanggalIso, todayIso } from '@/lib/date'
-import { ekspor } from '@/lib/ekspor'
+import { ekspor, dibatalkan } from '@/lib/ekspor'
 import type { StatusKpi } from '@/lib/kpi'
 import { grupLoss, ringkasLoss, tripLoss } from '@/lib/losses'
 import { formKategori } from '@/lib/ops'
@@ -20,6 +20,7 @@ import { useOps } from '@/lib/use-ops'
 import { useCatatan } from '@/lib/use-catatan'
 import { bolehKirimTemuan, STATUS_TEMUAN, type TemuanData, type TemuanRecord } from '@/lib/temuan'
 import { profilSpbu, rincianManPower, type ProfilSpbu } from '@/lib/profil-spbu'
+import { kelasPil } from '@/lib/gaya-pilihan'
 import { cn } from '@/lib/utils'
 
 const IKON: Record<KategoriAnomali, LucideIcon> = { Kualitas: Beaker, Kuantitas: Ruler, HSSE: ShieldAlert, Losses: Truck, Operation: ClipboardCheck }
@@ -136,6 +137,7 @@ export function ExecutiveSummary() {
         )
       })
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat Executive Summary: ${e instanceof Error ? e.message : String(e)}`, TriangleAlert)
     } finally {
       setBusy(false)
@@ -146,35 +148,26 @@ export function ExecutiveSummary() {
 
   return (
     <div className="flex flex-col gap-space-md">
-      {/* Header glassmorph */}
-      <section className="relative -mx-margin -mt-space-md overflow-hidden rounded-b-[32px] bg-gradient-to-br from-[#07215c] via-[#0b3c99] to-[#1f6ad8] px-margin pb-space-lg pt-space-md text-white lg:mx-0 lg:mt-0 lg:rounded-3xl">
-        <span aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[#1e88ff] opacity-60 blur-3xl" />
-        <span aria-hidden="true" className="pointer-events-none absolute -bottom-28 right-10 size-56 rounded-full bg-[#7ed321] opacity-30 blur-3xl" />
-        <span aria-hidden="true" className="pointer-events-none absolute -bottom-20 -left-16 size-56 rounded-full bg-[#ff3b3b] opacity-25 blur-3xl" />
-        <div className="relative flex flex-col gap-space-md rounded-[24px] bg-white/10 p-space-md shadow-[0_20px_40px_-20px_rgba(0,0,0,0.45)] ring-1 ring-inset ring-white/25 backdrop-blur-xl">
-          <div className="flex items-center gap-space-sm">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white shadow-md">
-              <img src="/hermes-mark.svg" alt="" className="size-9" />
-            </span>
-            <span className="flex min-w-0 flex-col">
-              <span className="text-xs font-semibold tracking-wide text-[#b8f07a]">Executive Summary</span>
-              <span className="truncate text-headline-md font-bold leading-tight">{app.settings.namaSpbu || 'SPBU'}</span>
-            </span>
-          </div>
-          <div className="grid grid-cols-3 gap-space-xs">
-            <KacaAngka label="Skor KPI" nilai={skor === null ? '-' : `${skor}%`} sub={`${hitung('ok')} dari ${dinilai} capai target`} />
-            <KacaAngka label="Temuan" nilai={String(anomali.length)} sub={`${anomali.filter((a) => a.tingkat === 'tinggi').length} tingkat tinggi`} />
-            <KacaAngka label="APAR/APAB" nilai={`${apar.filter((u) => u.status === 'sesuai').length}/${apar.length}`} sub="unit sesuai" />
-          </div>
-          <PilihPeriode value={periode} onChange={setPeriode} className="w-full" />
-          <Button size="lg" className="w-full bg-white text-[#0b2a6b] hover:bg-white/90" disabled={!siap || busy} onClick={() => void unduh()}>
-            {busy || !siap ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <FileDown aria-hidden="true" />}
-            Unduh Executive Summary (PDF)
-          </Button>
+      <section className="glass-2 flex flex-col gap-space-md rounded-lg p-space-md">
+        <div className="flex items-center gap-space-sm">
+          <span className="glass-1 flex size-12 shrink-0 items-center justify-center rounded-md">
+            <img src="/hermes-mark.svg" alt="" className="size-9" />
+          </span>
+          <span className="min-w-0 truncate text-headline-md font-bold leading-tight text-on-surface">{app.settings.namaSpbu || 'SPBU'}</span>
         </div>
+        <PilihPeriode value={periode} onChange={setPeriode} className="w-full" />
+        <div className="grid grid-cols-3 gap-space-xs">
+          <KacaAngka label="Skor KPI" nilai={skor === null ? '-' : `${skor}%`} sub={`${hitung('ok')}/${dinilai} target`} />
+          <KacaAngka label="Temuan" nilai={String(anomali.length)} sub={`${anomali.filter((a) => a.tingkat === 'tinggi').length} tinggi`} />
+          <KacaAngka label="APAR/APAB" nilai={`${apar.filter((u) => u.status === 'sesuai').length}/${apar.length}`} sub="sesuai" />
+        </div>
+        <Button size="lg" className="w-full" disabled={!siap || busy} onClick={() => void unduh()}>
+          {busy || !siap ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <FileDown aria-hidden="true" />}
+          Unduh PDF
+        </Button>
       </section>
 
-      <div role="radiogroup" aria-label="Kategori" className="-mx-margin flex gap-space-xs overflow-x-auto px-margin pb-1 [scrollbar-width:none]">
+      <div role="radiogroup" aria-label="Kategori" className="-mx-margin flex gap-space-xs overflow-x-auto px-margin py-1.5 [scrollbar-width:none]">
         {(['semua', ...KATEGORI_ANOMALI.map((k) => k.key)] as const).map((k) => {
           const n = k === 'semua' ? anomali.length : anomali.filter((a) => a.kategori === k).length
           const aktif = kategori === k
@@ -185,10 +178,10 @@ export function ExecutiveSummary() {
               role="radio"
               aria-checked={aktif}
               onClick={() => setKategori(k)}
-              className={cn('flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-body-sm font-semibold ring-1 transition-colors', aktif ? 'bg-primary text-on-primary ring-primary' : 'bg-surface-container-lowest text-on-surface ring-outline-variant')}
+              className={cn(kelasPil(aktif), 'shrink-0')}
             >
               {k === 'semua' ? 'Semua' : labelKat(k)}
-              <span className={cn('tabular rounded-full px-1.5 text-xs', aktif ? 'bg-white/25' : n ? 'bg-error-container text-on-error-container' : 'bg-emerald-50 text-emerald-700')}>{n}</span>
+              <span className={cn('tabular rounded-full px-1.5 text-xs', n ? 'bg-error-container text-on-error-container' : 'bg-emerald-50 text-emerald-800')}>{n}</span>
             </button>
           )
         })}
@@ -198,7 +191,7 @@ export function ExecutiveSummary() {
       {kategori === 'semua' && <KartuManPower p={profil} />}
 
       {kategori === 'semua' && (
-        <section className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40">
+        <section className="glass-2 flex flex-col gap-space-sm rounded-lg p-space-md">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-body-lg font-bold text-on-surface">Volume BBM diterima</h2>
             <span className="tabular text-body-sm font-bold text-on-surface">{volume.total.toLocaleString('id-ID')} L</span>
@@ -265,9 +258,9 @@ export function ExecutiveSummary() {
           {apar.length ? (
             <>
               <div className="flex flex-wrap gap-space-xs text-xs font-semibold">
-                <Pil warna="bg-red-50 text-red-700">{apar.filter((u) => u.status === 'bermasalah').length} bermasalah</Pil>
-                <Pil warna="bg-amber-50 text-amber-800">{apar.filter((u) => u.status === 'belum').length} belum diperiksa</Pil>
-                <Pil warna="bg-emerald-50 text-emerald-700">{apar.filter((u) => u.status === 'sesuai').length} sesuai</Pil>
+                <Pil warna="bg-error-container/50 text-error">{apar.filter((u) => u.status === 'bermasalah').length} bermasalah</Pil>
+                <Pil warna="bg-amber-50 text-amber-900">{apar.filter((u) => u.status === 'belum').length} belum diperiksa</Pil>
+                <Pil warna="bg-emerald-50 text-emerald-800">{apar.filter((u) => u.status === 'sesuai').length} sesuai</Pil>
               </div>
               <div className="grid grid-cols-2 gap-space-xs sm:grid-cols-3 lg:grid-cols-4">
                 {[...apar].sort((a, b) => ['bermasalah', 'belum', 'sesuai'].indexOf(a.status) - ['bermasalah', 'belum', 'sesuai'].indexOf(b.status)).map((u) => (
@@ -282,11 +275,11 @@ export function ExecutiveSummary() {
           {stop.length ? (
             <div className="grid grid-cols-1 gap-space-xs sm:grid-cols-2">
               {stop.map((x, i) => (
-                <div key={x.produk} className={cn('flex flex-col gap-1 rounded-xl p-space-sm ring-1 ring-inset', x.berhenti ? 'bg-red-50 ring-red-200' : 'bg-surface-container-low ring-outline-variant/40')}>
+                <div key={x.produk} className={cn('flex flex-col gap-1 rounded-xl p-space-sm ring-1 ring-inset', x.berhenti ? 'bg-error-container/50 ring-error/30' : 'bg-surface-container-low ring-outline-variant/40')}>
                   <span className="flex items-center gap-2">
                     <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: warnaProduk(x.produk, i) }} />
                     <span className="flex-1 text-body-sm font-bold text-on-surface">{x.produk}</span>
-                    {x.berhenti && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">Masih berhenti</span>}
+                    {x.berhenti && <span className="rounded-full bg-error px-2 py-0.5 text-xs font-bold text-white">Masih berhenti</span>}
                   </span>
                   <span className="tabular text-body-sm text-on-surface">
                     {x.kejadian} kejadian · {labelMenit(x.menit)}
@@ -323,7 +316,7 @@ export function ExecutiveSummary() {
             <span className="text-body-sm font-bold text-on-surface">Tren discharge loss (% volume DO)</span>
             <span className="text-xs text-on-surface-variant">Rata-rata tertimbang per {titikPeriode(periode)[0] && titikPeriode(periode)[0].dari !== titikPeriode(periode)[0].sampai ? 'pekan' : 'hari'}; garis merah = batas {String(BATAS_DISCHARGE_PCT).replace('.', ',')}%</span>
           </div>
-          <TrendChart data={tren} label="Tren discharge loss" format={(v) => `${v.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`} warna="#2a78d6" warnaNegatif="#d03b3b" rujukan={{ value: BATAS_DISCHARGE_PCT, label: 'Batas' }} />
+          <TrendChart data={tren} label="Tren discharge loss" format={(v) => `${v.toLocaleString('id-ID', { maximumFractionDigits: 2 })}%`} warnaNegatif="#d03b3b" rujukan={{ value: BATAS_DISCHARGE_PCT, label: 'Batas' }} />
           {daftar('Losses')}
         </Bagian>
       )}
@@ -341,16 +334,16 @@ function Bagian({ kat, n, children }: { kat: KategoriAnomali; n: number; childre
   const Ic = IKON[kat]
   const k = KATEGORI_ANOMALI.find((x) => x.key === kat)!
   return (
-    <section className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40">
+    <section className="glass-2 flex flex-col gap-space-sm rounded-lg p-space-md">
       <div className="flex items-center gap-space-sm">
-        <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', n ? 'bg-error-container text-error' : 'bg-emerald-50 text-emerald-700')}>
+        <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', n ? 'bg-error-container text-error' : 'bg-emerald-50 text-emerald-800')}>
           <Ic aria-hidden="true" className="size-5" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <h2 className="text-body-lg font-bold text-on-surface">{k.label}</h2>
           <span className="truncate text-xs text-on-surface-variant">{k.desc}</span>
         </span>
-        <span className={cn('tabular shrink-0 rounded-full px-2.5 py-1 text-xs font-bold', n ? 'bg-error-container text-on-error-container' : 'bg-emerald-50 text-emerald-700')}>{n ? `${n} temuan` : 'Nihil'}</span>
+        <span className={cn('tabular shrink-0 rounded-full px-2.5 py-1 text-xs font-bold', n ? 'bg-error-container text-on-error-container' : 'bg-emerald-50 text-emerald-800')}>{n ? `${n} temuan` : 'Nihil'}</span>
       </div>
       {children}
     </section>
@@ -358,7 +351,7 @@ function Bagian({ kat, n, children }: { kat: KategoriAnomali; n: number; childre
 }
 
 function Status({ ok }: { ok: boolean | null }) {
-  return ok === null ? <span className="text-xs text-on-surface-variant">-</span> : <span className={cn('rounded-full px-2 py-0.5 text-xs font-bold', ok ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>{ok ? 'Sesuai' : 'Tidak sesuai'}</span>
+  return ok === null ? <span className="text-xs text-on-surface-variant">-</span> : <span className={cn('rounded-full px-2 py-0.5 text-xs font-bold', ok ? 'bg-emerald-50 text-emerald-800' : 'bg-error-container/50 text-error')}>{ok ? 'Sesuai' : 'Tidak sesuai'}</span>
 }
 
 function KartuProduk({ p, warna }: { p: KualitasProduk; warna: string }) {
@@ -379,7 +372,7 @@ function KartuProduk({ p, warna }: { p: KualitasProduk; warna: string }) {
             <span className="flex min-w-0 flex-col">
               <span className="text-xs text-on-surface-variant">{l}</span>
               <span className="tabular text-body-sm font-semibold text-on-surface">{v}</span>
-              {t && <span className="text-[11px] text-on-surface-variant">{t}</span>}
+              {t && <span className="text-xs text-on-surface-variant">{t}</span>}
             </span>
             <Status ok={ok} />
           </div>
@@ -390,7 +383,7 @@ function KartuProduk({ p, warna }: { p: KualitasProduk; warna: string }) {
           <span className="text-xs font-semibold text-on-surface-variant">Uji tera terbaru per nozzle</span>
           <div className="flex flex-wrap gap-1.5">
             {p.nozzle.map((n) => (
-              <span key={n.id} className={cn('tabular rounded-full px-2.5 py-1 text-xs font-semibold', n.status === 'lewat' ? 'bg-red-50 text-red-700' : n.status === 'ok' ? 'bg-emerald-50 text-emerald-700' : 'bg-surface-container-high text-on-surface-variant')}>
+              <span key={n.id} className={cn('tabular rounded-full px-2.5 py-1 text-xs font-semibold', n.status === 'lewat' ? 'bg-error-container/50 text-error' : n.status === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-surface-container-high text-on-surface-variant')}>
                 Nozzle {n.nama} · {n.ml ? `${n.ml} ml` : 'belum diuji'}
               </span>
             ))}
@@ -403,11 +396,11 @@ function KartuProduk({ p, warna }: { p: KualitasProduk; warna: string }) {
 
 function UbinNozzle({ n }: { n: KualitasProduk['nozzle'][number] }) {
   return (
-    <div className={cn('flex flex-col gap-0.5 rounded-xl p-space-sm ring-1 ring-inset', n.status === 'lewat' ? 'bg-red-50 ring-red-200' : n.status === 'ok' ? 'bg-emerald-50/60 ring-emerald-200' : 'bg-surface-container-low ring-outline-variant/40')}>
+    <div className={cn('flex flex-col gap-0.5 rounded-xl p-space-sm ring-1 ring-inset', n.status === 'lewat' ? 'bg-error-container/50 ring-error/30' : n.status === 'ok' ? 'bg-emerald-50/60 ring-emerald-300' : 'bg-surface-container-low ring-outline-variant/40')}>
       <span className="text-xs font-semibold text-on-surface-variant">Nozzle {n.nama}</span>
-      <span className={cn('tabular text-body-lg font-bold', n.status === 'lewat' ? 'text-red-700' : 'text-on-surface')}>{n.ml ? `${n.ml} ml` : '-'}</span>
-      <span className="text-[11px] text-on-surface-variant">{n.tanggal ? `Uji ${formatTanggalIso(n.tanggal)}` : 'Belum diuji'}</span>
-      <span className={cn('text-[11px] font-semibold', n.sertifikat === 'lewat' ? 'text-red-700' : n.sertifikat === 'segera' ? 'text-amber-700' : 'text-on-surface-variant')}>
+      <span className={cn('tabular text-body-lg font-bold', n.status === 'lewat' ? 'text-error' : 'text-on-surface')}>{n.ml ? `${n.ml} ml` : '-'}</span>
+      <span className="text-xs text-on-surface-variant">{n.tanggal ? `Uji ${formatTanggalIso(n.tanggal)}` : 'Belum diuji'}</span>
+      <span className={cn('text-xs font-semibold', n.sertifikat === 'lewat' ? 'text-error' : n.sertifikat === 'segera' ? 'text-amber-900' : 'text-on-surface-variant')}>
         {n.sertifikatSampai ? `Tera metrologi s/d ${formatTanggalIso(n.sertifikatSampai)}` : 'Sertifikat tera belum diisi'}
       </span>
     </div>
@@ -415,19 +408,19 @@ function UbinNozzle({ n }: { n: KualitasProduk['nozzle'][number] }) {
 }
 
 function UbinApar({ u }: { u: StatusAparUnit }) {
-  const gaya = u.status === 'bermasalah' ? 'bg-red-50 ring-red-200 text-red-700' : u.status === 'belum' ? 'bg-amber-50 ring-amber-200 text-amber-800' : 'bg-emerald-50/60 ring-emerald-200 text-emerald-700'
+  const gaya = u.status === 'bermasalah' ? 'bg-error-container/50 ring-error/30 text-error' : u.status === 'belum' ? 'bg-amber-50 ring-amber-300 text-amber-900' : 'bg-emerald-50/60 ring-emerald-300 text-emerald-800'
   return (
     <Link to={`/apar/unit/${encodeURIComponent(u.id)}`} className={cn('flex flex-col gap-0.5 rounded-xl p-space-sm ring-1 ring-inset active:scale-[0.98]', gaya)}>
       <span className="flex items-center justify-between gap-1">
         <span className="text-body-sm font-bold">{u.kode}</span>
-        <span className={cn('flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ring-1 ring-inset', u.cadangan ? 'bg-white/70 text-slate-600 ring-slate-300' : 'bg-white/70 text-sky-700 ring-sky-300')}>
+        <span className={cn('flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ring-1 ring-inset', u.cadangan ? 'bg-white/70 text-on-surface-variant ring-outline-variant' : 'bg-white/70 text-primary ring-primary/30')}>
           {u.tipe === 'APAB' ? <IkonApab aria-label="APAB" className="size-3.5" /> : <FireExtinguisher aria-label="APAR" className="size-3.5" />}
           {u.cadangan ? 'Cadangan' : 'Digunakan'}
         </span>
       </span>
       <span className="truncate text-xs text-on-surface">{u.lokasi || '-'}</span>
-      <span className="text-[11px] font-semibold">{u.alasan}</span>
-      <span className={cn('flex items-center gap-1 text-[11px] font-semibold', u.sertifikat.status === 'lewat' || u.sertifikat.status === 'belum' ? 'text-red-700' : u.sertifikat.status === 'segera' ? 'text-amber-700' : 'text-emerald-700')}>
+      <span className="text-xs font-semibold">{u.alasan}</span>
+      <span className={cn('flex items-center gap-1 text-xs font-semibold', u.sertifikat.status === 'lewat' || u.sertifikat.status === 'belum' ? 'text-error' : u.sertifikat.status === 'segera' ? 'text-amber-900' : 'text-emerald-800')}>
         <BadgeCheck aria-hidden="true" className="size-3.5 shrink-0" />
         {u.sertifikat.status === 'belum' ? 'Sertifikat belum ada' : `Sertifikat s/d ${formatTanggalIso(u.sertifikat.sampai!)}${u.sertifikat.status === 'lewat' ? ' (lewat)' : ''}`}
       </span>
@@ -451,15 +444,13 @@ function DaftarAnomali({ isi, terkirim }: { isi: Anomali[]; terkirim: Map<string
           <li key={i}>
             <Link to={a.ke} className="flex min-h-12 items-start gap-space-sm py-2 active:bg-surface-container-low">
               <span aria-hidden="true" className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', a.tingkat === 'tinggi' ? 'bg-error' : 'bg-amber-400')} />
-              {a.produk && <span className="mt-0.5 w-24 shrink-0 truncate rounded-md bg-surface-container-high px-2 py-0.5 text-center text-xs font-bold text-on-surface">{a.produk}</span>}
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-body-sm font-semibold text-on-surface">{a.judul}</span>
                 <span className="text-xs text-on-surface-variant">
-                  {a.sub} · {a.detail}
+                  {formatTanggalIso(a.tanggal)} · {a.sub} · {a.detail}
                 </span>
                 {a.pic?.nama && <span className="text-xs font-semibold text-on-surface">PIC input: {a.pic.nama}</span>}
               </span>
-              <span className="tabular shrink-0 text-xs text-on-surface-variant">{formatTanggalIso(a.tanggal)}</span>
               <ArrowRight aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-on-surface-variant" />
             </Link>
             {terkirim && <KirimPic a={a} sudah={terkirim.get(kunciAnomali(a))} />}
@@ -485,7 +476,7 @@ function KirimPic({ a, sudah }: { a: Anomali; sudah?: TemuanRecord }) {
     )
   const q = new URLSearchParams({ judul: a.judul, detail: `${formatTanggalIso(a.tanggal)} · ${a.sub} · ${a.detail}${a.pic?.nama ? ` · diinput ${a.pic.nama}` : ''}`, kategori: a.kategori, tingkat: a.tingkat, sumber: kunciAnomali(a), ke: a.ke, ...(a.pic?.id ? { pic: a.pic.id } : {}) })
   return (
-    <Link to={`/temuan/baru?${q}`} className="mb-2 ml-5 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary px-3 text-xs font-semibold text-primary">
+    <Link to={`/temuan/baru?${q}`} className="mb-2 ml-5 inline-flex min-h-11 items-center gap-1.5 rounded-md border-[1.5px] border-primary px-3 text-body-sm font-semibold text-primary">
       <UserRound aria-hidden="true" className="size-3.5" />
       Kirim ke PIC
     </Link>
@@ -497,10 +488,10 @@ const Kosong = ({ teks }: { teks: string }) => <p className="rounded-xl bg-surfa
 
 function KacaAngka({ label, nilai, sub }: { label: string; nilai: string; sub: string }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-2xl bg-white/10 px-3 py-2 ring-1 ring-inset ring-white/20">
-      <span className="truncate text-xs text-white/75">{label}</span>
-      <span className="tabular text-headline-md font-bold leading-tight">{nilai}</span>
-      <span className="truncate text-[11px] text-white/70">{sub}</span>
+    <div className="flex min-w-0 flex-col cekung rounded-md bg-surface-container px-3 py-2">
+      <span className="truncate text-xs text-on-surface-variant">{label}</span>
+      <span className="tabular text-headline-md font-bold leading-tight text-on-surface">{nilai}</span>
+      <span className="truncate text-xs text-on-surface-variant">{sub}</span>
     </div>
   )
 }
@@ -548,7 +539,7 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
     },
   ]
   return (
-    <section className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40">
+    <section className="glass-2 flex flex-col gap-space-sm rounded-lg p-space-md">
       <h2 className="text-body-lg font-bold text-on-surface">Profil SPBU</h2>
       <div className="grid grid-cols-2 gap-space-xs sm:grid-cols-4">
         {ubin.map((u) => (
@@ -556,9 +547,9 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-xs font-semibold text-on-surface-variant">{u.label}</span>
               <span className={cn('tabular text-body-lg font-bold', u.warn ? 'text-error' : 'text-on-surface')}>{u.nilai}</span>
-              {u.sub && <span className="text-[11px] text-on-surface-variant">{u.sub}</span>}
+              {u.sub && <span className="text-xs text-on-surface-variant">{u.sub}</span>}
             </span>
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <u.ic aria-hidden="true" className="size-6" />
             </span>
           </div>
@@ -570,7 +561,7 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
             <span className="text-xs font-semibold text-on-surface-variant">Man power aktif</span>
             <span className="tabular text-body-lg font-bold text-on-surface">{p.manPower.length} orang</span>
           </span>
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <Users aria-hidden="true" className="size-6" />
           </span>
         </span>
@@ -582,7 +573,7 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
               </span>
               <span className="flex min-w-0 flex-col leading-tight">
                 <span className="tabular text-body-md font-bold text-on-surface">{j.n}</span>
-                <span className="truncate text-[11px] text-on-surface-variant">{j.label}</span>
+                <span className="truncate text-xs text-on-surface-variant">{j.label}</span>
               </span>
             </span>
           ))}
@@ -641,20 +632,20 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
         {p.komposisi ? (
           <>
             <div className="flex h-3 gap-[2px] overflow-hidden rounded-full" aria-hidden="true">
-              <span className="h-full bg-[#2a78d6]" style={{ flexGrow: p.komposisi.bbk, flexBasis: 0 }} />
-              <span className="h-full bg-[#eda100]" style={{ flexGrow: p.komposisi.bbm, flexBasis: 0 }} />
+              <span className="h-full bg-primary" style={{ flexGrow: p.komposisi.bbk, flexBasis: 0 }} />
+              <span className="h-full bg-amber-500" style={{ flexGrow: p.komposisi.bbm, flexBasis: 0 }} />
             </div>
             <div className="flex justify-between gap-2 text-xs">
               <span className="tabular font-semibold text-on-surface">
-                <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full bg-[#2a78d6]" />
+                <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full bg-primary" />
                 BBK {pct(p.komposisi.bbk)}% · {p.komposisi.bbk.toLocaleString('id-ID')} L
               </span>
               <span className="tabular font-semibold text-on-surface">
-                <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full bg-[#eda100]" />
+                <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full bg-amber-500" />
                 BBM {pct(p.komposisi.bbm)}% · {p.komposisi.bbm.toLocaleString('id-ID')} L
               </span>
             </div>
-            <span className="text-[11px] text-on-surface-variant">BBM = Pertalite & Biosolar; BBK = produk lainnya.</span>
+            <span className="text-xs text-on-surface-variant">BBM = Pertalite & Biosolar; BBK = produk lainnya.</span>
           </>
         ) : (
           <span className="text-body-sm text-on-surface-variant">Belum ada bongkaran selesai pada periode ini.</span>
@@ -665,19 +656,19 @@ function KartuProfil({ p }: { p: ProfilSpbu }) {
 }
 
 const WARNA_JABATAN: Record<string, string> = {
-  Pengawas: 'bg-indigo-100 text-indigo-700',
-  'Kepala Shift': 'bg-sky-100 text-sky-700',
-  Operator: 'bg-emerald-100 text-emerald-700',
-  Kasir: 'bg-amber-100 text-amber-700',
-  'Admin / Cashier': 'bg-amber-100 text-amber-700',
-  Security: 'bg-slate-200 text-slate-700',
-  'Cleaning Service': 'bg-teal-100 text-teal-700',
+  Pengawas: 'bg-primary/10 text-primary',
+  'Kepala Shift': 'bg-primary/10 text-primary',
+  Operator: 'bg-emerald-100 text-emerald-800',
+  Kasir: 'bg-amber-100 text-amber-900',
+  'Admin / Cashier': 'bg-amber-100 text-amber-900',
+  Security: 'bg-surface-container-high text-on-surface-variant',
+  'Cleaning Service': 'bg-primary/10 text-primary',
 }
 
 function KartuManPower({ p }: { p: ProfilSpbu }) {
   const grup = [...new Set(p.manPower.map((o) => o.jabatan))]
   return (
-    <section className="flex flex-col gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md shadow-sm ring-1 ring-outline-variant/40">
+    <section className="glass-2 flex flex-col gap-space-sm rounded-lg p-space-md">
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-body-lg font-bold text-on-surface">Man power</h2>
         <span className="text-body-sm font-bold text-on-surface">{p.manPower.length} orang</span>
@@ -699,7 +690,7 @@ function KartuManPower({ p }: { p: ProfilSpbu }) {
                 </span>
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-body-sm font-semibold text-on-surface">{o.nama}</span>
-                  <span className="truncate text-[11px] text-on-surface-variant">{o.jabatan}</span>
+                  <span className="truncate text-xs text-on-surface-variant">{o.jabatan}</span>
                 </span>
               </div>
             ))}
@@ -725,8 +716,8 @@ function LogoProduk({ produk, warna, besar }: { produk: string; warna: string; b
       </defs>
       <rect x="2" y="2" width="44" height="44" rx="13" fill={`url(#${id})`} />
       <rect x="2" y="2" width="44" height="22" rx="13" fill="#fff" opacity="0.14" />
-      <path d="M24 8c5 6.5 8 10.6 8 14.2A8 8 0 0 1 16 22.2C16 18.6 19 14.5 24 8Z" fill="#fff" />
-      <text x="24" y="41" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#fff" fontFamily="inherit" letterSpacing="0.5">
+      <path d="M24 8c5 6.5 8 10.6 8 14.2A8 8 0 0 1 16 22.2C16 18.6 19 14.5 24 8Z" fill={teksDiAtas(warna)} />
+      <text x="24" y="41" textAnchor="middle" fontSize="9.5" fontWeight="800" fill={teksDiAtas(warna)} fontFamily="inherit" letterSpacing="0.5">
         {kodeProduk(produk)}
       </text>
     </svg>
@@ -760,7 +751,7 @@ function GambarTangki({ warna }: { warna: string }) {
 function KartuTangki({ t, warna }: { t: ProfilSpbu['tangki'][number]; warna: string }) {
   const tgl = (v: string | null) => (v ? formatTanggalIso(v) : 'Belum diisi')
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl bg-surface-container-low ring-1 ring-inset ring-outline-variant/40">
+    <div className="flex flex-col overflow-hidden rounded-lg bg-surface-container-low ring-1 ring-inset ring-outline-variant/40">
       <div className="relative px-space-md pt-space-sm" style={{ background: `linear-gradient(180deg, ${warna}22, transparent)` }}>
         <GambarTangki warna={warna} />
         <span className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 drop-shadow-md">
@@ -776,14 +767,14 @@ function KartuTangki({ t, warna }: { t: ProfilSpbu['tangki'][number]; warna: str
         </span>
         <span className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           <span className="flex flex-col rounded-lg bg-surface-container-lowest px-2 py-1.5">
-            <span className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+            <span className="flex items-center gap-1 text-xs text-on-surface-variant">
               <Gauge aria-hidden="true" className="size-3.5" />
               Kalibrasi
             </span>
             <span className={cn('tabular text-body-sm font-bold', t.kalibrasi ? 'text-on-surface' : 'text-error')}>{tgl(t.kalibrasi)}</span>
           </span>
           <span className="flex flex-col rounded-lg bg-surface-container-lowest px-2 py-1.5">
-            <span className="flex items-center gap-1 text-[11px] text-on-surface-variant">
+            <span className="flex items-center gap-1 text-xs text-on-surface-variant">
               <Sparkles aria-hidden="true" className="size-3.5" />
               Tank cleaning
             </span>
@@ -798,9 +789,9 @@ function KartuTangki({ t, warna }: { t: ProfilSpbu['tangki'][number]; warna: str
 function KartuPulau({ pl }: { pl: ProfilSpbu['pulauPompa'][number] }) {
   const n = pl.dispenser.reduce((a, d) => a + d.nozzle.length, 0)
   return (
-    <div className="flex flex-col gap-space-xs rounded-2xl bg-surface-container-low p-space-sm ring-1 ring-inset ring-outline-variant/40">
+    <div className="flex flex-col gap-space-xs rounded-lg bg-surface-container-low p-space-sm ring-1 ring-inset ring-outline-variant/40">
       <span className="flex items-center gap-2">
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-on-primary">
+        <span className="flex size-12 items-center justify-center rounded-lg bg-primary text-on-primary">
           <Columns3 aria-hidden="true" className="size-6" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
@@ -826,7 +817,7 @@ function KartuPulau({ pl }: { pl: ProfilSpbu['pulauPompa'][number] }) {
               const w = warnaProduk(z.produk, i)
               return (
                 <span key={z.nama} className="flex items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2.5 text-xs font-semibold text-on-surface ring-1 ring-inset" style={{ background: `${w}14`, ['--tw-ring-color' as string]: `${w}55` }}>
-                  <span className="tabular flex size-5 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: w }}>
+                  <span className="tabular flex size-5 items-center justify-center rounded-full text-xs font-bold" style={{ background: w, color: teksDiAtas(w) }}>
                     {z.nama}
                   </span>
                   {z.produk}
@@ -849,9 +840,7 @@ function kelompokKpi(...hasil: HasilKpi[]) {
     const kini = hasil.flatMap((h) => f(h.kini)) as NonNullable<HasilKpi['kini']>
     const adaLalu = hasil.some((h) => h.lalu)
     const lalu = adaLalu ? (hasil.flatMap((h) => f(h.lalu)) as NonNullable<HasilKpi['lalu']>) : null
-    const n = Math.max(0, ...hasil.map((h) => h.tren?.length ?? 0))
-    const tren = n ? Array.from({ length: n }, (_, i) => hasil.flatMap((h) => f(h.tren?.[i]))) as NonNullable<HasilKpi['tren']> : null
-    return { kini, lalu, tren }
+    return { kini, lalu }
   }
   return [
     { judul: 'Q&Q (kualitas & kuantitas)', ...gabung((id) => !KPI_KEPATUHAN.includes(id)) },

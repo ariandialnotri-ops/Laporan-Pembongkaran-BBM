@@ -23,7 +23,7 @@ function Badge({ n, tone }: { n: number; tone: 'warn' | 'info' }) {
     <span
       className={cn(
         'tabular flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1.5 text-body-sm font-semibold',
-        tone === 'warn' ? 'bg-[#ffc9ad] text-[#4d1d02]' : 'bg-[#c2ebd1] text-[#0b3a21]',
+        tone === 'warn' ? 'bg-amber-400 text-amber-950' : 'bg-emerald-100 text-emerald-900',
       )}
     >
       {n}
@@ -42,8 +42,8 @@ function ItemAnak({ item, aktif, terakhir, onNavigate }: { item: ItemMenu; aktif
         onClick={onNavigate}
         aria-current={aktif ? 'page' : undefined}
         className={cn(
-          'flex min-h-11 items-center gap-2 rounded-[14px] px-3 py-2 text-body-md',
-          aktif ? 'bg-surface-container-lowest font-semibold text-on-surface shadow-[0_4px_14px_rgba(15,23,42,0.08)]' : 'text-on-surface-variant hover:text-on-surface',
+          'flex min-h-11 items-center gap-2 rounded-md px-3 py-2 text-body-md',
+          aktif ? 'glass-1 font-semibold text-primary' : 'text-on-surface-variant hover:text-on-surface',
         )}
       >
         <span className="min-w-0 flex-1 truncate">{item.title}</span>
@@ -79,7 +79,7 @@ export function SidebarIsi({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col gap-space-md overflow-y-auto px-space-md pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-[calc(1.25rem+env(safe-area-inset-top,0px))]">
       <Link to="/" onClick={onNavigate} className="flex items-center gap-space-sm px-1" aria-label={`${APP_NAME}, buka Dashboard`}>
-        <img src="/hermes-icon-256.png" alt="" width={128} height={128} className="size-12 rounded-[14px] shadow-[0_8px_18px_rgba(15,23,42,0.18)]" />
+        <img src="/hermes-icon-256.png" alt="" width={128} height={128} className="size-12 rounded-md shadow-[0_8px_18px_rgba(15,23,42,0.18)]" />
         <span className="flex min-w-0 flex-col">
           <span className="text-headline-md font-bold tracking-tight text-on-surface">{APP_NAME}</span>
           <span className="line-clamp-2 text-xs leading-tight text-on-surface-variant">{TAGLINE}</span>
@@ -91,8 +91,8 @@ export function SidebarIsi({ onNavigate }: { onNavigate?: () => void }) {
         onClick={onNavigate}
         aria-current={pathname === '/inbox' ? 'page' : undefined}
         className={cn(
-          'flex min-h-12 items-center gap-space-sm rounded-[14px] px-2 text-body-md',
-          pathname === '/inbox' ? 'bg-surface-container-lowest font-semibold text-on-surface shadow-[0_4px_14px_rgba(15,23,42,0.08)]' : 'text-on-surface hover:bg-surface-container-lowest/60',
+          'flex min-h-12 items-center gap-space-sm rounded-md px-2 text-body-md',
+          pathname === '/inbox' ? 'glass-1 font-semibold text-primary' : 'text-on-surface hover:bg-surface-container-lowest/60',
         )}
       >
         <InboxIcon aria-hidden="true" className="size-[22px] shrink-0 text-on-surface-variant" strokeWidth={1.6} />
@@ -106,7 +106,7 @@ export function SidebarIsi({ onNavigate }: { onNavigate?: () => void }) {
           const punyaAnak = g.items.length > 0
           const open = punyaAnak && terbuka(g.key)
           const jumlah = g.items.reduce((n, i) => n + (i.badge ?? 0), 0)
-          const kelasBaris = 'flex min-h-12 w-full items-center gap-space-sm rounded-[14px] px-2 text-left text-body-md'
+          const kelasBaris = 'flex min-h-12 w-full items-center gap-space-sm rounded-md px-2 text-left text-body-md'
           if (!punyaAnak)
             return (
               <Link
@@ -114,11 +114,11 @@ export function SidebarIsi({ onNavigate }: { onNavigate?: () => void }) {
                 to={g.href}
                 onClick={onNavigate}
                 aria-current={pathname === g.href ? 'page' : undefined}
-                className={cn(kelasBaris, pathname === g.href ? 'bg-surface-container-lowest font-semibold text-on-surface shadow-[0_4px_14px_rgba(15,23,42,0.08)]' : 'text-on-surface hover:bg-surface-container-lowest/60')}
+                className={cn(kelasBaris, pathname === g.href ? 'glass-1 font-semibold text-primary' : 'text-on-surface hover:bg-surface-container-lowest/60')}
               >
                 <Icon aria-hidden="true" className="size-[22px] shrink-0 text-on-surface-variant" strokeWidth={1.6} />
                 <span className="flex-1">{g.label}</span>
-                {g.segera && <span className="rounded-md bg-surface-container-high px-1.5 py-0.5 text-xs font-semibold uppercase text-on-surface-variant">Segera</span>}
+                {g.segera && <span className="rounded-md bg-surface-container-high px-1.5 py-0.5 text-xs font-semibold  text-on-surface-variant">Segera</span>}
               </Link>
             )
           const ikhtisar: ItemMenu = { to: g.href, path: g.href, icon: g.icon, title: 'Daftar Fitur', desc: '', status: '' }
@@ -154,7 +154,7 @@ export function SidebarIsi({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="mt-auto flex flex-col gap-1 border-t border-outline-variant/50 pt-space-sm">
         {app.can('/pengaturan') && (
-          <Link to="/pengaturan" onClick={onNavigate} className="flex min-h-11 items-center gap-space-sm rounded-[14px] px-2 text-body-md text-on-surface-variant hover:text-on-surface">
+          <Link to="/pengaturan" onClick={onNavigate} className="flex min-h-11 items-center gap-space-sm rounded-md px-2 text-body-md text-on-surface-variant hover:text-on-surface">
             <Settings aria-hidden="true" className="size-5" strokeWidth={1.6} />
             Pengaturan SPBU
           </Link>
@@ -163,7 +163,7 @@ export function SidebarIsi({ onNavigate }: { onNavigate?: () => void }) {
           to="/profil"
           onClick={onNavigate}
           aria-current={pathname === '/profil' ? 'page' : undefined}
-          className={cn('flex min-h-12 items-center gap-space-sm rounded-[14px] px-2', pathname === '/profil' && 'bg-surface-container-lowest shadow-[0_4px_14px_rgba(15,23,42,0.08)]')}
+          className={cn('flex min-h-12 items-center gap-space-sm rounded-md px-2', pathname === '/profil' && 'glass-1')}
         >
           <span aria-hidden="true" className="tabular flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-fixed text-body-sm font-bold text-on-primary-fixed">
             {app.initials || <UserRound className="size-4" />}
@@ -185,7 +185,7 @@ export function SidebarTetap({ tertutup }: { tertutup: boolean }) {
       aria-hidden={tertutup || undefined}
       inert={tertutup || undefined}
       className={cn(
-        'fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-outline-variant/40 bg-[#f1f2f4] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] print:hidden lg:block motion-reduce:transition-none',
+        'fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-outline-variant/40 bg-background transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] print:hidden lg:block motion-reduce:transition-none',
         tertutup && '-translate-x-full',
       )}
     >
@@ -246,7 +246,7 @@ export function SidebarLaci({ open, onOpenChange }: { open: boolean; onOpenChang
           onTouchMove={gerak}
           onTouchEnd={lepas}
           onTouchCancel={lepas}
-          className="laci-sidebar fixed inset-y-0 left-0 z-[61] w-[86vw] max-w-80 rounded-r-[28px] bg-[#f1f2f4] shadow-2xl will-change-transform focus:outline-none"
+          className="laci-sidebar fixed inset-y-0 left-0 z-[61] w-[86vw] max-w-80 rounded-r-[28px] bg-background shadow-2xl will-change-transform focus:outline-none"
         >
           <Dialog.Title className="sr-only">Menu {APP_NAME}</Dialog.Title>
           <Dialog.Description className="sr-only">Semua fitur dikelompokkan per peruntukan. Geser ke kiri untuk menutup.</Dialog.Description>

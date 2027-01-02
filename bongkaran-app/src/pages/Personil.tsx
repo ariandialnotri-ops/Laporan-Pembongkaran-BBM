@@ -7,6 +7,7 @@ import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Input } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -65,12 +66,12 @@ export function KartuBertugas({ className }: { className?: string }) {
         <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {urut.map((p) => (
             <li key={p.id} className="flex min-w-0 items-center gap-2 rounded-md bg-emerald-50 px-2 py-1.5">
-              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[11px] font-bold text-white">
+              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
                 {inisialNama(p.nama)}
               </span>
               <span className="flex min-w-0 flex-col leading-tight">
                 <span className="truncate text-body-sm font-semibold text-emerald-950">{p.nama}</span>
-                <span className="truncate text-[12px] text-emerald-800">{p.jabatan}</span>
+                <span className="truncate text-xs text-emerald-800">{p.jabatan}</span>
               </span>
             </li>
           ))}
@@ -238,7 +239,7 @@ export function PersonilMenu() {
               <Input id="ps-hp" inputMode="tel" autoComplete="off" value={ubah.hp} onChange={(e) => setUbah({ ...ubah, hp: e.target.value })} />
             </Field>
             {app.backend.mode === 'supabase' && (
-              <Field label="Akun HERMES (untuk absensi)" htmlFor="ps-akun" hint="Personil hanya dapat absen dari akunnya sendiri. Tanpa akun, absen dilakukan pengawas.">
+              <Field label="Akun HERMES (untuk absensi)" htmlFor="ps-akun" hint="Tanpa akun, absen dilakukan pengawas.">
                 <Select value={ubah.akunId ?? 'tanpa'} onValueChange={(v) => setUbah({ ...ubah, akunId: v === 'tanpa' ? undefined : v })}>
                   <SelectTrigger id="ps-akun">
                     <SelectValue />
@@ -385,7 +386,7 @@ export function JadwalShift() {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <Field label="Bulan" htmlFor="js-bulan">
-          <Input id="js-bulan" type="month" value={bulan} onChange={(e) => e.target.value && (setBulan(e.target.value), setEdit(null))} />
+          <PemilihBulan id="js-bulan" value={bulan} onChange={(b) => (setBulan(b), setEdit(null))} />
         </Field>
         {atur && (
           <label className={cn(buttonVariants({ variant: 'primary', size: 'lg' }), 'cursor-pointer')}>
@@ -414,7 +415,7 @@ export function JadwalShift() {
             {dipakai.map((k) => {
               const info = kodeInfo(k, defs)!
               return (
-                <span key={k} className={cn('rounded-full px-2.5 py-1 text-[12px] font-semibold', info.kelas)}>
+                <span key={k} className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', info.kelas)}>
                   {info.label}
                 </span>
               )
@@ -436,7 +437,7 @@ export function JadwalShift() {
           <table className="border-separate border-spacing-0 text-body-sm">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 min-w-36 bg-surface-container-lowest px-space-sm py-space-xs text-left text-tag uppercase text-on-surface-variant">Personil</th>
+                <th className="sticky left-0 z-10 min-w-36 bg-surface-container-lowest px-space-sm py-space-xs text-left text-body-sm font-semibold text-on-surface-variant">Personil</th>
                 {hari.map((d) => {
                   const iso = `${bulan}-${String(d).padStart(2, '0')}`
                   const w = new Date(`${iso}T00:00:00`).getDay()
@@ -466,7 +467,7 @@ export function JadwalShift() {
                           disabled={!atur}
                           aria-label={`${p.nama} tanggal ${d}: ${info?.label ?? 'kosong'}`}
                           onClick={() => setSel(p.id, d)}
-                          className={cn('tabular h-8 w-9 rounded text-[11px] font-bold', info?.kelas ?? 'bg-surface-container-low text-on-surface-variant/40')}
+                          className={cn('tabular h-8 w-9 rounded text-xs font-bold', info?.kelas ?? 'bg-surface-container-low text-on-surface-variant/40')}
                         >
                           {k ?? '·'}
                         </button>
@@ -477,9 +478,9 @@ export function JadwalShift() {
               ))}
               {SHIFTS.map((s) => (
                 <tr key={s.no}>
-                  <td className="sticky left-0 z-10 border-t border-outline-variant/40 bg-surface-container-lowest px-space-sm py-1 text-xs font-semibold uppercase text-on-surface-variant">Jumlah {s.label}</td>
+                  <td className="sticky left-0 z-10 border-t border-outline-variant/40 bg-surface-container-lowest px-space-sm py-1 text-xs font-semibold  text-on-surface-variant">Jumlah {s.label}</td>
                   {hari.map((d) => (
-                    <td key={d} className={cn('tabular border-t border-outline-variant/40 text-center text-[12px]', jumlah(d, s.no) ? 'text-on-surface' : 'text-error')}>
+                    <td key={d} className={cn('tabular border-t border-outline-variant/40 text-center text-xs', jumlah(d, s.no) ? 'text-on-surface' : 'text-error')}>
                       {jumlah(d, s.no)}
                     </td>
                   ))}

@@ -210,7 +210,7 @@ export function NozzleTera() {
       header: 'Berlaku s/d',
       cell: (x) =>
         x.teraTanggal ? (
-          <span className={cn('tabular whitespace-nowrap', st(x) === 'lewat' ? 'font-semibold text-error' : st(x) === 'segera' ? 'font-semibold text-amber-700' : '')}>
+          <span className={cn('tabular whitespace-nowrap', st(x) === 'lewat' ? 'font-semibold text-error' : st(x) === 'segera' ? 'font-semibold text-amber-900' : '')}>
             {formatTanggalIso(berlakuSertifikat(x.teraTanggal))}
           </span>
         ) : (
@@ -225,7 +225,7 @@ export function NozzleTera() {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <span className="text-body-sm text-on-surface-variant">
-          Sertifikat tera metrologi berlaku maks. {MASA_SERTIFIKAT_BULAN} bulan dari tanggal keluar sertifikat. Nozzle terhubung ke dispenser & pulau pompa, dan dipakai untuk totalizer shift, totalisator bongkar, uji takaran, pump test, dan stock opname.
+          Sertifikat tera metrologi berlaku maks. {MASA_SERTIFIKAT_BULAN} bulan dari tanggal sertifikat.
         </span>
         <div className="flex flex-wrap gap-space-xs">
           <Pill tone={lewat ? 'error' : 'success'}>{lewat} lewat</Pill>
@@ -399,7 +399,7 @@ function SoldShipToForm() {
         </GlassCard>
         <GlassCard level={2} className="animate-entrance-2 flex flex-col gap-space-sm p-space-md">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-tag uppercase text-primary">No. Ship To per produk</span>
+            <span className="text-body-sm font-semibold text-primary">No. Ship To per produk</span>
             <InfoPop judul="No. Ship To">
               <p>Terisi otomatis di form bongkaran setelah LO dipilih, dan di permintaan MS2.</p>
             </InfoPop>

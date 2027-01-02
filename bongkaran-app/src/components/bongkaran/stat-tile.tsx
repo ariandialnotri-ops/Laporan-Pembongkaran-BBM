@@ -29,7 +29,7 @@ export function StatTile({
   return (
     <GlassCard level={1} className={cn('flex flex-col gap-1 p-space-sm', className)}>
       <div className="flex items-start justify-between gap-2">
-        <span className="text-tag uppercase text-on-surface-variant">{label}</span>
+        <span className="text-body-sm font-semibold text-on-surface-variant">{label}</span>
         <Icon aria-hidden="true" className="size-4 shrink-0 text-on-surface-variant" />
       </div>
       <span className={cn('tabular text-numeric-md font-bold sm:text-numeric-lg', toneClass)}>{value}</span>

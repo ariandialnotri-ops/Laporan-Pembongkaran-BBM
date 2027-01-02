@@ -32,6 +32,8 @@ export interface Kpi {
   nilai: string
   /** Nilai angka untuk perubahan antar periode (persen, menit, ...); null = tidak dibandingkan. */
   angka: number | null
+  /** Capaian 0–100 untuk pie progres bila bukan `angka` itu sendiri (losses, waktu): 100 = target tercapai. */
+  capaian?: number | null
   /** Arah perbaikan: naik (persentase kepatuhan) atau turun (waktu kirim, downtime). */
   arah: 'naik' | 'turun'
   /** Satuan perubahan, mis. "%" (poin persen) atau " mnt". */
@@ -45,6 +47,14 @@ export interface Kpi {
   sumber: string
   /** Halaman untuk menindaklanjuti. */
   ke: string
+}
+
+/** Isi pie progres KPI (0–100); null = belum ada data. */
+export const capaianKpi = (k: Kpi) => {
+  const v = k.capaian !== undefined ? k.capaian : k.angka
+  // Tidak ada kejadian ("Nihil") tetapi target tercapai: penuh.
+  if (v === null) return k.status === 'ok' ? 100 : null
+  return Math.max(0, Math.min(100, v))
 }
 
 const persen = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : null)
@@ -243,6 +253,7 @@ export function kpiOperation(d: DataOperation): Kpi[] {
     label: 'Rata-rata gain/loss bongkar',
     nilai: rataLoss === null ? '-' : `${rataLoss > 0 ? '+' : ''}${String(rataLoss).replace('.', ',')}%`,
     angka: rataLoss,
+    capaian: rataLoss === null ? null : rataLoss >= -0.5 ? 100 : (0.5 / -rataLoss) * 100,
     arah: 'naik',
     satuanDelta: '%',
     rincian: `${loss.length} bongkaran terukur`,
@@ -270,6 +281,7 @@ export function kpiOperation(d: DataOperation): Kpi[] {
     label: 'SLA (Gate out – MT datang)',
     nilai: sla === null ? '-' : sla >= 60 ? `${Math.floor(sla / 60)} j ${sla % 60} m` : `${sla} m`,
     angka: sla,
+    capaian: sla === null ? null : sla <= 480 ? 100 : (480 / sla) * 100,
     arah: 'turun',
     satuanDelta: ' mnt',
     rincian: tempuh.length ? `rata-rata ${tempuh.length} bongkaran${lewat8 ? ` · ${lewat8} lebih dari 8 jam` : ''}` : 'belum ada data gate out',
@@ -553,13 +565,15 @@ export function kpiHsse(d: DataHsse): Kpi[] {
   const hentiP = d.henti.filter((x) => dalam(x.h.mulai.slice(0, 10), d.periode))
   const r = { kejadian: hentiP.length, aktif: d.henti.filter((x) => !x.h.selesai), totalMenit: hentiP.reduce((n, x) => n + menitHenti(x.h), 0) }
   const terlama = Math.max(0, ...hentiP.map((x) => menitHenti(x.h)), ...r.aktif.map((x) => menitHenti(x.h)))
-  const lewatHari = [...new Set([...hentiP, ...r.aktif])].filter((x) => menitHenti(x.h) >= 1440).length
+  const semuaHentiP = [...new Set([...hentiP, ...r.aktif])]
+  const lewatHari = semuaHentiP.filter((x) => menitHenti(x.h) >= 1440).length
   out.push({
     id: 'henti',
     modul: 'HSSE',
     label: 'Lama stop penyaluran',
     nilai: r.totalMenit ? (r.totalMenit >= 60 ? `${Math.floor(r.totalMenit / 60)} j ${r.totalMenit % 60} m` : `${r.totalMenit} m`) : '0',
     angka: r.totalMenit,
+    capaian: semuaHentiP.length ? ((semuaHentiP.length - lewatHari) / semuaHentiP.length) * 100 : 100,
     arah: 'turun',
     satuanDelta: ' mnt',
     rincian: `${r.kejadian} kejadian${terlama ? ` · terlama ${terlama >= 60 ? `${Math.floor(terlama / 60)} j ${terlama % 60} m` : `${terlama} m`}` : ''}${r.aktif.length ? `, ${r.aktif.length} masih berhenti` : ''}`,

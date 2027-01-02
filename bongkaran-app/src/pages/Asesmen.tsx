@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, ClipboardCheck, RotateCcw, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { Button } from '@/components/ui/button'
+import { InfoHalaman } from '@/components/ui/info-pop'
 import { GlassCard } from '@/components/ui/glass-card'
-import { Input } from '@/components/ui/input'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
 import { Sheet } from '@/components/ui/sheet'
 import { useToast } from '@/components/ui/toast'
@@ -46,20 +47,13 @@ export default function AsesmenPage() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <div className="flex items-start gap-space-sm">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary">
-            <ClipboardCheck className="size-5" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-tag uppercase text-primary">Operation · Personil</span>
-            <span className="text-headline-md font-bold text-on-surface">Asesmen SOP SPBU</span>
-            <span className="text-body-sm text-on-surface-variant">
-              {JUMLAH_SOAL} soal sesuai jabatan · sebulan sekali · lulus ≥ {NILAI_LULUS}
-            </span>
-          </span>
-        </div>
+        <InfoHalaman judul="Asesmen SOP">
+          <p>
+            {JUMLAH_SOAL} soal sesuai jabatan, sebulan sekali, lulus ≥ {NILAI_LULUS}.
+          </p>
+        </InfoHalaman>
         <Field label="Bulan" htmlFor="asesmen-bulan">
-          <Input id="asesmen-bulan" type="month" max={bulanIni} value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+          <PemilihBulan id="asesmen-bulan" max={bulanIni} value={bulan} onChange={(b) => setBulan(b)} />
         </Field>
         <ErrorBox text={error} />
       </GlassCard>
@@ -106,9 +100,9 @@ function KartuNilai({ r, onClick }: { r: Catatan<AsesmenData>; onClick: () => vo
   return (
     <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
       <div className="flex items-center gap-space-md">
-        <span className={cn('flex size-20 shrink-0 flex-col items-center justify-center rounded-full', d.lulus ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>
+        <span className={cn('flex size-20 shrink-0 flex-col items-center justify-center rounded-full', d.lulus ? 'bg-emerald-50 text-emerald-800' : 'bg-error-container/50 text-error')}>
           <b className="tabular text-[28px] leading-none">{d.skor}</b>
-          <span className="text-[11px] font-semibold uppercase">{d.lulus ? 'Lulus' : 'Belum lulus'}</span>
+          <span className="text-xs font-semibold ">{d.lulus ? 'Lulus' : 'Belum lulus'}</span>
         </span>
         <span className="flex flex-col text-body-sm text-on-surface-variant">
           <span className="text-body-md text-on-surface">
@@ -176,7 +170,7 @@ function Rekap({ bulan, recs, onLihat, onReset }: { bulan: string; recs: Catatan
                     <span className="text-body-sm text-on-surface-variant">{roleLabel(m.role)}{r ? ` · benar ${r.data.benar}/${r.data.total}` : ' · belum mengerjakan'}</span>
                   </button>
                   {r && (
-                    <span className={cn('tabular rounded-full px-2.5 py-1 text-body-md font-bold', r.data.lulus ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>{r.data.skor}</span>
+                    <span className={cn('tabular rounded-full px-2.5 py-1 text-body-md font-bold', r.data.lulus ? 'bg-emerald-50 text-emerald-800' : 'bg-error-container/50 text-error')}>{r.data.skor}</span>
                   )}
                   {r && app.role === 'abh' && (
                     <Button variant="ghost" size="icon" aria-label={`Reset asesmen ${m.nama ?? ''}`} onClick={() => void reset(r)}>
@@ -214,12 +208,12 @@ function Pembahasan({ d }: { d: AsesmenData }) {
         if (!s) return null
         const benar = j.pilih === s.a
         return (
-          <div key={j.id} className={cn('flex flex-col gap-1 rounded-md border p-space-sm', benar ? 'border-emerald-200 bg-emerald-50/60' : 'border-red-200 bg-red-50/60')}>
+          <div key={j.id} className={cn('flex flex-col gap-1 rounded-md border p-space-sm', benar ? 'border-emerald-300 bg-emerald-50/60' : 'border-error/30 bg-error-container/50')}>
             <span className="flex gap-2 text-body-sm font-semibold text-on-surface">
-              {benar ? <Check className="size-4 shrink-0 text-emerald-700" aria-label="Benar" /> : <X className="size-4 shrink-0 text-red-700" aria-label="Salah" />}
+              {benar ? <Check className="size-4 shrink-0 text-emerald-800" aria-label="Benar" /> : <X className="size-4 shrink-0 text-error" aria-label="Salah" />}
               {i + 1}. {s.q}
             </span>
-            {!benar && <span className="text-body-sm text-red-800">Jawaban Anda: {j.pilih === null ? 'tidak dijawab' : s.o[j.pilih]}</span>}
+            {!benar && <span className="text-body-sm text-on-error-container">Jawaban Anda: {j.pilih === null ? 'tidak dijawab' : s.o[j.pilih]}</span>}
             <span className="text-body-sm text-emerald-800">Jawaban benar: {s.o[s.a]}</span>
             <span className="text-body-sm text-on-surface-variant">{s.p}</span>
           </div>

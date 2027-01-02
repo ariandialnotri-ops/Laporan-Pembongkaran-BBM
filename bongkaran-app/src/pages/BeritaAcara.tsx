@@ -84,7 +84,7 @@ export function BeritaAcara() {
                   on ? 'bg-primary text-on-primary' : 'bg-surface-container-low/70 text-on-surface',
                 )}
               >
-                <span className={cn('max-w-full truncate text-tag uppercase', on ? 'text-on-primary' : 'text-on-surface-variant')}>{s === 'semua' ? 'Semua' : STATUS[s].text}</span>
+                <span className={cn('max-w-full truncate text-body-sm font-semibold', on ? 'text-on-primary' : 'text-on-surface-variant')}>{s === 'semua' ? 'Semua' : STATUS[s].text}</span>
                 <span className="tabular text-numeric-md font-bold">{count(s)}</span>
               </button>
             )

@@ -7,19 +7,21 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        /* White on #0050cb is 6.98:1. */
+        /* Putih di atas kobalt #1f4fd8 = 6,6:1. */
         primary:
-          'bg-primary text-on-primary shadow-[0_8px_24px_rgba(0,102,255,0.28)] hover:bg-primary-container active:scale-[0.97]',
-        /* Frosted pill, text in primary blue (DESIGN.md "Secondary Glass"). */
-        glass: 'glass-2 text-primary hover:bg-white/85 active:scale-[0.97]',
-        soft: 'bg-surface-container-low text-primary hover:bg-surface-container active:scale-95',
+          'kobalt bg-primary text-on-primary hover:brightness-110 active:scale-[0.97]',
+        /* Gading timbul, teks kobalt. */
+        glass: 'glass-1 text-primary hover:brightness-[1.02] active:scale-[0.97]',
+        soft: 'bg-primary/10 text-primary hover:bg-primary/15 active:scale-95',
         ghost: 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface active:scale-95',
-        danger: 'bg-error text-on-error hover:bg-error/90 active:scale-[0.97]',
+        /* WhatsApp: hijau, hanya untuk tombol kirim ke WA. */
+        wa: 'bg-emerald-700 text-white shadow-[4px_7px_16px_rgba(4,120,87,0.26)] hover:bg-emerald-800 active:scale-[0.97]',
+        danger: 'bg-error text-on-error shadow-[4px_7px_16px_rgba(179,38,30,0.26)] hover:bg-error/90 active:scale-[0.97]',
       },
       size: {
         /* 44px minimum touch target throughout. */
-        default: 'h-11 rounded-md px-4 text-body-md [&_svg]:size-[18px]',
-        lg: 'h-14 rounded-lg px-5 text-body-md [&_svg]:size-6',
+        default: 'h-11 rounded-full px-5 text-body-md [&_svg]:size-[18px]',
+        lg: 'h-14 rounded-full px-6 text-body-md [&_svg]:size-6',
         sm: 'h-11 rounded-full px-3 text-body-sm [&_svg]:size-4',
         pill: 'h-11 rounded-full px-5 text-body-md [&_svg]:size-[18px]',
         icon: 'size-11 rounded-full [&_svg]:size-[18px]',

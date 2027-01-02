@@ -24,7 +24,7 @@ export function PhotoField({ label, onFileChange }: { label: string; onFileChang
 
   return (
     <div className="flex flex-col gap-space-xs">
-      <span id={`${id}-label`} className="text-tag uppercase text-on-surface-variant">
+      <span id={`${id}-label`} className="text-body-sm font-semibold text-on-surface-variant">
         {label}
       </span>
       {preview ? (
@@ -44,7 +44,7 @@ export function PhotoField({ label, onFileChange }: { label: string; onFileChang
           htmlFor={id}
           className="inset-field flex h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border-[1.5px] border-dashed border-outline-variant transition-colors duration-200 hover:border-primary focus-within:ring-2 focus-within:ring-primary/40"
         >
-          <span className="flex size-10 items-center justify-center rounded-full bg-surface-container-lowest text-primary shadow-sm">
+          <span className="flex size-10 items-center justify-center rounded-full glass-1 text-primary">
             <Camera aria-hidden="true" className="size-5" />
           </span>
           <span className="text-body-sm font-semibold text-on-surface-variant">Ambil / Unggah Foto</span>

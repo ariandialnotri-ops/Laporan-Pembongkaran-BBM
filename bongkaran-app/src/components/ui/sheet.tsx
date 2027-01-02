@@ -31,7 +31,7 @@ export function Sheet({
         <Dialog.Overlay className="sheet-overlay fixed inset-0 z-[60] bg-on-surface/30" />
         <Dialog.Content
           className={cn(
-            'sheet-content glass-3 fixed inset-x-0 bottom-0 z-[61] mx-auto flex w-full max-w-xl flex-col rounded-t-xl pb-[env(safe-area-inset-bottom,0px)] focus:outline-none',
+            'sheet-content glass-3 fixed inset-x-0 bottom-0 z-[61] mx-auto flex w-full max-w-xl flex-col rounded-t-[28px] pb-[env(safe-area-inset-bottom,0px)] focus:outline-none',
             className,
           )}
         >
@@ -47,7 +47,7 @@ export function Sheet({
             </div>
             <Dialog.Close
               aria-label="Tutup"
-              className="flex size-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-low active:scale-95"
+              className="glass-1 flex size-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant active:scale-95"
             >
               <X aria-hidden="true" className="size-5" />
             </Dialog.Close>

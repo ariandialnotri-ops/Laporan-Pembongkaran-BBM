@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 const PILIHAN: { v: JenisInsiden | 'henti'; judul: string; sub: string; ikon: LucideIcon; warna: string }[] = [
   { v: 'kerusakan', judul: 'Ada yang rusak', sub: 'Dispenser, nozzle, tangki, listrik, bangunan', ikon: Wrench, warna: 'bg-primary-fixed text-primary' },
   { v: 'insiden', judul: 'Ada yang celaka, tumpah, atau terbakar', sub: 'Insiden: cedera, api, tumpahan BBM, kerugian', ikon: Flame, warna: 'bg-error-container text-error' },
-  { v: 'nearmiss', judul: 'Hampir celaka', sub: 'Near miss: belum ada kerugian', ikon: TriangleAlert, warna: 'bg-amber-50 text-amber-800' },
+  { v: 'nearmiss', judul: 'Hampir celaka', sub: 'Near miss: belum ada kerugian', ikon: TriangleAlert, warna: 'bg-amber-50 text-amber-900' },
   { v: 'temuan', judul: 'Ada yang tidak sesuai standar', sub: 'Temuan dari inspeksi atau pengamatan', ikon: Eye, warna: 'bg-emerald-50 text-emerald-800' },
   { v: 'henti', judul: 'Penyaluran berhenti', sub: 'Stop penyaluran: stok habis, kualitas, listrik', ikon: CirclePause, warna: 'bg-surface-container-high text-on-surface-variant' },
 ]
@@ -229,7 +229,7 @@ export function LaporCepat() {
     return (
       <div className="flex flex-col gap-space-md">
         <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-          <span className="text-tag uppercase text-primary">Foto terlampir</span>
+          <span className="text-body-sm font-semibold text-primary">Foto terlampir</span>
           <span className="text-body-sm text-on-surface-variant">
             {media.length ? `${nFoto} foto${adaVideo ? ' + 1 video' : ''} bercap waktu akan dilampirkan.` : 'Tanpa foto/video.'}
           </span>
@@ -254,7 +254,7 @@ export function LaporCepat() {
                   titipMedia(media)
                   navigate('/stop-penyaluran/baru?dari=lapor')
                 }}
-                className="flex min-h-16 items-center gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md text-left shadow-sm active:bg-surface-container-low"
+                className="flex min-h-16 items-center gap-space-sm glass-2 rounded-lg p-space-md text-left active:bg-surface-container-low"
               >
                 <span aria-hidden="true" className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl', o.warna)}>
                   <Ikon className="size-5" />
@@ -279,7 +279,7 @@ export function LaporCepat() {
   return (
     <div className="flex flex-col gap-space-sm">
       {/* Lebar mengikuti tinggi maksimal supaya rasio 3:4 tetap & kotak selalu di tengah layar. */}
-      <div className="relative mx-auto aspect-[3/4] w-full max-w-[calc(56dvh*3/4)] overflow-hidden rounded-2xl bg-black">
+      <div className="relative mx-auto aspect-[3/4] w-full max-w-[calc(56dvh*3/4)] overflow-hidden rounded-lg bg-black">
         <video ref={videoRef} muted playsInline autoPlay aria-label="Pratinjau kamera" className="size-full object-cover" />
         {siap && !error && (
           <div aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -299,7 +299,7 @@ export function LaporCepat() {
         {!error && (
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 bg-black/55 px-3 py-2">
             <span className="tabular block text-[15px] font-bold text-[#ffd54f]">{jam}</span>
-            <span className="block text-[13px] font-medium text-white">{spbu}</span>
+            <span className="block text-xs font-medium text-white">{spbu}</span>
           </div>
         )}
         {merekam && (
@@ -389,7 +389,7 @@ export function LaporCepat() {
         </span>
       </div>
       <span className="px-space-xs text-center text-body-sm text-on-surface-variant">
-        {mode === 'foto' ? `Maks. ${MAKS_FOTO} foto.` : fmtVideo ? `Maks. 1 video ${MAKS_DETIK} detik (tanpa suara).` : 'Perekam video tidak didukung browser ini; pakai tombol galeri.'} Cap tanggal, jam & SPBU tertulis otomatis.
+        {mode === 'foto' ? `Maks. ${MAKS_FOTO} foto.` : fmtVideo ? `Maks. 1 video ${MAKS_DETIK} detik (tanpa suara).` : 'Perekam video tidak didukung browser ini; pakai tombol galeri.'} Cap waktu & SPBU otomatis.
       </span>
 
       {media.length > 0 && (

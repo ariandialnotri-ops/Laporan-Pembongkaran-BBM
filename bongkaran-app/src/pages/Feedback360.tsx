@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, ChevronRight, MessagesSquare } from 'lucide-react'
+import { CheckCircle2, ChevronRight } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
 import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
-import { Input } from '@/components/ui/input'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Sheet } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
@@ -16,13 +16,13 @@ import type { Member } from '@/lib/backend/types'
 import { todayIso } from '@/lib/date'
 import { roleLabel } from '@/lib/roles'
 import { cn } from '@/lib/utils'
-import { InfoPop } from '@/components/ui/info-pop'
+import { InfoHalaman } from '@/components/ui/info-pop'
 
 const pesan = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
 const labelBulan = (b: string) => `${BULAN[Number(b.slice(5, 7)) - 1]} ${b.slice(0, 4)}`
 const SKALA = ['Sangat kurang', 'Kurang', 'Cukup', 'Baik', 'Sangat baik']
-const nada = (v: number | null | undefined) => (v == null ? 'bg-slate-300' : v >= 4 ? 'bg-emerald-500' : v >= 3 ? 'bg-amber-500' : 'bg-red-500')
+const nada = (v: number | null | undefined) => (v == null ? 'bg-outline-variant' : v >= 4 ? 'bg-emerald-500' : v >= 3 ? 'bg-amber-500' : 'bg-error')
 const angka = (v: number | null | undefined) => (v == null ? '-' : v.toFixed(1).replace('.', ','))
 
 /**
@@ -74,22 +74,11 @@ export default function Feedback360Page() {
   if (!app.loaded) return <Loading />
   return (
     <div className="flex flex-col gap-space-md">
-      <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
-        <div className="flex items-start gap-space-sm">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary">
-            <MessagesSquare className="size-5" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-tag uppercase text-primary">Operation · Personil</span>
-            <span className="text-headline-md font-bold text-on-surface">360 Feedback</span>
-          </span>
-          <InfoPop judul="360 Feedback">
-            <p>Saling menilai rekan, atasan, dan bawahan tiap bulan.</p>
-            <p>Nama penilai dirahasiakan.</p>
-          </InfoPop>
-        </div>
-        <ErrorBox text={err} />
-      </GlassCard>
+      <InfoHalaman judul="360 Feedback">
+        <p>Saling menilai rekan, atasan, dan bawahan tiap bulan.</p>
+        <p>Nama penilai dirahasiakan.</p>
+      </InfoHalaman>
+      <ErrorBox text={err} />
 
       {!members ? (
         err ? null : <Loading />
@@ -119,7 +108,7 @@ export default function Feedback360Page() {
                           </span>
                         </span>
                         {done ? (
-                          <span className="flex items-center gap-1 text-body-sm font-semibold text-emerald-700">
+                          <span className="flex items-center gap-1 text-body-sm font-semibold text-emerald-800">
                             <CheckCircle2 aria-hidden="true" className="size-4" />
                             Sudah
                           </span>
@@ -134,7 +123,7 @@ export default function Feedback360Page() {
               </GlassCard>
               {sudah && dinilai.length > 0 && (
                 <span className="text-body-sm text-on-surface-variant">
-                  {sudah.length} dari {dinilai.length} sudah dinilai. Penilaian tidak bisa diubah setelah dikirim.
+                  {sudah.length} dari {dinilai.length} sudah dinilai. Tidak bisa diubah setelah dikirim.
                 </span>
               )}
             </section>
@@ -143,7 +132,7 @@ export default function Feedback360Page() {
           <section aria-labelledby="fb-hasil" className="animate-entrance-2 flex flex-col gap-space-sm">
             <SectionHeader id="fb-hasil" title={abh ? 'Rekap personil' : 'Hasil saya'} />
             <Field label="Bulan" htmlFor="fb-bulan">
-              <Input id="fb-bulan" type="month" max={bulanIni} value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+              <PemilihBulan id="fb-bulan" max={bulanIni} value={bulan} onChange={(b) => setBulan(b)} />
             </Field>
             {!rk ? (
               <Loading />
@@ -216,7 +205,7 @@ function DetailRekap({ r }: { r: RekapFeedback }) {
       ))}
       {r.komentar.length > 0 && (
         <div className="flex flex-col gap-space-xs">
-          <span className="text-body-sm font-semibold text-on-surface-variant uppercase">Komentar (anonim)</span>
+          <span className="text-body-sm font-semibold text-on-surface-variant ">Komentar (anonim)</span>
           {r.komentar.map((c, i) => (
             <span key={i} className="rounded-md bg-surface-container-low px-space-sm py-space-xs text-body-sm text-on-surface">
               “{c}”
@@ -265,7 +254,7 @@ function FormNilai({ m, bulan, onTutup, onTerkirim }: { m: Member; bulan: string
       }
     >
       <div className="flex flex-col gap-space-md">
-        <span className="text-body-sm text-on-surface-variant">1 = sangat kurang · 3 = cukup · 5 = sangat baik. Nilai secara jujur berdasarkan kerja sebulan ini.</span>
+        <span className="text-body-sm text-on-surface-variant">1 = sangat kurang · 3 = cukup · 5 = sangat baik. Nilai berdasarkan kerja sebulan ini.</span>
         {KOMPETENSI.map(([k, label]) => (
           <div key={k} className="flex flex-col gap-1.5">
             <span className="text-body-md font-semibold text-on-surface">{label}</span>

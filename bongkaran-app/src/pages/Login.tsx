@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { LoaderCircle, LogOut, RotateCw, TriangleAlert } from 'lucide-react'
 import { Field } from '@/components/bongkaran/form-bits'
-import { AmbientOrbs } from '@/components/shell/ambient-orbs'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -15,8 +14,8 @@ function Waves() {
     <svg aria-hidden="true" viewBox="0 0 400 200" preserveAspectRatio="none" className="pointer-events-none fixed inset-x-0 bottom-0 -z-10 h-[34vh] w-full">
       <defs>
         <linearGradient id="floq-wave" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#1a8cff" />
-          <stop offset="1" stopColor="#007aff" />
+          <stop offset="0" stopColor="#6a9cf5" />
+          <stop offset="1" stopColor="#1f4fd8" />
         </linearGradient>
       </defs>
       <path d="M0 70 C80 30 150 110 240 80 S360 40 400 60 V200 H0 Z" fill="url(#floq-wave)" opacity="0.14" />
@@ -29,12 +28,13 @@ function Waves() {
 function Shell({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-dvh items-center justify-center px-margin py-space-xl">
-      <AmbientOrbs />
       <Waves />
       <div className="flex w-full max-w-sm flex-col gap-space-lg">
         <h1 className="animate-entrance-1 flex flex-col items-center gap-space-sm">
-          <img src="/hermes-mark.svg" alt="" width={96} height={96} className="size-24" />
-          <span className="text-[2.5rem] font-extrabold leading-none tracking-[0.12em] text-[#0b2a6b]">{APP_NAME}</span>
+          <span className="glass-2 flex size-28 items-center justify-center rounded-[32px]">
+            <img src="/hermes-mark.svg" alt="" width={80} height={80} className="size-20" />
+          </span>
+          <span className="text-[2.5rem] font-extrabold leading-none tracking-[0.12em] text-primary">{APP_NAME}</span>
           <span className="text-center text-body-sm text-on-surface-variant">{NAMA_LENGKAP}</span>
           <span className="text-center text-body-md font-semibold text-on-surface">{TAGLINE}</span>
         </h1>

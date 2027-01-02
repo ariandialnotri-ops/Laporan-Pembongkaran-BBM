@@ -14,6 +14,7 @@ import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { PhotoSlot } from '@/components/bongkaran/photo-slot'
 import { BARIS_BARU, BARIS_ORANYE, RecordTable, type Col } from '@/components/bongkaran/record-table'
 import { TandaRevisi } from '@/components/ui/tanda-revisi'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -84,7 +85,7 @@ const SINGKAT: Record<JenisInsiden, string> = {
   henti: 'Produk berhenti disalurkan',
 }
 
-const tingkatTone = (t: TingkatInsiden) => (t === 'tinggi' ? 'text-error' : t === 'sedang' ? 'text-amber-700' : 'text-on-surface-variant')
+const tingkatTone = (t: TingkatInsiden) => (t === 'tinggi' ? 'text-error' : t === 'sedang' ? 'text-amber-900' : 'text-on-surface-variant')
 
 const ENTRANCE = ['animate-entrance-2', 'animate-entrance-2', 'animate-entrance-3', 'animate-entrance-3']
 
@@ -301,7 +302,7 @@ export function InsidenBaru() {
         </Link>
       </div>
 
-      <Bagian no={1} judul="Foto kejadian" sub={fotoWajib ? 'Wajib. Ambil foto yang jelas menunjukkan kejadian.' : 'Tidak wajib untuk near miss.'} className="animate-entrance-2">
+      <Bagian no={1} judul="Foto kejadian" sub={fotoWajib ? 'Wajib, jelas menunjukkan kejadian.' : 'Tidak wajib untuk near miss.'} className="animate-entrance-2">
         <PhotoSlot
           label="Foto kejadian"
           sembunyiJudul
@@ -339,7 +340,7 @@ export function InsidenBaru() {
           <PilihChip label="Kategori" value={d.kategori} onChange={(v) => set({ kategori: v })} options={KATEGORI_INSIDEN[d.jenis]} />
         </Tanya>
         {pakaiNozzle && (
-          <Tanya label={`Nozzle yang rusak / tidak bisa menyalurkan${rusak.length ? ` (${rusak.length})` : ''}`} hint="Boleh lebih dari satu. Bila pompa/dispenser yang rusak, ketuk Pilih semua di dispenser itu.">
+          <Tanya label={`Nozzle yang rusak / tidak bisa menyalurkan${rusak.length ? ` (${rusak.length})` : ''}`} hint="Boleh lebih dari satu. Dispenser rusak: ketuk Pilih semua.">
             <PilihNozzleRusak nozzles={s.nozzles ?? []} dispensers={s.dispensers ?? []} value={rusak} onChange={pilihRusak} />
           </Tanya>
         )}
@@ -356,7 +357,7 @@ export function InsidenBaru() {
         </Tanya>
       </Bagian>
 
-      <Bagian no={3} judul="Apakah penyaluran BBM berhenti?" sub="Jawab ya bila ada produk atau nozzle yang tidak bisa melayani karena kejadian ini." className="animate-entrance-4">
+      <Bagian no={3} judul="Apakah penyaluran BBM berhenti?" sub="Ya bila ada produk atau nozzle yang tidak bisa melayani." className="animate-entrance-4">
         <PilihYaTidak
           label="Apakah penyaluran BBM berhenti?"
           value={henti}
@@ -385,7 +386,7 @@ export function InsidenBaru() {
               />
             </Tanya>
             <PilihNozzle produk={produk} nozzles={s.nozzles ?? []} value={nozzle} onChange={(v) => (setError(null), setNozzle(v))} />
-            <Tanya label="Mulai berhenti" htmlFor="ins-mulai" hint="Penyaluran dibuka kembali lewat tindak lanjut, dengan jam penyaluran kembali.">
+            <Tanya label="Mulai berhenti" htmlFor="ins-mulai" hint="Dibuka kembali lewat tindak lanjut.">
               <Input id="ins-mulai" type="datetime-local" max={waktuLokal()} value={mulai} onChange={(e) => (setError(null), setMulai(e.target.value))} />
             </Tanya>
           </>
@@ -445,12 +446,14 @@ export function InsidenBaru() {
 
       <GlassCard level={2} className="flex flex-col gap-space-md p-space-md">
         <Pelapor id="ins-pelapor" value={d.pelapor} onChange={(v) => set({ pelapor: v })} />
-        <ErrorBox text={error} />
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
         <Button size="lg" disabled={busy !== null} onClick={kirim}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           Kirim laporan {jenisNama}
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )
@@ -508,12 +511,12 @@ export function RiwayatInsiden() {
 
   return (
     <div className="flex flex-col gap-space-md">
-      {baru && <BannerTerkirim teks="Laporan terkirim dan disorot di bawah. Security, kepala shift, pengawas, atau ABH akan menindaklanjuti." />}
+      {baru && <BannerTerkirim teks="Laporan terkirim dan disorot di bawah." />}
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <div className="flex items-center gap-space-sm">
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-headline-md font-bold text-on-surface">Laporan kejadian</span>
-            <span className={cn('text-body-sm', terbuka ? 'font-semibold text-amber-800' : 'text-on-surface-variant')}>{terbuka ? `${terbuka} laporan belum closed` : 'Semua laporan sudah closed'}</span>
+            <span className={cn('text-body-sm', terbuka ? 'font-semibold text-amber-900' : 'text-on-surface-variant')}>{terbuka ? `${terbuka} laporan belum closed` : 'Semua laporan sudah closed'}</span>
           </span>
           {app.can('/insiden/baru') && (
             <Link to="/insiden/baru" className={buttonVariants({ size: 'sm' })}>
@@ -696,7 +699,7 @@ export function InsidenDetail() {
         <TandaRevisi dari={rec} />
         <div className="flex items-start gap-space-sm">
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className={cn('text-tag uppercase', d.jenis === 'henti' ? 'text-error' : 'text-primary')}>{d.jenis === 'henti' ? `${JENIS_HENTI.label} · alasan` : jenisLabel(d.jenis)}</span>
+            <span className={cn('text-body-sm font-semibold', d.jenis === 'henti' ? 'text-error' : 'text-primary')}>{d.jenis === 'henti' ? `${JENIS_HENTI.label} · alasan` : jenisLabel(d.jenis)}</span>
             <span className="text-headline-md font-bold text-on-surface">{d.kategori}</span>
             <span className="tabular text-body-sm text-on-surface-variant">
               {formatTanggalIso(rec.tanggal)} {d.jam}, {d.lokasi}
@@ -747,7 +750,7 @@ export function InsidenDetail() {
           </div>
         ) : (
           <span className="animate-entrance-2 rounded-md bg-surface-container-low p-space-sm text-body-sm text-on-surface-variant">
-            Laporan ini ditindaklanjuti dan ditutup oleh security, kepala shift, pengawas, atau ABH.
+            Ditutup oleh security, kepala shift, pengawas, atau ABH.
           </span>
         ))}
       <GlassCard level={2} className="animate-entrance-2 flex flex-col p-space-md">
@@ -801,8 +804,8 @@ export function InsidenDetail() {
               onRemove={(fid) => setTlFoto((x) => x.filter((f) => f.id !== fid))}
             />
             <div className="flex flex-col gap-space-xs">
-              <span className="text-tag uppercase text-on-surface-variant">Berita acara / dokumen (opsional)</span>
-              <span className="text-body-sm text-on-surface-variant">BA perbaikan, BA serah terima, laporan vendor: PDF (maks. 8 MB) atau foto dokumen.</span>
+              <span className="text-body-sm font-semibold text-on-surface-variant">Berita acara / dokumen (opsional)</span>
+              <span className="text-body-sm text-on-surface-variant">BA atau laporan vendor: PDF (maks. 8 MB) atau foto.</span>
               {tlBa.map((f) => (
                 <span key={f.id} className="flex items-center gap-space-xs rounded-md bg-surface-container-low px-space-sm py-space-xs text-body-sm">
                   <FileText aria-hidden="true" className="size-4 shrink-0 text-primary" />
@@ -912,7 +915,7 @@ export function RiwayatHenti() {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-tag uppercase text-primary">Status penyaluran sekarang</span>
+          <span className="text-body-sm font-semibold text-primary">Status penyaluran sekarang</span>
           <InfoPop judul="Stop penyaluran">
             <p>Dicatat dari laporan Stop Penyaluran dan berakhir pada jam penyaluran kembali yang diisi saat tindak lanjut / closing.</p>
           </InfoPop>

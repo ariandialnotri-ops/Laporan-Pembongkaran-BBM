@@ -31,7 +31,7 @@ export function AparUnitForm() {
   if (!app.isAdmin && app.role !== 'pengawas')
     return (
       <GlassCard level={1} className="p-space-md text-center text-body-sm text-on-surface-variant">
-        Data unit APAR/APAB hanya dapat ditambah, diubah, atau dihapus oleh ABH dan pengawas.
+        Data unit hanya dapat diubah ABH dan pengawas.
       </GlassCard>
     )
   const s = app.settings
@@ -112,7 +112,7 @@ function Form({ awal }: { awal: { u: AparUnit; tipe: AparTipe } | null }) {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
         <div className="flex flex-col">
-          <span className="text-tag uppercase text-primary">{awal ? 'Ubah unit' : 'Unit baru'}</span>
+          <span className="text-body-sm font-semibold text-primary">{awal ? 'Ubah unit' : 'Unit baru'}</span>
           <span className="tabular text-headline-md font-bold text-on-surface">
             {u.kode || '-'} <span className="text-body-md font-normal text-on-surface-variant">{tipeLabel(tipe, u.cadangan)}</span>
           </span>
@@ -144,7 +144,7 @@ function Form({ awal }: { awal: { u: AparUnit; tipe: AparTipe } | null }) {
             </Select>
           </Field>
           {isDcp(u.jenis) && (
-            <Field label="Sistem DCP" className="col-span-2" hint={u.sistem === 'cartridge' ? 'Inspeksi tanpa butir manometer; diganti pemeriksaan cartridge gas pendorong.' : 'Inspeksi memeriksa tekanan manometer di zona hijau.'}>
+            <Field label="Sistem DCP" className="col-span-2" hint={u.sistem === 'cartridge' ? 'Inspeksi memeriksa cartridge, bukan manometer.' : 'Inspeksi memeriksa tekanan manometer.'}>
               <Choice label="Sistem DCP" value={u.sistem ?? 'ps'} onChange={(v) => set({ sistem: v })} options={SISTEM_DCP.map((x) => ({ value: x.value, label: x.label }))} />
             </Field>
           )}

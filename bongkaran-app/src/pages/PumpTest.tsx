@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Pill } from '@/components/ui/pill'
 import { useToast } from '@/components/ui/toast'
-import { ekspor, muatFoto } from '@/lib/ekspor'
+import { ekspor, muatFoto, dibatalkan } from '@/lib/ekspor'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useApp, useSyncOnOpen } from '@/lib/app-state'
@@ -29,7 +30,7 @@ const COLS: Col<BarisPumpTest>[] = [
   { header: 'Volume', cell: (x) => <span className="tabular whitespace-nowrap">{formatLiter(x.liter, 1)}</span>, mobile: 'badge' },
   { header: 'Hasil', cell: (x) => <span className={cn('tabular whitespace-nowrap', x.lewat && 'font-semibold text-error')}>{x.hasil}</span>, mobile: 'sub' },
   { header: 'Petugas', cell: (x) => x.petugas || '-', mobile: 'hide' },
-  { header: 'Evidence', cell: (x) => (lengkap(x) ? <Pill tone="success">Lengkap</Pill> : <Pill tone="error">Kurang</Pill>), mobile: 'sub' },
+  { header: 'Evidence', cell: (x) => (lengkap(x) ? <Pill tone="success">Lengkap</Pill> : <Pill tone="warning">Kurang</Pill>), mobile: 'sub' },
 ]
 
 /** Struk, foto pengembalian minyak, dan tanda tangan security ada. */
@@ -58,7 +59,7 @@ export function RiwayatPumpTest() {
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <div className="grid grid-cols-2 gap-space-sm">
           <Field label="Bulan" htmlFor="pt-bulan">
-            <Input id="pt-bulan" type="month" value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+            <PemilihBulan id="pt-bulan" value={bulan} onChange={(b) => setBulan(b)} />
           </Field>
           <Field label="Nozzle" htmlFor="pt-nozzle">
             <Select value={nozzle} onValueChange={setNozzle}>
@@ -85,12 +86,12 @@ export function RiwayatPumpTest() {
         <div className="grid grid-cols-2 gap-space-xs">
           <div className="rounded-md bg-primary-fixed/50 p-space-xs">
             <span className="tabular block text-body-md font-bold text-on-surface">{formatLiter(total, 1)}</span>
-            <span className="text-xs uppercase text-on-surface-variant">Total pump test</span>
+            <span className="text-xs  text-on-surface-variant">Total pump test</span>
           </div>
           {perProduk.map((x) => (
             <div key={x.produk} className="rounded-md bg-surface-container-low p-space-xs">
               <span className="tabular block text-body-md font-bold text-on-surface">{formatLiter(x.liter, 1)}</span>
-              <span className="text-xs uppercase text-on-surface-variant">{x.produk}</span>
+              <span className="text-xs  text-on-surface-variant">{x.produk}</span>
             </div>
           ))}
         </div>
@@ -144,6 +145,7 @@ function CetakBaPumpTest({ semua }: { semua: BarisPumpTest[] }) {
       })
       toast(lampiran ? 'BA + lampiran evidence diunduh' : 'Berita Acara diunduh')
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat PDF: ${pesan(e)}`, TriangleAlert)
     } finally {
       setBusy(null)

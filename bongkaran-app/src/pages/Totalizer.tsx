@@ -19,6 +19,7 @@ import { RecordTable, type Col } from '@/components/bongkaran/record-table'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Input } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
 import { useToast } from '@/components/ui/toast'
@@ -52,7 +53,7 @@ function NozzleBelumAda() {
   return (
     <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
       <span className="text-body-md font-semibold text-on-surface">Database nozzle belum diisi</span>
-      <span className="text-body-sm text-on-surface-variant">Totalizer diisi per nozzle. ABH atau pengawas mengisi nozzle (terhubung ke dispenser & pulau pompa) di Pengaturan.</span>
+      <span className="text-body-sm text-on-surface-variant">Belum ada nozzle. ABH atau pengawas mengisinya di Pengaturan.</span>
       <Link to="/pengaturan/nozzle" className={buttonVariants({ variant: 'glass' })}>
         Nozzle & Tera Metrologi
       </Link>
@@ -349,7 +350,7 @@ export function TotalizerForm() {
           {digitalSelesai ? <Pill tone="success">Lengkap</Pill> : manualSelesai ? <Pill>Digital belum</Pill> : <Pill>Manual belum</Pill>}
         </div>
         <TandaRevisi dari={lama} />
-        <div role="tablist" aria-label="Langkah pengisian" className="inset-field grid grid-cols-2 gap-1 rounded-md p-1">
+        <div role="tablist" aria-label="Langkah pengisian" className="bg-surface-container grid grid-cols-2 gap-1 rounded-md p-1">
           {(['manual', 'digital'] as const).map((l, i) => (
             <button
               key={l}
@@ -357,7 +358,7 @@ export function TotalizerForm() {
               role="tab"
               aria-selected={langkah === l}
               onClick={() => pilihLangkah(l)}
-              className={cn('flex flex-col items-center rounded py-1.5 text-body-sm font-semibold transition-colors', langkah === l ? 'bg-surface-container-lowest text-primary shadow-sm' : 'text-on-surface-variant')}
+              className={cn('flex flex-col items-center rounded py-1.5 text-body-sm font-semibold transition-colors', langkah === l ? 'glass-1 text-primary' : 'text-on-surface-variant')}
             >
               <span>
                 {i + 1} · {JUDUL_LANGKAH[l].judul}
@@ -372,7 +373,7 @@ export function TotalizerForm() {
           <DiisiOtomatis key={langkah} id="tot-petugas" label={langkah === 'manual' ? 'Nama security' : 'Nama kepala shift'} teks={langkah === 'digital' ? `Jam, dan awal dari akhir ${shiftLabel(sebelum.shift).split(' (')[0]}` : 'Jam pengiriman'} nama={namaPetugas(langkah)} onNama={(v) => setPetugas((x) => ({ ...x, [langkah]: v }))} />
         ) : (
           <span className="rounded-md bg-amber-50 px-space-sm py-space-xs text-body-md text-amber-900">
-            Langkah ini diisi oleh {JUDUL_LANGKAH[langkah].oleh.toLowerCase()} (atau pengawas/ABH). Anda dapat melihat datanya.
+            Langkah ini diisi oleh {JUDUL_LANGKAH[langkah].oleh.toLowerCase()} (atau pengawas/ABH).
           </span>
         )}
       </GlassCard>
@@ -417,7 +418,7 @@ export function TotalizerForm() {
                   <div className="flex items-center gap-space-sm">
                     <InputLiter id={`tot-${langkah}-${n.id}`} className={cn('h-14 min-w-0 flex-1 [&_input]:text-numeric-lg', c.tolak && ubah && 'ring-2 ring-error')} disabled={!bolehUbah || busy !== null} value={nilai(n.id)} onFocus={() => setFokus(n.id)} onBlur={() => setFokus(null)} onChange={(v) => (setError(null), setIsian((x) => ({ ...x, [kunci(n.id)]: v })))} />
                     {langkah === 'manual' && bolehUbah && (
-                      <label className={cn('relative flex h-14 w-24 shrink-0 cursor-pointer items-center justify-center gap-1 overflow-hidden rounded-md border-[1.5px] text-body-md font-semibold', fl || fotoSimpan.length ? 'border-emerald-400 bg-emerald-50 text-emerald-900' : 'border-dashed border-primary text-primary', busy !== null && 'pointer-events-none opacity-50')}>
+                      <label className={cn('relative flex h-14 w-24 shrink-0 cursor-pointer items-center justify-center gap-1 overflow-hidden rounded-md border-[1.5px] text-body-md font-semibold', fl || fotoSimpan.length ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-dashed border-primary text-primary', busy !== null && 'pointer-events-none opacity-50')}>
                         {fl ? <img src={fl.url} alt={`Foto totalisator manual ${nama.toLowerCase()} (belum dikirim)`} className="absolute inset-0 size-full object-cover" /> : <Camera aria-hidden="true" className="size-5" />}
                         <span className={cn(fl && 'absolute inset-x-0 bottom-0 bg-black/65 text-center text-white')}>{fl || fotoSimpan.length ? 'Ganti' : 'Foto'}</span>
                         <input
@@ -577,13 +578,13 @@ export function RiwayatTotalizer() {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <Field label="Bulan" htmlFor="tot-bulan">
-          <Input id="tot-bulan" type="month" value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+          <PemilihBulan id="tot-bulan" value={bulan} onChange={(b) => setBulan(b)} />
         </Field>
         <div className="grid grid-cols-2 gap-space-xs">
           {totalBulan.map((x) => (
             <div key={x.produk} className="rounded-md bg-surface-container-low p-space-xs">
               <span className="tabular block text-body-md font-bold text-on-surface">{formatLiter(x.liter, 2)}</span>
-              <span className="text-xs uppercase text-on-surface-variant">{x.produk}</span>
+              <span className="text-xs  text-on-surface-variant">{x.produk}</span>
               {x.pumpTest > 0 && <span className="tabular block text-xs text-on-surface-variant">bersih · pump test {formatLiter(x.pumpTest, 0)}</span>}
             </div>
           ))}
@@ -638,7 +639,7 @@ export function RiwayatTotalizer() {
           </div>
           {fotoBuka.length > 0 && (
             <div className="flex flex-col gap-space-xs">
-              <span className="text-tag uppercase text-on-surface-variant">Foto totalisator manual</span>
+              <span className="text-body-sm font-semibold text-on-surface-variant">Foto totalisator manual</span>
               <div className="flex flex-wrap gap-space-xs">
                 {fotoBuka.map(({ p, label }) =>
                   srcFoto(p) ? (

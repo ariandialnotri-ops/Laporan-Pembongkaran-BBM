@@ -30,7 +30,7 @@ export function AparUnit() {
     return (
       <GlassCard level={1} className="flex flex-col items-center gap-space-sm p-space-md text-center">
         <span className="text-body-md font-semibold text-on-surface">Unit tidak ditemukan</span>
-        <span className="text-body-sm text-on-surface-variant">Label QR ini tidak terdaftar di data utama (mungkin unitnya sudah dihapus).</span>
+        <span className="text-body-sm text-on-surface-variant">Label QR ini tidak terdaftar di data utama.</span>
         <Link to="/apar" className={buttonVariants({ size: 'pill' })}>
           Ke dashboard APAR
         </Link>
@@ -56,7 +56,7 @@ export function AparUnit() {
         <span
           className={cn(
             'tabular flex items-center gap-1.5 rounded-md px-space-sm py-space-xs text-body-sm font-semibold',
-            k.instansi === 'lewat' ? 'bg-error-container/60 text-error' : k.instansi === 'segera' || k.instansi === 'belum' ? 'bg-amber-50 text-amber-700' : 'bg-surface-container-low text-on-surface',
+            k.instansi === 'lewat' ? 'bg-error-container/60 text-error' : k.instansi === 'segera' || k.instansi === 'belum' ? 'bg-amber-50 text-amber-900' : 'bg-surface-container-low text-on-surface',
           )}
         >
           <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
@@ -68,7 +68,7 @@ export function AparUnit() {
           <span
             className={cn(
               'tabular flex items-center gap-1.5 rounded-md px-space-sm py-space-xs text-body-sm font-semibold',
-              k.isiUlang === 'lewat' ? 'bg-error-container/60 text-error' : k.isiUlang === 'segera' ? 'bg-amber-50 text-amber-700' : 'bg-surface-container-low text-on-surface',
+              k.isiUlang === 'lewat' ? 'bg-error-container/60 text-error' : k.isiUlang === 'segera' ? 'bg-amber-50 text-amber-900' : 'bg-surface-container-low text-on-surface',
             )}
           >
             <CalendarClock aria-hidden="true" className="size-4" />
@@ -110,7 +110,7 @@ export function AparUnit() {
               <span className="tabular text-body-sm text-on-surface">
                 Diperiksa {formatTanggalIso(t.tanggal)} oleh {t.petugas || '-'}
                 {!t.selesai && <span className="text-on-surface-variant"> (inspeksi belum diselesaikan)</span>}
-                {!k.bulanIni && <span className="font-semibold text-amber-700">. Belum diperiksa bulan ini.</span>}
+                {!k.bulanIni && <span className="font-semibold text-amber-900">. Belum diperiksa bulan ini.</span>}
               </span>
               {t.temuan.length > 0 && (
                 <ul className="flex flex-col gap-1">

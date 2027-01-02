@@ -6,6 +6,8 @@ import { Loading } from '@/components/bongkaran/load-state'
 import { LogoProduk } from '@/components/bongkaran/logo-produk'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { usePic, useVerifikasi } from '@/components/bongkaran/verifikasi-dialog'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
+import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { Button } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -74,7 +76,7 @@ export function Sample2Jam() {
         <p><b className="text-on-surface">Wajib</b> untuk setiap penerimaan BBM: setelah bongkar selesai, ambil sampel dari tangki pendam dan ukur density. Boleh langsung setelah bongkar selesai.</p>
         <p>Tanggal dan jam uji dicatat otomatis saat hasil dikirim, jadi kirim segera setelah mengukur.</p>
       </InfoHalaman>
-      <div className={cn('animate-entrance-1 flex items-center gap-space-sm rounded-xl p-space-sm', belumTotal ? 'bg-amber-50 ring-1 ring-amber-200' : 'bg-emerald-50 ring-1 ring-emerald-200')}>
+      <div className={cn('animate-entrance-1 flex items-center gap-space-sm rounded-xl p-space-sm', belumTotal ? 'bg-amber-50 ring-1 ring-amber-300' : 'bg-emerald-50 ring-1 ring-emerald-300')}>
         <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', belumTotal ? 'bg-amber-400 text-amber-950' : 'bg-emerald-600 text-white')}>
           {belumTotal ? <BellRing className="size-5" /> : <CircleCheck className="size-5" />}
         </span>
@@ -102,7 +104,7 @@ function KartuProdukUji({ produk, daftar, urut, buka, onBuka }: { produk: string
   const id = `uji-${produk.replace(/\s+/g, '-').toLowerCase()}`
   return (
     <li className="kartu-lo min-w-0" style={{ animationDelay: `${Math.min(urut, 10) * 45}ms` }}>
-      <section aria-label={`${produk}: ${belum.length ? `${belum.length} belum diuji` : 'semua sudah diuji'}`} className={cn('overflow-hidden rounded-2xl border bg-surface-container-lowest shadow-sm', belum.length ? 'border-amber-300' : 'border-outline-variant/40')}>
+      <section aria-label={`${produk}: ${belum.length ? `${belum.length} belum diuji` : 'semua sudah diuji'}`} className={cn('overflow-hidden rounded-lg border bg-surface-container-lowest shadow-sm', belum.length ? 'border-amber-300' : 'border-outline-variant/40')}>
         <button type="button" aria-expanded={buka} aria-controls={id} onClick={onBuka} className="group flex w-full items-center gap-space-sm p-space-sm text-left transition-colors hover:bg-surface-container-low/60 active:scale-[0.99]">
           <span className="relative shrink-0">
             <LogoProduk produk={produk} className="h-14 w-20" />
@@ -119,7 +121,7 @@ function KartuProdukUji({ produk, daftar, urut, buka, onBuka }: { produk: string
                 Belum diuji
               </span>
             ) : daftar.length ? (
-              <span className="flex w-max items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
+              <span className="flex w-max items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
                 <CircleCheck aria-hidden="true" className="size-3.5" />
                 Lengkap
               </span>
@@ -138,7 +140,7 @@ function KartuProdukUji({ produk, daftar, urut, buka, onBuka }: { produk: string
                     Uji terakhir {formatTanggalIso(u.tanggal)} {u.jam} · <b className="text-on-surface">{formatDensity(u.d15)}</b>
                     {u.selisih !== null ? ` (${formatDensitySigned(u.selisih)})` : ''}
                   </span>
-                  {u.ok === false ? <TriangleAlert aria-label="Di luar toleransi" className="size-4 shrink-0 text-error" /> : u.ok ? <CircleCheck aria-label="Sesuai toleransi" className="size-4 shrink-0 text-emerald-600" /> : null}
+                  {u.ok === false ? <TriangleAlert aria-label="Di luar toleransi" className="size-4 shrink-0 text-error" /> : u.ok ? <CircleCheck aria-label="Sesuai toleransi" className="size-4 shrink-0 text-emerald-800" /> : null}
                 </div>
               )}
               {belum.map((r) => {
@@ -149,7 +151,7 @@ function KartuProdukUji({ produk, daftar, urut, buka, onBuka }: { produk: string
                     to={`/sample/${encodeURIComponent(r.id)}`}
                     className={cn('flex min-h-12 items-center gap-space-sm rounded-lg border px-space-sm py-space-xs transition-transform active:scale-[0.99]', 'border-amber-300 bg-amber-50')}
                   >
-                    <Truck aria-hidden="true" className="size-4 shrink-0 text-amber-700" />
+                    <Truck aria-hidden="true" className="size-4 shrink-0 text-amber-900" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="tabular truncate text-body-sm font-semibold text-on-surface">
                         {r.nopol || 'MT'}
@@ -168,7 +170,7 @@ function KartuProdukUji({ produk, daftar, urut, buka, onBuka }: { produk: string
               })}
               {sudah.slice(0, 3).map((r) => (
                 <div key={r.id} className="tabular flex items-center gap-space-sm rounded-lg px-space-sm py-1 text-xs text-on-surface-variant">
-                  <CircleCheck aria-hidden="true" className="size-3.5 shrink-0 text-emerald-600" />
+                  <CircleCheck aria-hidden="true" className="size-3.5 shrink-0 text-emerald-800" />
                   <span className="min-w-0 flex-1 truncate">
                     {r.nopol || 'MT'} · bongkar {formatTanggalIso(r.tanggal)}
                   </span>
@@ -290,7 +292,7 @@ export function Sample2JamForm() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-xs p-space-md">
-        <span className="text-tag uppercase text-primary">Uji pasca penerimaan</span>
+        <span className="text-body-sm font-semibold text-primary">Uji pasca penerimaan</span>
         <h2 className="text-headline-md font-bold text-on-surface">
           {r.produk}, <span className="tabular">{r.nopol || 'MT'}</span>
         </h2>
@@ -326,7 +328,7 @@ export function Sample2JamForm() {
             ] as const
           ).map(([label, x, baik, acuan]) => (
             <div key={label} className={cn('flex flex-col rounded-md border-2 p-space-sm', baik === null ? 'border-outline-variant/60 bg-surface-container-low' : baik ? 'border-emerald-300 bg-emerald-50' : 'border-error/50 bg-error-container/60')}>
-              <span className="text-xs font-bold uppercase text-on-surface-variant">{label}</span>
+              <span className="text-xs font-bold  text-on-surface-variant">{label}</span>
               <span className={cn('tabular text-headline-md font-bold', baik === false ? 'text-error' : baik ? 'text-emerald-800' : 'text-on-surface-variant')}>{x !== null ? formatDensitySigned(x) : '-'}</span>
               <span className="text-body-sm text-on-surface-variant">{acuan === null ? 'acuan belum ada' : x === null ? `acuan ${formatDensity(acuan)}, isi density & suhu` : baik ? 'Sesuai toleransi' : `Melebihi ±${formatDensity(app.rules.densityTolerance)}`}</span>
             </div>
@@ -352,17 +354,14 @@ export function Sample2JamForm() {
         <Field label="Catatan (opsional)" htmlFor="smp-cat">
           <Input id="smp-cat" value={s.catatan} onChange={(e) => set({ catatan: e.target.value })} />
         </Field>
-        {error && (
-          <div role="alert" className="flex items-start gap-space-sm rounded-md bg-error-container/70 p-space-sm">
-            <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-error" />
-            <span className="text-body-sm font-semibold text-on-error-container">{error}</span>
-          </div>
-        )}
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
         <Button size="lg" disabled={saving} onClick={kirim}>
           {saving ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           Kirim hasil uji
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {verif.dialog}
       {guard.dialog}
     </div>

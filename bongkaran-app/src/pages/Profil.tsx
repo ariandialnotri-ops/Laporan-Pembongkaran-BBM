@@ -95,7 +95,7 @@ export function Profil() {
         </GlassCard>
         {!remote && (
           <GlassCard level={1} className="p-space-md text-center text-body-sm text-on-surface-variant">
-            Mode lokal: data hanya tersimpan di perangkat ini. Hubungkan Supabase agar data tersinkron ke semua petugas.
+            Mode lokal: data hanya tersimpan di perangkat ini.
           </GlassCard>
         )}
       </section>

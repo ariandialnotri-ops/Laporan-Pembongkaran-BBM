@@ -32,7 +32,7 @@ export function Kalkulator() {
             <Thermometer className="size-5" />
           </span>
           <div className="flex flex-col">
-            <span className="text-tag uppercase text-primary">Tabel ASTM 53</span>
+            <span className="text-body-sm font-semibold text-primary">Tabel ASTM 53</span>
             <span className="text-headline-md font-bold text-on-surface">Density std. 15 °C</span>
           </div>
         </div>
@@ -44,7 +44,7 @@ export function Kalkulator() {
             <Input id="k-suhu" numeric inputMode="decimal" suffix="°C" value={suhu} onChange={(e) => setSuhu(e.target.value)} />
           </Field>
         </div>
-        <div className="inset-field flex items-end justify-between gap-2 rounded-md p-space-sm">
+        <div className="bg-surface-container-low flex items-end justify-between gap-2 rounded-md p-space-sm">
           <span className="text-body-sm font-bold text-on-surface">Density std. 15 °C</span>
           <SpringValue className="tabular inline-block text-numeric-lg font-bold text-primary">{d15 ? formatDensity(d15.value) : '-'}</SpringValue>
         </div>
@@ -62,7 +62,7 @@ export function Kalkulator() {
             <Cylinder className="size-5" />
           </span>
           <div className="flex flex-col">
-            <span className="text-tag uppercase text-primary">Tabel kalibrasi tangki</span>
+            <span className="text-body-sm font-semibold text-primary">Tabel kalibrasi tangki</span>
             <span className="text-headline-md font-bold text-on-surface">Volume tangki pendam</span>
           </div>
         </div>
@@ -83,7 +83,7 @@ export function Kalkulator() {
         <Field label="Ketinggian minyak (deepstick / ATG)" htmlFor="k-level">
           <Input id="k-level" numeric inputMode="decimal" suffix="mm" value={level} onChange={(e) => setLevel(e.target.value)} />
         </Field>
-        <div className="inset-field flex items-end justify-between gap-2 rounded-md p-space-sm">
+        <div className="bg-surface-container-low flex items-end justify-between gap-2 rounded-md p-space-sm">
           <span className="text-body-sm font-bold text-on-surface">Volume</span>
           <SpringValue className="tabular inline-block text-numeric-lg font-bold text-primary">
             {vol?.volume !== undefined ? `${formatNumber(vol.volume, 1)} L` : '-'}

@@ -50,8 +50,8 @@ function Angka({ items }: { items: [string, string | number, boolean?][] }) {
     <div className={cn('grid gap-space-xs', items.length === 4 ? 'grid-cols-4' : 'grid-cols-3')}>
       {items.map(([l, v, buruk]) => (
         <div key={l} className={cn('rounded-md p-space-xs text-center', buruk ? 'bg-amber-50' : 'bg-surface-container-low')}>
-          <span className={cn('tabular block text-headline-md font-bold', buruk ? 'text-amber-800' : 'text-on-surface')}>{v}</span>
-          <span className="text-xs uppercase text-on-surface-variant">{l}</span>
+          <span className={cn('tabular block text-headline-md font-bold', buruk ? 'text-amber-900' : 'text-on-surface')}>{v}</span>
+          <span className="text-xs  text-on-surface-variant">{l}</span>
         </div>
       ))}
     </div>
@@ -75,7 +75,7 @@ export function KartuInsiden() {
       {semua.slice(0, 4).map((r) => (
         <Link key={r.id} to={`/laporan/insiden/${encodeURIComponent(r.id)}`} className="flex items-center gap-space-sm rounded-md bg-surface-container-low px-space-sm py-space-xs">
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-tag uppercase text-on-surface-variant">
+            <span className="text-body-sm font-semibold text-on-surface-variant">
               {jenisLabel(r.data.jenis)} · {formatTanggalIso(r.tanggal)}
             </span>
             <span className="truncate text-body-sm font-semibold text-on-surface">{r.data.kategori}</span>
@@ -103,7 +103,7 @@ function KartuPetty({ role }: { role: Role }) {
   const data = recs ?? []
   const n = (f: (r: PettyRecord) => boolean) => data.filter(f).length
   return (
-    <Kartu icon={HandCoins} judul={`Pengajuan anggaran ${role === 'cs' ? 'Cleaning Service' : 'Security'}`} sub="3 bulan terakhir, hanya pengajuan dari peran Anda" ke="/finance/petty/pengajuan" aksi="Ajukan / lihat">
+    <Kartu icon={HandCoins} judul={`Pengajuan anggaran ${role === 'cs' ? 'Cleaning Service' : 'Security'}`} sub="3 bulan terakhir" ke="/finance/petty/pengajuan" aksi="Ajukan / lihat">
       {error ? (
         <span className="text-body-sm text-error">{error}</span>
       ) : recs === null ? (
@@ -120,7 +120,7 @@ function KartuPetty({ role }: { role: Role }) {
           {data.slice(0, 4).map((r) => (
             <Link key={r.id} to={`/finance/petty/pengajuan/${encodeURIComponent(r.id)}`} className="flex items-center gap-space-sm rounded-md bg-surface-container-low px-space-sm py-space-xs">
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="tabular text-tag uppercase text-on-surface-variant">
+                <span className="tabular text-body-sm font-semibold text-on-surface-variant">
                   {r.no} · {formatTanggalIso(r.tanggal)}
                 </span>
                 <span className="truncate text-body-sm font-semibold text-on-surface">{r.data.uraian}</span>
@@ -170,7 +170,7 @@ export function KartuGuardTour({ className, periode }: { className?: string; per
   const ok = patuh.reduce((a, h) => a + h.sudah, 0)
   const hari = patuh.find((h) => h.t === kini.tanggal) ?? patuh[patuh.length - 1]
   return (
-      <Kartu icon={ScanEye} judul="Kepatuhan sampling subsidi (JBT/JBKP)" sub={`Slot 2 jam lengkap JBT & JBKP, ${periode ? 'rata-rata periode filter' : 'rata-rata bulan ini'}`} ke="/gts" aksi="Sampling" className={className}>
+      <Kartu icon={ScanEye} judul="Kepatuhan sampling subsidi (JBT/JBKP)" sub={periode ? 'Rata-rata periode' : 'Rata-rata bulan ini'} ke="/gts" aksi="Sampling" className={className}>
         {gts === null ? (
           <span className="text-body-sm text-on-surface-variant">Memuat…</span>
         ) : (
@@ -184,7 +184,7 @@ export function KartuGuardTour({ className, periode }: { className?: string; per
             />
             <div className="grid grid-cols-12 gap-1" role="img" aria-label="Status 12 slot hari ini">
               {hari.st.map((x, i) => (
-                <span key={i} title={`Slot ${i + 1}`} className={cn('h-3 rounded-sm', x === 'sudah' ? 'bg-emerald-500' : x === 'terlewat' ? 'bg-red-400' : x === 'belum' ? 'bg-amber-400' : x === 'dijeda' ? 'bg-sky-300' : 'bg-surface-container-high')} />
+                <span key={i} title={`Slot ${i + 1}`} className={cn('h-3 rounded-sm', x === 'sudah' ? 'bg-emerald-500' : x === 'terlewat' ? 'bg-error' : x === 'belum' ? 'bg-amber-400' : x === 'dijeda' ? 'bg-primary/40' : 'bg-surface-container-high')} />
               ))}
             </div>
           </>
@@ -226,7 +226,7 @@ export function DashboardCs() {
           </>
         )}
       </Kartu>
-      <Kartu icon={CalendarDays} judul="Kepatuhan housekeeping bulan ini" sub="Form harian terisi lengkap per tanggal" ke="/ops/kalender?kategori=hk" aksi="Kalender">
+      <Kartu icon={CalendarDays} judul="Kepatuhan housekeeping bulan ini" ke="/ops/kalender?kategori=hk" aksi="Kalender">
         {!k ? (
           <span className="text-body-sm text-on-surface-variant">Memuat…</span>
         ) : (
@@ -243,14 +243,14 @@ export function DashboardCs() {
                 <span
                   key={h.tanggal}
                   title={`${formatTanggalIso(h.tanggal)}: ${h.lengkap}/${h.total}`}
-                  className={cn('aspect-square rounded-[4px]', !h.total ? 'bg-surface-container-low' : h.lengkap === h.total ? 'bg-emerald-500' : h.lengkap / h.total >= 0.5 ? 'bg-amber-400' : h.lengkap + h.sebagian ? 'bg-orange-200' : 'bg-red-200')}
+                  className={cn('aspect-square rounded-[4px]', !h.total ? 'bg-surface-container-low' : h.lengkap === h.total ? 'bg-emerald-500' : h.lengkap / h.total >= 0.5 ? 'bg-amber-400' : h.lengkap + h.sebagian ? 'bg-amber-200' : 'bg-error-container')}
                 />
               ))}
             </div>
           </>
         )}
       </Kartu>
-      <Kartu icon={CalendarClock} judul={`Jadwal pembersihan berkala (${tempo.length})`} sub="Aktivitas mingguan / 3 harian yang jatuh tempo hari ini">
+      <Kartu icon={CalendarClock} judul={`Jadwal pembersihan berkala (${tempo.length})`} sub="Jatuh tempo hari ini">
         {!tempo.length ? (
           <span className="text-body-sm text-on-surface-variant">Semua sesuai jadwal.</span>
         ) : (
@@ -286,11 +286,11 @@ export function DashboardSecurity() {
       <KartuBertugas className="animate-entrance-1" />
       <KartuStopPenyaluran className="animate-entrance-1" />
       <KartuGuardTour className="animate-entrance-1" />
-      <Kartu icon={Truck} judul="Laporan pembongkaran" sub={`${bulanIni.length} bongkaran bulan ini · ${bongkar.filter((r) => r.status === 'draft').length} sedang berjalan`} ke="/laporan/bongkaran" aksi="Arsip">
+      <Kartu icon={Truck} judul="Laporan pembongkaran" sub={`${bulanIni.length} bulan ini · ${bongkar.filter((r) => r.status === 'draft').length} berjalan`} ke="/laporan/bongkaran" aksi="Arsip">
         {bongkar.slice(0, 4).map((r) => (
           <div key={r.id} className="flex items-center gap-space-sm rounded-md bg-surface-container-low px-space-sm py-space-xs">
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="tabular text-tag uppercase text-on-surface-variant">
+              <span className="tabular text-body-sm font-semibold text-on-surface-variant">
                 {formatTanggalIso(r.tanggal)} {r.jam} · {r.produk}
               </span>
               <span className="truncate text-body-sm font-semibold text-on-surface">
@@ -302,12 +302,12 @@ export function DashboardSecurity() {
         ))}
         {!bongkar.length && <span className="text-body-sm text-on-surface-variant">Belum ada pembongkaran.</span>}
       </Kartu>
-      <Kartu icon={Route} judul="Tracking LO" sub="Status SO & LO dari plan sampai closed" ke="/plan" aksi="Tracking">
+      <Kartu icon={Route} judul="Tracking LO" ke="/plan" aksi="Tracking">
         <div className="grid grid-cols-3 gap-space-xs">
           {LO_STATUS.filter((s) => !['deleted', 'alih'].includes(s.key)).map((s) => (
             <div key={s.key} className="rounded-md bg-surface-container-low p-space-xs text-center">
               <span className="tabular block text-headline-md font-bold text-on-surface">{los.filter((x) => x.st === s.key).length}</span>
-              <span className="text-xs uppercase text-on-surface-variant">{s.label}</span>
+              <span className="text-xs  text-on-surface-variant">{s.label}</span>
             </div>
           ))}
         </div>

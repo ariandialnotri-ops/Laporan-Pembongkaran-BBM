@@ -11,8 +11,10 @@ import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { PilihHarian } from '@/components/bongkaran/pilih-harian'
 import { SimpanBaris } from '@/components/bongkaran/simpan-baris'
 import { TangkiBelumAda } from '@/components/bongkaran/stok-gate'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Input } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
 import { useToast } from '@/components/ui/toast'
@@ -233,10 +235,10 @@ export function AirForm() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col p-space-md">
-        <span className="text-tag uppercase text-primary">Water content tangki pendam · {formatTanggalIso(tanggal)}</span>
+        <span className="text-body-sm font-semibold text-primary">Water content tangki pendam · {formatTanggalIso(tanggal)}</span>
         <span className="text-headline-md font-bold text-on-surface">Shift 1 · batas {BATAS_HARIAN}</span>
-        {telat && <span className="text-body-sm font-semibold text-error">Sudah lewat pukul {BATAS_HARIAN}: laporan dicatat terlambat.</span>}
-        {lama && <span className="text-body-sm font-semibold text-primary">Sudah diperiksa pukul {lama.data.jam}; kirim ulang bila ada koreksi (ambil foto lagi).</span>}
+        {telat && <span className="text-body-sm font-semibold text-amber-900">Batas {BATAS_HARIAN} sudah lewat. Kiriman dicatat terlambat.</span>}
+        {lama && <span className="text-body-sm font-semibold text-primary">Sudah diperiksa pukul {lama.data.jam}; kirim ulang bila ada koreksi.</span>}
       </GlassCard>
 
       {TANKS.map((t) => {
@@ -264,7 +266,7 @@ export function AirForm() {
             </div>
             <FotoWajib
               label="Foto stik pasta air"
-              hint="Ujung stik dengan pasta air setelah dicelupkan, angka tinggi air terbaca."
+              hint="Ujung stik berpasta air, angka tinggi air terbaca."
               fotos={foto[t.id] ? [foto[t.id]] : []}
               busy={busy === t.id}
               disabled={busy === 'kirim'}
@@ -300,14 +302,16 @@ export function AirForm() {
         </div>
         <span className="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
           <Camera aria-hidden="true" className="size-4 shrink-0" />
-          Foto disimpan di HP ini. Laporan WhatsApp (kolase foto + hasil) dikirim dari menu Kualitas Harian.
+          Foto disimpan di HP ini dan dikirim ke WhatsApp dari Kualitas Harian.
         </span>
-        <ErrorBox text={error} />
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
         <Button size="lg" disabled={busy !== null} onClick={() => void kirim()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           {busy === 'kirim' ? 'Menyimpan…' : 'Kirim hasil pemeriksaan'}
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )
@@ -355,22 +359,22 @@ export function LaporanAir() {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <Field label="Bulan" htmlFor="lair-bulan">
-          <Input id="lair-bulan" type="month" max={hariIni.slice(0, 7)} value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+          <PemilihBulan id="lair-bulan" max={hariIni.slice(0, 7)} value={bulan} onChange={(b) => setBulan(b)} />
         </Field>
         <div className="grid grid-cols-3 gap-space-xs text-center">
           <div className="rounded-md bg-surface-container-low p-space-xs">
             <span className="tabular block text-numeric-md font-bold text-on-surface">{data.length}</span>
-            <span className="text-xs uppercase text-on-surface-variant">Pengecekan</span>
+            <span className="text-xs  text-on-surface-variant">Pengecekan</span>
           </div>
           <div className={cn('rounded-md p-space-xs', temuan ? 'bg-error-container' : 'bg-surface-container-low')}>
             <span className={cn('tabular block text-numeric-md font-bold', temuan ? 'text-on-error-container' : 'text-on-surface')}>{temuan}</span>
-            <span className="text-xs uppercase text-on-surface-variant">Ada air</span>
+            <span className="text-xs  text-on-surface-variant">Ada air</span>
           </div>
           <div className="rounded-md bg-surface-container-low p-space-xs">
             <span className="tabular block text-numeric-md font-bold text-on-surface">
               {terlewat}/{wajib}
             </span>
-            <span className="text-xs uppercase text-on-surface-variant">Hari terlewat</span>
+            <span className="text-xs  text-on-surface-variant">Hari terlewat</span>
           </div>
         </div>
         <ErrorBox text={error} />

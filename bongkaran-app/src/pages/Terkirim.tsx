@@ -18,14 +18,14 @@ export function Terkirim() {
       <GlassCard level={2} className="animate-entrance-1 flex flex-col items-center gap-space-sm p-space-lg text-center">
         <span
           aria-hidden="true"
-          className={cn('flex size-20 items-center justify-center rounded-full', info.peringatan ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700')}
+          className={cn('flex size-20 items-center justify-center rounded-full', info.peringatan ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800')}
         >
           <Ikon className="size-10" strokeWidth={1.8} />
         </span>
-        <span className="text-tag uppercase text-on-surface-variant">Data sudah terkirim</span>
+        <span className="text-body-sm font-semibold text-on-surface-variant">Data sudah terkirim</span>
         <h2 className="text-headline-md font-bold text-on-surface">{info.judul}</h2>
         {info.detail && <p className="text-body-md text-on-surface-variant">{info.detail}</p>}
-        {info.peringatan && <p className="rounded-md bg-amber-50 px-space-sm py-space-xs text-body-sm font-semibold text-amber-800">{info.peringatan}</p>}
+        {info.peringatan && <p className="rounded-md bg-amber-50 px-space-sm py-space-xs text-body-sm font-semibold text-amber-900">{info.peringatan}</p>}
         {!!info.baris?.length && (
           <dl className="mt-space-xs flex w-full flex-col divide-y divide-outline-variant/40 rounded-md bg-surface-container-low/70 px-space-sm text-left">
             {info.baris.map(([l, v]) => (

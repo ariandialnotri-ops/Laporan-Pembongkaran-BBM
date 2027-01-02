@@ -8,7 +8,7 @@ import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { GlassCard } from '@/components/ui/glass-card'
 import { InfoPop } from '@/components/ui/info-pop'
-import { Input } from '@/components/ui/input'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Pill } from '@/components/ui/pill'
 import { Sheet } from '@/components/ui/sheet'
 import { useApp } from '@/lib/app-state'
@@ -29,8 +29,8 @@ function warnaHari(h: KepatuhanHari) {
   const p = h.lengkap / h.total
   if (p >= 1) return 'bg-emerald-500 text-white'
   if (p >= 0.5) return 'bg-amber-400 text-amber-950'
-  if (h.lengkap + h.sebagian > 0) return 'bg-orange-200 text-orange-900'
-  return 'bg-red-100 text-red-800'
+  if (h.lengkap + h.sebagian > 0) return 'bg-amber-200 text-amber-900'
+  return 'bg-error-container text-on-error-container'
 }
 
 /**
@@ -67,7 +67,7 @@ export function KalenderOps() {
             {kat === 'hk' ? <BrushCleaning className="size-5" /> : <Wrench className="size-5" />}
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-tag uppercase text-primary">Kalender progres</span>
+            <span className="text-body-sm font-semibold text-primary">Kalender progres</span>
             <span className="text-headline-md font-bold text-on-surface">{kat === 'hk' ? 'Housekeeping' : 'Perawatan peralatan'}</span>
           </div>
           <InfoPop judul={`Kalender progres ${kat === 'hk' ? 'housekeeping' : 'perawatan'}`}>
@@ -87,7 +87,7 @@ export function KalenderOps() {
           />
         )}
         <Field label="Bulan" htmlFor="kal-bulan">
-          <Input id="kal-bulan" type="month" max={hariIni.slice(0, 7)} value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+          <PemilihBulan id="kal-bulan" max={hariIni.slice(0, 7)} value={bulan} onChange={(b) => setBulan(b)} />
         </Field>
         <ErrorBox text={error} />
       </GlassCard>
@@ -108,15 +108,15 @@ export function KalenderOps() {
               ['Jatuh tempo', String(tempo.length), 'aktivitas berkala hari ini', tempo.length > 0],
             ].map(([l, v, sub, buruk]) => (
               <GlassCard key={String(l)} level={2} className="flex flex-col p-space-sm">
-                <span className="text-tag uppercase text-on-surface-variant">{l}</span>
-                <span className={cn('tabular text-headline-md font-bold', buruk ? 'text-amber-700' : 'text-on-surface')}>{v}</span>
+                <span className="text-body-sm font-semibold text-on-surface-variant">{l}</span>
+                <span className={cn('tabular text-headline-md font-bold', buruk ? 'text-amber-900' : 'text-on-surface')}>{v}</span>
                 <span className="text-body-sm text-on-surface-variant">{sub}</span>
               </GlassCard>
             ))}
           </section>
 
           <GlassCard level={2} className="animate-entrance-2 flex flex-col gap-space-xs p-space-md">
-            <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold uppercase text-on-surface-variant">
+            <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold  text-on-surface-variant">
               {HARI.map((h) => (
                 <span key={h}>{h}</span>
               ))}
@@ -147,8 +147,8 @@ export function KalenderOps() {
               {[
                 ['bg-emerald-500', 'Semua lengkap'],
                 ['bg-amber-400', '≥ 50%'],
-                ['bg-orange-200', 'Sebagian'],
-                ['bg-red-100', 'Belum diisi'],
+                ['bg-amber-200', 'Sebagian'],
+                ['bg-error-container', 'Belum diisi'],
               ].map(([w, l]) => (
                 <span key={l} className="flex items-center gap-1.5">
                   <span aria-hidden="true" className={cn('size-3 rounded-sm', w)} />
@@ -168,7 +168,7 @@ export function KalenderOps() {
               <GlassCard level={2} className="flex flex-col divide-y divide-outline-variant/40 overflow-hidden">
                 {tempo.map((x) => (
                   <Link key={`${x.form}-${x.i}`} to={`/ops/${x.form}?tanggal=${hariIni}`} className="flex items-center gap-space-sm bg-amber-50/60 px-space-md py-space-sm">
-                    <CalendarClock aria-hidden="true" className="size-5 shrink-0 text-amber-700" />
+                    <CalendarClock aria-hidden="true" className="size-5 shrink-0 text-amber-900" />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="text-body-md font-semibold text-on-surface">{x.item}</span>
                       <span className="text-body-sm text-on-surface-variant">

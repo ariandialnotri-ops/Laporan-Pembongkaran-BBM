@@ -1,20 +1,31 @@
-import { cn } from '@/lib/utils'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
+import { kelasPil } from '@/lib/gaya-pilihan'
 
-/** Baris chip pilihan tunggal yang bisa digeser (mis. saring produk atau status). */
+/**
+ * Saring satu pilihan. Sampai 4 pilihan: pil yang semuanya langsung terlihat; lebih dari itu: satu kolom
+ * pilihan "Produk: Semua produk" supaya tidak perlu digeser ke samping.
+ */
 export function ChipFilter<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+  if (options.length > 4)
+    return (
+      <Select value={value} onValueChange={(v) => onChange(v as T)}>
+        <SelectTrigger aria-label={label} pil>
+          <span className="text-on-surface-variant">{label}: </span>
+          <b className="font-semibold">{options.find((o) => o.value === value)?.label ?? '-'}</b>
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    )
   return (
-    <div role="group" aria-label={label} className="-mx-space-md flex gap-space-xs overflow-x-auto px-space-md pb-1 [scrollbar-width:none]">
+    <div role="group" aria-label={label} className="flex flex-wrap gap-space-xs">
       {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={cn(
-            'min-h-11 shrink-0 rounded-full px-4 text-body-sm font-semibold transition-colors duration-200 active:scale-95',
-            value === o.value ? 'bg-primary text-on-primary' : 'glass-1 text-on-surface-variant hover:text-on-surface',
-          )}
-        >
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={kelasPil(value === o.value)}>
           {o.label}
         </button>
       ))}

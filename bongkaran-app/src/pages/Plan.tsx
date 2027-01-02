@@ -7,6 +7,7 @@ import { ErrorBox, ProdukSelect, SupplySelect } from '@/components/bongkaran/lo-
 import { LogoProduk } from '@/components/bongkaran/logo-produk'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
 import { TandaRevisi } from '@/components/ui/tanda-revisi'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { Input } from '@/components/ui/input'
@@ -59,8 +60,8 @@ function KartuLo({ x, urut, sorot, onBuka }: { x: TRow; urut: number; sorot: boo
         onClick={onBuka}
         aria-label={`Detail LO ${x.lo.noLO || 'belum terbit'} ${x.lo.produk}`}
         className={cn(
-          'group flex w-full items-stretch gap-space-sm rounded-2xl border bg-surface-container-lowest p-space-sm text-left shadow-sm transition-[transform,box-shadow,background-color] duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.985] motion-reduce:transition-none motion-reduce:hover:translate-y-0',
-          sorot ? 'border-primary/50 bg-primary-fixed/40' : belum ? 'border-orange-200 bg-orange-50/70 shadow-[inset_4px_0_0_#f97316]' : 'border-outline-variant/40',
+          'group flex w-full items-stretch gap-space-sm rounded-lg border bg-surface-container-lowest p-space-sm text-left shadow-sm transition-[transform,box-shadow,background-color] duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.985] motion-reduce:transition-none motion-reduce:hover:translate-y-0',
+          sorot ? 'border-primary/50 bg-primary-fixed/40' : belum ? 'border-amber-300 bg-amber-50/70 shadow-[inset_4px_0_0_#f59e0b]' : 'border-outline-variant/40',
         )}
       >
         <LogoProduk produk={x.lo.produk} className="h-16 w-20 self-center sm:h-[4.5rem] sm:w-24 transition-transform duration-300 group-hover:scale-[1.04] motion-reduce:transition-none" />
@@ -69,7 +70,7 @@ function KartuLo({ x, urut, sorot, onBuka }: { x: TRow; urut: number; sorot: boo
             {x.lo.noLO ? (
               <span className="tabular whitespace-nowrap text-body-lg font-bold text-on-surface">LO {x.lo.noLO}</span>
             ) : (
-              <span className="whitespace-nowrap text-body-lg font-bold italic text-orange-700">LO belum terbit</span>
+              <span className="whitespace-nowrap text-body-lg font-bold italic text-amber-900">LO belum terbit</span>
             )}
             <span className="tabular whitespace-nowrap text-body-sm font-semibold text-on-surface-variant">({formatNumber(x.lo.volume / 1000)} KL)</span>
           </span>
@@ -99,7 +100,7 @@ function KartuLo({ x, urut, sorot, onBuka }: { x: TRow; urut: number; sorot: boo
               {meta.label}
             </Pill>
             {report && (
-              <span className="tabular flex items-center gap-1 text-body-sm font-semibold text-emerald-700">
+              <span className="tabular flex items-center gap-1 text-body-sm font-semibold text-emerald-800">
                 <CircleCheck aria-hidden="true" className="size-4 shrink-0" />
                 Realisasi {formatTanggalIso(report.tanggal)}
                 {report.jam ? `, ${report.jam.replace(':', '.')}` : ''}
@@ -191,7 +192,7 @@ export function Plan() {
       {besok && bolehBuat && (
         <div role="status" className="animate-entrance-1 flex flex-col gap-space-sm rounded-lg border border-amber-300 bg-amber-50 p-space-md">
           <div className="flex items-start gap-space-sm">
-            <CalendarClock aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-amber-700" />
+            <CalendarClock aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-amber-900" />
             <div className="flex flex-col">
               <span className="text-body-md font-bold text-on-surface">Plan pengiriman besok belum dibuat</span>
               <span className="text-body-sm text-on-surface-variant">Pengingat harian pukul 06:00 untuk kiriman {formatTanggalIso(besok)}.</span>
@@ -243,7 +244,7 @@ export function Plan() {
                   active ? 'bg-primary text-on-primary' : 'bg-surface-container-low/80 text-on-surface',
                 )}
               >
-                <span className="text-tag uppercase leading-tight">{s.label}</span>
+                <span className="text-body-sm font-semibold leading-tight">{s.label}</span>
                 <span className="tabular text-numeric-md font-bold">{n}</span>
               </button>
             )
@@ -255,14 +256,14 @@ export function Plan() {
           </span>
         )}
         <span className="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
-          <span aria-hidden="true" className="size-3 shrink-0 rounded-sm bg-orange-50 shadow-[inset_3px_0_0_#f97316] ring-1 ring-orange-200" />
+          <span aria-hidden="true" className="size-3 shrink-0 rounded-sm bg-amber-50 shadow-[inset_3px_0_0_#f59e0b] ring-1 ring-amber-300" />
           Kartu oranye: SO/LO belum terbit dari depot.
         </span>
       </GlassCard>
 
       <section aria-labelledby="judul-lo" className="animate-entrance-2 flex flex-col gap-space-sm">
         <div className="flex flex-wrap items-center gap-space-sm px-space-2xs">
-          <h2 id="judul-lo" className="text-body-md font-bold uppercase tracking-wide text-on-surface">
+          <h2 id="judul-lo" className="text-body-md font-bold  text-on-surface">
             Status pengiriman LO
           </h2>
           <span className="tabular rounded-full border border-primary/30 bg-primary-fixed/60 px-3 py-0.5 text-body-sm font-semibold text-primary">
@@ -358,7 +359,7 @@ export function PlanBaru() {
         </div>
         <PlanFields idp="plan" form={form} set={(p) => setForm({ ...form, ...p })} />
         <div className="flex flex-col gap-space-xs">
-          <span className="text-tag uppercase text-on-surface-variant">Produk yang diminta</span>
+          <span className="text-body-sm font-semibold text-on-surface-variant">Produk yang diminta</span>
           {rows.map((r, i) => {
             const setRow = (p: Partial<Row>) => setRows(rows.map((x) => (x.id === r.id ? { ...x, ...p } : x)))
             return (
@@ -380,12 +381,14 @@ export function PlanBaru() {
             Tambah produk
           </Button>
         </div>
-        <ErrorBox text={error} />
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
         <Button size="lg" disabled={menyimpan} onClick={simpan}>
           <Send aria-hidden="true" />
           {menyimpan ? 'Mengirim…' : 'Kirim permintaan'}
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )

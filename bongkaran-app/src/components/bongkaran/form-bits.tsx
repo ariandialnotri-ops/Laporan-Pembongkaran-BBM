@@ -39,7 +39,7 @@ export function CheckRow({ checked, onChange, children, disabled }: { checked: b
 /** Baris angka "label ........ nilai" seperti ladder hitungan di form lama. */
 export function Ladder({ rows, total }: { rows: [string, ReactNode][]; total?: [string, ReactNode] }) {
   return (
-    <dl className="inset-field flex flex-col gap-1 rounded-md p-space-sm">
+    <dl className="bg-surface-container-low flex flex-col gap-1 rounded-md p-space-sm">
       {rows.map(([label, value]) => (
         <div key={label} className="flex items-center justify-between gap-2">
           <dt className="text-body-sm text-on-surface-variant">{label}</dt>
@@ -69,7 +69,7 @@ export function Choice<T extends string>({
   label: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inset-field grid auto-cols-fr grid-flow-col gap-1 rounded-md p-1">
+    <div role="radiogroup" aria-label={label} className="cekung bg-surface-container grid auto-cols-fr grid-flow-col gap-1 rounded-full p-1">
       {options.map((o) => (
         <button
           key={o.value}
@@ -78,8 +78,8 @@ export function Choice<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            'min-h-10 rounded-[0.6rem] px-3 text-body-sm font-semibold transition-colors duration-200',
-            value === o.value ? 'bg-surface-container-lowest text-primary shadow-sm' : 'text-on-surface-variant',
+            'min-h-10 rounded-full px-3 text-body-sm font-semibold transition-colors duration-200',
+            value === o.value ? 'glass-1 text-primary' : 'text-on-surface-variant',
           )}
         >
           {o.label}

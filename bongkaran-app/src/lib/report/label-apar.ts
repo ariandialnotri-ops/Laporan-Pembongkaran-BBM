@@ -6,6 +6,7 @@
 import { jsPDF } from 'jspdf'
 import QRCode from 'qrcode'
 import { aparUnitUrl, jenisLengkap, tipeLabel, warnaLabel, type AparTipe, type AparUnit } from '@/lib/apar'
+import { cekBatal } from '@/lib/ekspor'
 
 const rgb = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
 
@@ -125,5 +126,6 @@ export async function exportLabelAparPdf(labels: { u: AparUnit; tipe: AparTipe }
     })
   })
 
+  cekBatal()
   doc.save(filename)
 }

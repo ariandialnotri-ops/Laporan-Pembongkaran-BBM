@@ -24,7 +24,7 @@ export function UbahLo() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-xs p-space-md">
-        <span className="text-tag uppercase text-primary">Ubah nomor LO</span>
+        <span className="text-body-sm font-semibold text-primary">Ubah nomor LO</span>
         <span className="text-headline-md font-bold text-on-surface">
           {lo.produk}, {formatLiter(lo.volume)}
         </span>

@@ -113,7 +113,7 @@ function Isi({ k, slot, report, x }: { k: Kaleng; slot: number; report: Report; 
         {d.compartments.length > 0 && (
           <div className="overflow-hidden rounded-md border border-outline-variant/60">
             <table className="w-full text-left text-body-sm">
-              <thead className="bg-surface-container-low/80 text-tag uppercase text-on-surface-variant">
+              <thead className="bg-surface-container-low/80 text-body-sm font-semibold text-on-surface-variant">
                 <tr>
                   <th scope="col" className="px-space-sm py-space-xs font-semibold">Kompartemen</th>
                   <th scope="col" className="px-space-sm py-space-xs font-semibold">Nomor segel</th>
@@ -230,7 +230,7 @@ function UjiDensity({
             </div>
           </dl>
           <div className={cn('flex flex-col items-end rounded-md px-space-sm py-space-xs', ok === false ? 'bg-error-container' : 'bg-primary-fixed/70')}>
-            <span className="text-tag uppercase text-on-surface-variant">{hasilLabel}</span>
+            <span className="text-body-sm font-semibold text-on-surface-variant">{hasilLabel}</span>
             <span className={cn('tabular text-numeric-md font-bold', ok === false ? 'text-error' : 'text-on-primary-fixed')}>{formatDensity(hasil)}</span>
             {selisih !== undefined && (
               <span className={cn('tabular text-body-sm font-semibold', ok === false ? 'text-error' : 'text-primary')}>{selisih !== null ? `${formatDensitySigned(selisih)} vs depot` : '-'}</span>
@@ -246,7 +246,7 @@ function Bagian({ no, title, aside, children }: { no: number; title: string; asi
   return (
     <section className="flex flex-col gap-space-xs">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-space-xs text-body-md font-bold uppercase tracking-wide text-on-surface">
+        <h3 className="flex items-center gap-space-xs text-body-md font-bold  text-on-surface">
           <span className="tabular flex size-6 items-center justify-center rounded-full bg-primary-fixed text-body-sm text-primary">{no}</span>
           {title}
         </h3>
@@ -269,7 +269,7 @@ function Item({ label, value, sub, tone, strong }: { label: string; value: strin
         className={cn(
           'tabular break-words font-semibold',
           strong ? 'text-body-md' : 'text-body-sm',
-          tone === 'bad' ? 'text-error' : tone === 'ok' ? 'text-primary' : tone === 'wait' ? 'text-amber-700' : 'text-on-surface',
+          tone === 'bad' ? 'text-error' : tone === 'ok' ? 'text-primary' : tone === 'wait' ? 'text-amber-900' : 'text-on-surface',
         )}
       >
         {value}

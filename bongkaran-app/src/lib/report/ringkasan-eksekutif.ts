@@ -4,10 +4,10 @@
  * garis tren, ranking losses per supir, serta daftar tindak lanjut. Semua digambar vektor (tajam saat dicetak).
  */
 import { jsPDF } from 'jspdf'
-import type { Kpi, StatusKpi } from '@/lib/kpi'
+import { capaianKpi, type Kpi, type StatusKpi } from '@/lib/kpi'
 import type { GrupLoss } from '@/lib/losses'
 import { BATAS_DISCHARGE_PCT, KATEGORI_ANOMALI, type Anomali, type KualitasProduk, type StatusAparUnit, type StopProduk } from '@/lib/anomali'
-import type { Lapor } from '@/lib/ekspor'
+import { cekBatal, type Lapor } from '@/lib/ekspor'
 import { rincianManPower, type ProfilSpbu } from '@/lib/profil-spbu'
 import { kodeProduk, warnaProduk } from '@/lib/warna-produk'
 
@@ -37,7 +37,6 @@ export interface ModulRingkasan {
   judul: string
   kini: Kpi[]
   lalu: Kpi[] | null
-  tren: Kpi[][] | null
 }
 
 export interface LossRingkasan {
@@ -247,23 +246,26 @@ class Lembar {
     }
   }
 
-  /** Garis tren mini (vektor). */
-  sparkline(seri: (number | null)[], x: number, y: number, w: number, h: number, c: RGB) {
-    const titik = seri.map((v, i) => ({ v, i })).filter((t): t is { v: number; i: number } => t.v !== null && Number.isFinite(t.v))
-    if (titik.length < 2) {
-      this.teks('-', x + w / 2, y + h / 2 + 3, { size: 8, warna: ABU_MUDA, align: 'center' })
+  /** Pie progres KPI (vektor): cincin terisi searah jarum jam dari atas, persen di sampingnya. */
+  pieProgres(persen: number | null, x: number, y: number, r: number, c: RGB) {
+    if (persen === null) {
+      this.teks('-', x + r, y + 3, { size: 8, warna: ABU_MUDA, align: 'center' })
       return
     }
-    const mn = Math.min(...titik.map((t) => t.v))
-    const mx = Math.max(...titik.map((t) => t.v))
-    const px = (i: number) => x + (i / Math.max(1, seri.length - 1)) * w
-    const py = (v: number) => (mx === mn ? y + h / 2 : y + 2 + (1 - (v - mn) / (mx - mn)) * (h - 4))
-    this.warnaGaris(c)
-    this.doc.setLineWidth(1.3)
-    for (let j = 1; j < titik.length; j++) this.doc.line(px(titik[j - 1].i), py(titik[j - 1].v), px(titik[j].i), py(titik[j].v))
-    const a = titik[titik.length - 1]
+    const cx = x + r
+    this.warnaIsi([228, 221, 209])
+    this.doc.circle(cx, y, r, 'F')
+    this.warnaIsi(c)
+    if (persen >= 99.95) this.doc.circle(cx, y, r, 'F')
+    else if (persen > 0) {
+      const n = Math.max(2, Math.ceil(persen / 2))
+      const titik = Array.from({ length: n + 1 }, (_, i) => ((i / n) * persen * Math.PI * 2) / 100).map((s) => [cx + r * Math.sin(s), y - r * Math.cos(s)])
+      const semua = [[cx, y], ...titik]
+      this.doc.lines(semua.slice(1).map((q, i) => [q[0] - semua[i][0], q[1] - semua[i][1]]), cx, y, [1, 1], 'F', true)
+    }
     this.warnaIsi(PUTIH)
-    this.doc.circle(px(a.i), py(a.v), 2, 'FD')
+    this.doc.circle(cx, y, r * 0.52, 'F')
+    this.teks(`${Math.round(persen)}%`, x + r * 2 + 6, y + 3, { size: 8.5, bold: true })
   }
 }
 
@@ -476,8 +478,8 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
 
   // ================= KPI per modul =================
   lapor(35, 'Menyusun tabel KPI per modul')
-  L.kepala('KPI per modul', `Nilai periode ini, perubahan terhadap periode sebelumnya yang sama panjang, target, dan tren di dalam periode · ${inp.periode}`)
-  const kol = { status: M + 8, label: M + 22, nilai: M + 250, delta: M + 318, target: M + 376, tren: M + 452 }
+  L.kepala('KPI per modul', `Nilai periode ini, perubahan terhadap periode sebelumnya yang sama panjang, target, dan capaian · ${inp.periode}`)
+  const kol = { status: M + 8, label: M + 22, nilai: M + 250, delta: M + 318, target: M + 376, capaian: M + 458 }
   for (const m of inp.modul) {
     if (!m.kini.length) continue
     // Satu kelompok KPI diusahakan utuh dalam satu halaman.
@@ -493,7 +495,7 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
     L.teks('Nilai', kol.nilai, L.y + 8, { size: 7.5, bold: true, warna: ABU })
     L.teks('Perubahan', kol.delta, L.y + 8, { size: 7.5, bold: true, warna: ABU })
     L.teks('Target', kol.target, L.y + 8, { size: 7.5, bold: true, warna: ABU })
-    L.teks('Tren', kol.tren, L.y + 8, { size: 7.5, bold: true, warna: ABU })
+    L.teks('Capaian', kol.capaian, L.y + 8, { size: 7.5, bold: true, warna: ABU })
     L.y += 14
     m.kini.forEach((k, idx) => {
       const nLabel = L.baris(k.label, 220, 9)
@@ -512,8 +514,7 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
       const dl = delta(k, m.lalu?.find((x) => x.id === k.id))
       L.teks(dl ? bertanda(dl.d, 1, k.satuanDelta) : '-', kol.delta, L.y + 14, { size: 9, bold: !!dl, warna: !dl || dl.baik === null ? ABU : dl.baik ? HIJAU : MERAH })
       L.teks(k.target, kol.target, L.y + 13, { size: 7.5, warna: ABU, maxW: 70 })
-      const seri = (m.tren ?? []).map((t) => t.find((x) => x.id === k.id)?.angka ?? null)
-      L.sparkline(seri, kol.tren, L.y + 5, PW - M - kol.tren - 6, 18, WARNA_STATUS[k.status])
+      L.pieProgres(capaianKpi(k), kol.capaian, L.y + 14, 9, WARNA_STATUS[k.status])
       L.warnaGaris(GARIS)
       d.setLineWidth(0.4)
       d.line(M, L.y + h, PW - M, L.y + h)
@@ -849,6 +850,7 @@ export async function buatRingkasanEksekutif(inp: RingkasanInput, filename: stri
 
   lapor(95, 'Menyimpan PDF')
   L.kaki()
+  cekBatal()
   d.save(filename)
 }
 
@@ -856,7 +858,12 @@ const hexRgb = (h: string): RGB => [parseInt(h.slice(1, 3), 16), parseInt(h.slic
 const campur = (c: RGB, t: number): RGB => [Math.round(c[0] + (255 - c[0]) * t), Math.round(c[1] + (255 - c[1]) * t), Math.round(c[2] + (255 - c[2]) * t)]
 const gelap = (c: RGB, t: number): RGB => [Math.round(c[0] * (1 - t)), Math.round(c[1] * (1 - t)), Math.round(c[2] * (1 - t))]
 
-/** Lencana produk: kotak membulat warna produk, tetes putih, kode singkat. */
+const terang = (c: RGB) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 165
+/** Tulisan di atas warna produk / tulisan berwarna produk di atas putih; warna terang (kuning) digelapkan agar terbaca. */
+const diAtas = (c: RGB): RGB => (terang(c) ? TINTA : PUTIH)
+const teksProduk = (c: RGB, t: number) => gelap(c, terang(c) ? 0.55 : t)
+
+/** Lencana produk: kotak membulat warna produk, tetes, kode singkat. */
 function logoProduk(L: Lembar, produk: string, c: RGB, cx: number, cy: number, s: number) {
   const d = L.doc
   L.warnaIsi(gelap(c, 0.08))
@@ -868,10 +875,10 @@ function logoProduk(L: Lembar, produk: string, c: RGB, cx: number, cy: number, s
   L.warnaGaris(PUTIH)
   d.setLineWidth(s * 0.04)
   d.roundedRect(cx - s / 2, cy - s / 2, s, s, s * 0.28, s * 0.28, 'S')
-  L.warnaIsi(PUTIH)
+  L.warnaIsi(diAtas(c))
   d.triangle(cx, cy - s * 0.36, cx - s * 0.15, cy - s * 0.08, cx + s * 0.15, cy - s * 0.08, 'F')
   d.circle(cx, cy - s * 0.04, s * 0.16, 'F')
-  L.teks(kodeProduk(produk), cx, cy + s * 0.36, { size: s * 0.26, bold: true, warna: PUTIH, align: 'center' })
+  L.teks(kodeProduk(produk), cx, cy + s * 0.36, { size: s * 0.26, bold: true, warna: diAtas(c), align: 'center' })
 }
 
 /** Tangki pendam (silinder horizontal) berwarna produk. */
@@ -1011,8 +1018,8 @@ function halamanProfil(L: Lembar, inp: RingkasanInput, diSampul = false) {
           L.kotak(cx, cy, chipW - 4, 16, campur(c, 0.88), 8)
           L.warnaIsi(c)
           d.circle(cx + 8, cy + 8, 6.5, 'F')
-          L.teks(z.nama, cx + 8, cy + 10.5, { size: 7, bold: true, warna: PUTIH, align: 'center' })
-          L.teks(z.produk, cx + 18, cy + 10.8, { size: 7, bold: true, warna: gelap(c, 0.25), maxW: chipW - 24 })
+          L.teks(z.nama, cx + 8, cy + 10.5, { size: 7, bold: true, warna: diAtas(c), align: 'center' })
+          L.teks(z.produk, cx + 18, cy + 10.8, { size: 7, bold: true, warna: teksProduk(c, 0.25), maxW: chipW - 24 })
         })
         if (!dp.nozzle.length) L.teks('Belum ada nozzle', x + 14, y + 40, { size: 7.5, warna: ABU })
         y += hd + 6
@@ -1046,7 +1053,7 @@ function halamanProfil(L: Lembar, inp: RingkasanInput, diSampul = false) {
       gambarTangki(L, c, x + 16, y + 26, wt - 32, 52)
       logoProduk(L, t.produk, c, x + wt / 2, y + 52, 30)
       L.teks(t.nama, x + 12, y + 104, { size: 11, bold: true, warna: NAVY })
-      L.teks(t.produk, x + 12, y + 116, { size: 9, bold: true, warna: gelap(c, 0.15) })
+      L.teks(t.produk, x + 12, y + 116, { size: 9, bold: true, warna: teksProduk(c, 0.15) })
       if (t.kapasitas > 0) L.teks(`${fmt(t.kapasitas)} L`, x + wt - 12, y + 104, { size: 7.5, warna: ABU, align: 'right' })
       const wb = (wt - 30) / 2
       const kotakTgl = (bx: number, label: string, v: string | null, ik: NamaIkon) => {

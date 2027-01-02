@@ -314,7 +314,7 @@ function LembarUnggah({ onTutup, onSelesai }: { onTutup: () => void; onSelesai: 
       open
       onOpenChange={(o) => !o && onTutup()}
       title="Unggah sales dari BOS"
-      description="File Excel (.xlsx) atau CSV hasil ekspor laporan penjualan NFR dari BOS. Satu file boleh berisi banyak tanggal."
+      description="Excel (.xlsx) atau CSV penjualan NFR dari BOS, boleh banyak tanggal."
       footer={
         <Button size="lg" className="flex-1" disabled={busy || !hasil?.perTgl.length} onClick={() => void simpan()}>
           {busy ? 'Menyimpan…' : hasil?.perTgl.length ? `Simpan ${hasil.perTgl.length} tanggal` : 'Simpan'}

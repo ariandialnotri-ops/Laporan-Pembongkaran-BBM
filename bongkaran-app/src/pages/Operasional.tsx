@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useKonfirmasi } from '@/components/ui/konfirmasi'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CalendarDays, CalendarClock, CheckCheck, ClipboardCheck, FileDown, FileSpreadsheet, Info, LoaderCircle, PenLine, Save, Trash2 } from 'lucide-react'
+import { CalendarDays, CalendarClock, CheckCheck, FileDown, FileSpreadsheet, Info, LoaderCircle, PenLine, Save, Trash2 } from 'lucide-react'
 import { ArsipFotoBanner } from '@/components/bongkaran/arsip-foto'
 import { CheckRow, Choice, Field } from '@/components/bongkaran/form-bits'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
@@ -11,13 +11,14 @@ import { PhotoSlot } from '@/components/bongkaran/photo-slot'
 import { SectionHeader } from '@/components/bongkaran/section-header'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
-import { InfoPop } from '@/components/ui/info-pop'
+import { InfoHalaman } from '@/components/ui/info-pop'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Input } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
 import { KartuPilih, LegendaStatus } from '@/components/bongkaran/pilih-status'
-import { ekspor, muatFoto } from '@/lib/ekspor'
+import { ekspor, muatFoto, dibatalkan } from '@/lib/ekspor'
 import type { StatusIsi } from '@/lib/status-isi'
 import { useKeTerkirim } from '@/lib/terkirim'
 import { useApp } from '@/lib/app-state'
@@ -131,18 +132,9 @@ export function OpsMenu() {
     <div className="flex flex-col gap-space-md">
       <ArsipFotoBanner className="animate-entrance-1" />
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
-        <div className="flex items-start gap-space-sm">
-          <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary shadow-sm">
-            <ClipboardCheck className="size-5" />
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-tag uppercase text-primary">Format laporan operasional SPBU</span>
-            <span className="text-headline-md font-bold text-on-surface">{kategori === 'rawat' ? 'Perawatan' : kategori === 'hk' ? 'Housekeeping' : 'Operasional SPBU'}</span>
-          </div>
-          <InfoPop judul="Operasional SPBU">
-            <p>Tandai tiap aktivitas. X (ada kerusakan) wajib catatan dan foto; foto hanya saat ada temuan.</p>
-          </InfoPop>
-        </div>
+        <InfoHalaman judul="Operasional SPBU">
+          <p>Tandai tiap aktivitas. X (ada kerusakan) wajib catatan dan foto; foto hanya saat ada temuan.</p>
+        </InfoHalaman>
         <div className="flex flex-wrap items-end gap-space-sm">
           <Field label="Tanggal" htmlFor="ops-tgl" className="min-w-40 flex-1">
             <Input id="ops-tgl" type="date" max={todayIso()} value={tanggal} onChange={(e) => e.target.value && setParams({ ...(filter ? { grup: filter } : {}), ...(kategori ? { kategori } : {}), tanggal: e.target.value }, { replace: true })} />
@@ -226,7 +218,7 @@ function TandaPilih({ value, onChange, tandaOk, label, disabled }: { value?: Tan
     { v: '-', teks: '–', aria: 'Tidak dikerjakan', aktif: 'bg-on-surface-variant text-surface' },
   ]
   return (
-    <div role="radiogroup" aria-label={label} className="inset-field grid shrink-0 grid-cols-3 gap-1 rounded-md p-1">
+    <div role="radiogroup" aria-label={label} className="bg-surface-container grid shrink-0 grid-cols-3 gap-1 rounded-md p-1">
       {opsi.map((o) => (
         <button
           key={o.v}
@@ -375,7 +367,7 @@ export function OpsIsi({ sematan }: { sematan?: { form: string; tanggal: string;
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-xs p-space-md">
-        <span className="text-tag uppercase text-primary">
+        <span className="text-body-sm font-semibold text-primary">
           {f ? (f.kategori === 'hk' ? 'Checklist housekeeping' : 'Kartu perawatan') : 'Pantauan lingkungan'} · {periode}
         </span>
         <span className="text-headline-md font-bold text-on-surface">{judulForm(form)}</span>
@@ -498,7 +490,7 @@ export function OpsIsi({ sematan }: { sematan?: { form: string; tanggal: string;
 
 /** Warna label jadwal aktivitas. */
 const NADA_JADWAL = (j: string) =>
-  j === 'harian' ? 'bg-primary/10 text-primary' : j === 'seminggu sekali' || j === '3 hari sekali' ? 'bg-amber-100 text-amber-800' : j.includes('bulan') ? 'bg-violet-100 text-violet-800' : 'bg-surface-container-high text-on-surface-variant'
+  j === 'harian' ? 'bg-primary/10 text-primary' : j === 'seminggu sekali' || j === '3 hari sekali' ? 'bg-amber-100 text-amber-900' : j.includes('bulan') ? 'bg-primary/10 text-primary' : 'bg-surface-container-high text-on-surface-variant'
 const tglPendek = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
 
 /** Ketentuan pengisian & ringkasan jadwal aktivitas satu form (dari format asli). */
@@ -506,21 +498,21 @@ function KetentuanJadwal({ f, tempo }: { f: NonNullable<ReturnType<typeof formBy
   const per = new Map<string, number>()
   for (const a of f.aktivitas) per.set(jadwal(a, f.periode), (per.get(jadwal(a, f.periode)) ?? 0) + 1)
   return (
-    <GlassCard level={2} className={cn('flex flex-col gap-space-sm p-space-md', tempo > 0 && 'ring-1 ring-amber-400')}>
+    <GlassCard level={2} className={cn('flex flex-col gap-space-sm p-space-md', tempo > 0 && 'ring-1 ring-amber-300')}>
       <div className="flex items-start gap-space-sm">
-        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-800">
+        <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-900">
           <CalendarClock className="size-5" />
         </span>
         <div className="flex min-w-0 flex-col">
           <span className="text-body-md font-bold text-on-surface">Ketentuan jadwal {f.kategori === 'hk' ? 'pembersihan' : 'pemeriksaan'}</span>
           <span className="text-body-sm text-on-surface-variant">
-            {tempo > 0 ? <b className="text-amber-800">{tempo} aktivitas berkala jatuh tempo {f.periode === 'harian' ? 'hari ini' : 'bulan ini'}.</b> : 'Tidak ada aktivitas berkala yang jatuh tempo.'}
+            {tempo > 0 ? <b className="text-amber-900">{tempo} aktivitas berkala jatuh tempo {f.periode === 'harian' ? 'hari ini' : 'bulan ini'}.</b> : 'Tidak ada aktivitas berkala yang jatuh tempo.'}
           </span>
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {[...per].map(([j, n]) => (
-          <span key={j} className={cn('rounded-full px-2.5 py-1 text-[12px] font-semibold', NADA_JADWAL(j))}>
+          <span key={j} className={cn('rounded-full px-2.5 py-1 text-xs font-semibold', NADA_JADWAL(j))}>
             {n} {j}
           </span>
         ))}
@@ -595,14 +587,14 @@ function Checklist({
           const sorot = j.tempo && !v
           return (
             <li key={i} className={cn('flex flex-col gap-space-xs py-space-sm', sorot && '-mx-space-sm rounded-md bg-amber-50 px-space-sm')}>
-              {judulBagian && <span className="text-tag uppercase text-primary">{judulBagian}</span>}
+              {judulBagian && <span className="text-body-sm font-semibold text-primary">{judulBagian}</span>}
               <div className="flex items-center gap-space-sm">
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="text-body-md text-on-surface">{item}</span>
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', NADA_JADWAL(j.jadwal))}>{j.jadwal}</span>
                     {j.jadwal !== 'harian' && j.selang !== null && (
-                      <span className={cn('text-[12px]', j.tempo ? 'font-semibold text-amber-800' : 'text-on-surface-variant')}>
+                      <span className={cn('text-xs', j.tempo ? 'font-semibold text-amber-900' : 'text-on-surface-variant')}>
                         {j.tempo ? `Jatuh tempo${j.terakhir ? ` · terakhir ${tglPendek(j.terakhir)}` : ' · belum tercatat'}` : j.berikut ? `Berikutnya ${tglPendek(j.berikut)} · terakhir ${tglPendek(j.terakhir!)}` : 'Belum tercatat dalam arsip'}
                       </span>
                     )}
@@ -705,6 +697,7 @@ export function LaporanOps() {
         await exportOpsXlsx({ tahun: Number(tahun), bulan: Number(bulan.slice(5)), recs, kerusakan, settings: app.settings, filename: `Laporan_Operasional_SPBU_${kode}_${bulan}.xlsx` })
       })
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat Excel: ${pesan(e)}`)
     } finally {
       setBusy(null)
@@ -726,6 +719,7 @@ export function LaporanOps() {
         await exportOpsPdf({ ...dasar, grup, fotoData, hariIni, lembar: isiOps(dasar).lembar }, `Laporan_Operasional_SPBU_${kode}_${bulan}.pdf`)
       })
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat PDF: ${pesan(e)}`)
     } finally {
       setBusy(null)
@@ -738,7 +732,7 @@ export function LaporanOps() {
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-md p-space-md">
         <div className="flex flex-wrap items-end gap-space-sm">
           <Field label="Bulan" htmlFor="ops-bulan" className="min-w-40 flex-1">
-            <Input id="ops-bulan" type="month" max={hariIni.slice(0, 7)} value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+            <PemilihBulan id="ops-bulan" max={hariIni.slice(0, 7)} value={bulan} onChange={(b) => setBulan(b)} />
           </Field>
           <div className="flex flex-wrap gap-space-xs">
             <Button size="pill" disabled={!recs || !!busy} onClick={() => void unduh()}>
@@ -752,7 +746,7 @@ export function LaporanOps() {
           </div>
         </div>
         <span className="text-body-sm text-on-surface-variant">
-          Berisi kartu perawatan, checklist housekeeping, sumur pantau, oil catcher, dan breakdown ({kerusakan.length} laporan kerusakan). Cek tera, kualitas harian, dan persediaan BBM diunduh dari laporannya masing-masing.
+          Berisi kartu perawatan, checklist housekeeping, sumur pantau, oil catcher, dan breakdown ({kerusakan.length} laporan kerusakan). 
         </span>
         <div className="flex flex-wrap gap-x-space-sm gap-y-1 text-body-sm text-on-surface-variant">
           {(['lengkap', 'paraf', 'temuan', 'sebagian', 'kosong'] as OpsStatus[]).map((s) => (
@@ -822,7 +816,7 @@ export function LaporanOps() {
               {temuan.map((x, i) => (
                 <Link key={i} to={`/ops/${x.r.form}?tanggal=${x.r.tanggal}`} className="flex gap-space-sm px-space-md py-space-sm">
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-tag uppercase text-error">
+                    <span className="text-body-sm font-semibold text-error">
                       {formatTanggalIso(x.r.tanggal)} · {judulForm(x.r.form)}
                     </span>
                     <span className="text-body-md font-semibold text-on-surface">{x.judul}</span>

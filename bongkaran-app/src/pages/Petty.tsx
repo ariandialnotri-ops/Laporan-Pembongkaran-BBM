@@ -12,9 +12,11 @@ import { Loading } from '@/components/bongkaran/load-state'
 import { ErrorBox } from '@/components/bongkaran/lo-fields'
 import { MenuCard } from '@/components/bongkaran/menu-card'
 import { SectionHeader } from '@/components/bongkaran/section-header'
+import { BilahAksi } from '@/components/bongkaran/form-ringkas'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { GlassCard } from '@/components/ui/glass-card'
 import { InfoPop } from '@/components/ui/info-pop'
+import { PemilihBulan } from '@/components/bongkaran/pemilih-periode'
 import { Input } from '@/components/ui/input'
 import { Pill } from '@/components/ui/pill'
 import { PilihCari } from '@/components/ui/pilih-cari'
@@ -23,7 +25,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { Stepper, type Langkah } from '@/components/ui/stepper'
 import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/components/ui/toast'
-import { ekspor, muatFoto, tahap } from '@/lib/ekspor'
+import { ekspor, muatFoto, tahap, dibatalkan, cekBatal } from '@/lib/ekspor'
 import { useApp } from '@/lib/app-state'
 import { COA, coaByNo } from '@/lib/coa'
 import { formatBulanTahun, formatTanggalIso, todayIso } from '@/lib/date'
@@ -80,7 +82,7 @@ function Ringkas({ items }: { items: [string, string, boolean?][] }) {
       {items.map(([k, v, merah]) => (
         <div key={k} className={cn('rounded-md p-space-xs', merah ? 'bg-error-container' : 'bg-surface-container-low')}>
           <span className={cn('tabular block text-body-md font-bold', merah ? 'text-on-error-container' : 'text-on-surface')}>{v}</span>
-          <span className="text-xs uppercase text-on-surface-variant">{k}</span>
+          <span className="text-xs  text-on-surface-variant">{k}</span>
         </div>
       ))}
     </div>
@@ -109,7 +111,7 @@ export function PettyMenu() {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <div className="flex items-start justify-between gap-space-sm">
-          <span className="text-tag uppercase text-primary">
+          <span className="text-body-sm font-semibold text-primary">
             {namaModulPetty(app.role)} · {formatBulanTahun(new Date(`${bulan}-01T00:00:00`))}
           </span>
           <InfoPop judul={namaModulPetty(app.role)}>
@@ -190,7 +192,7 @@ function KartuPengajuan({ r, nominal }: { r: PettyRecord; nominal: boolean }) {
   return (
     <Link to={`/finance/petty/pengajuan/${encodeURIComponent(r.id)}`} className="flex items-center gap-space-sm px-space-md py-space-sm active:bg-surface-container-low">
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="tabular text-tag uppercase text-on-surface-variant">
+        <span className="tabular text-body-sm font-semibold text-on-surface-variant">
           {r.no} · {formatTanggalIso(r.tanggal)}
         </span>
         <span className="truncate text-body-md font-semibold text-on-surface">{r.data.uraian}</span>
@@ -232,7 +234,7 @@ export function PengajuanPetty() {
           <span className="text-body-sm text-on-surface-variant">Admin/Cashier menyetujui s.d. Rp200.000; di atasnya ABH memberi persetujuan akhir.</span>
         )}
         <Field label="Bulan" htmlFor="pp-bulan">
-          <Input id="pp-bulan" type="month" max={todayIso().slice(0, 7)} value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+          <PemilihBulan id="pp-bulan" max={todayIso().slice(0, 7)} value={bulan} onChange={(b) => setBulan(b)} />
         </Field>
         <ChipFilter
           label="Saring status"
@@ -288,7 +290,7 @@ export function PengajuanPettyForm() {
   const lampiran = useFotoList(setError)
   const guard = useLeaveGuard({ active: true, title: 'Keluar dari pengajuan?', detail: 'Pengajuan yang belum dikirim akan hilang.' })
   if (!app.loaded) return <Loading />
-  if (!PERAN_PENGAJU.includes(app.role)) return <GlassCard className="p-space-md">Pengajuan anggaran dibuat oleh seluruh personil SPBU. ABH memberi persetujuan akhir.</GlassCard>
+  if (!PERAN_PENGAJU.includes(app.role)) return <GlassCard className="p-space-md">Pengajuan dibuat seluruh personil. ABH memberi persetujuan akhir.</GlassCard>
   const reimburse = jenis === 'reimburse'
   const items: ItemPetty[] = baris.map((b) => ({ uraian: b.uraian.trim(), qty: parseAngka(b.qty) ?? 0, satuan: b.satuan.trim() || 'pcs', harga: parseAngka(b.harga) ?? 0 }))
   const total = Math.round(items.reduce((a, i) => a + i.qty * i.harga, 0))
@@ -394,7 +396,7 @@ export function PengajuanPettyForm() {
             return (
               <div key={b.id} className="flex flex-col gap-space-xs rounded-md border border-outline-variant/60 p-space-sm">
                 <div className="flex items-center justify-between">
-                  <span className="text-tag uppercase text-on-surface-variant">Item {i + 1}</span>
+                  <span className="text-body-sm font-semibold text-on-surface-variant">Item {i + 1}</span>
                   {baris.length > 1 && (
                     <button type="button" aria-label={`Hapus item ${i + 1}`} onClick={() => setBaris((xs) => xs.filter((x) => x.id !== b.id))} className="flex size-9 items-center justify-center rounded-md text-error">
                       <Trash2 aria-hidden="true" className="size-4" />
@@ -440,7 +442,7 @@ export function PengajuanPettyForm() {
         </Field>
         <FotoWajib
           label={reimburse ? 'Nota / kuitansi pembayaran' : 'Lampiran'}
-          hint={reimburse ? 'Nota pembelian atau kuitansi jasa yang sudah Anda bayar (nominal & tanggal terbaca).' : 'Foto penawaran, contoh barang, atau kerusakan yang akan diperbaiki.'}
+          hint={reimburse ? 'Nota atau kuitansi yang sudah Anda bayar, nominal & tanggal terbaca.' : 'Foto penawaran, contoh barang, atau kerusakan yang akan diperbaiki.'}
           fotos={lampiran.fotos}
           busy={lampiran.busy}
           disabled={busy === 'kirim'}
@@ -450,12 +452,14 @@ export function PengajuanPettyForm() {
           onAdd={(files) => void lampiran.tambah(files)}
           onRemove={lampiran.hapus}
         />
-        <ErrorBox text={error} />
+      </GlassCard>
+      <ErrorBox text={error} />
+      <BilahAksi>
         <Button size="lg" disabled={busy !== null || lampiran.busy} onClick={() => void kirim()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           {busy === 'kirim' ? 'Mengirim…' : 'Kirim pengajuan'}
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )
@@ -650,7 +654,7 @@ export function PengajuanPettyDetail() {
         <TandaRevisi dari={rec} />
         <div className="flex items-start justify-between gap-space-sm">
           <span className="flex flex-col">
-            <span className="tabular text-tag uppercase text-on-surface-variant">
+            <span className="tabular text-body-sm font-semibold text-on-surface-variant">
               {rec.no} · {formatTanggalIso(rec.tanggal)}
             </span>
             <span className="text-headline-md font-bold text-on-surface">{d.uraian}</span>
@@ -770,6 +774,7 @@ export function RealisasiPetty() {
           ttd: { buh: app.settings.namaPengawasDefault ?? '', admin: app.role === 'admin' ? app.displayName : '', kasir: '' },
           fotoData,
         })
+        cekBatal()
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url
@@ -780,6 +785,7 @@ export function RealisasiPetty() {
         setTimeout(() => URL.revokeObjectURL(url), 2000)
       })
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal mencetak voucher: ${pesan(e)}`)
     } finally {
       setCetak(false)
@@ -799,6 +805,7 @@ export function RealisasiPetty() {
         )
       })
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat voucher: ${pesan(e)}`)
     } finally {
       setBusy(false)
@@ -814,7 +821,7 @@ export function RealisasiPetty() {
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-sm p-space-md">
         <Field label="Bulan" htmlFor="rp-bulan">
-          <Input id="rp-bulan" type="month" max={todayIso().slice(0, 7)} value={bulan} onChange={(e) => e.target.value && setBulan(e.target.value)} />
+          <PemilihBulan id="rp-bulan" max={todayIso().slice(0, 7)} value={bulan} onChange={(b) => setBulan(b)} />
         </Field>
         <Ringkas
           items={[
@@ -836,7 +843,7 @@ export function RealisasiPetty() {
       </GlassCard>
 
       <section aria-labelledby="rp-tunggu" className="flex flex-col gap-space-sm">
-        <SectionHeader id="rp-tunggu" title={`Menunggu realisasi (${menunggu.length})`} action={tungguSettlement ? <span className="text-body-sm font-semibold text-amber-800">{tungguSettlement} menunggu settlement pengaju</span> : undefined} />
+        <SectionHeader id="rp-tunggu" title={`Menunggu realisasi (${menunggu.length})`} action={tungguSettlement ? <span className="text-body-sm font-semibold text-amber-900">{tungguSettlement} menunggu settlement pengaju</span> : undefined} />
         {!menunggu.length ? (
           <GlassCard level={1} className="p-space-md text-center text-body-sm text-on-surface-variant">
             Semua pengajuan yang disetujui sudah direalisasi.
@@ -850,7 +857,7 @@ export function RealisasiPetty() {
                 className="flex items-center gap-space-sm px-space-md py-space-sm active:bg-surface-container-low"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="tabular text-tag uppercase text-on-surface-variant">
+                  <span className="tabular text-body-sm font-semibold text-on-surface-variant">
                     {r.no} · {jenisPetty(r) === 'reimburse' ? 'Reimburse · bayar ke pengaju' : 'Pengadaan'} · {r.data.diajukanNama}
                   </span>
                   <span className="truncate text-body-md font-semibold text-on-surface">{r.data.uraian}</span>
@@ -897,7 +904,7 @@ export function RealisasiPetty() {
               </div>
             </div>
           )}
-          {belumCoa > 0 && <span className="text-body-sm font-semibold text-amber-800">{belumCoa} pengajuan disetujui pada rentang ini belum direalisasi (belum ada COA) dan tidak ikut voucher.</span>}
+          {belumCoa > 0 && <span className="text-body-sm font-semibold text-amber-900">{belumCoa} pengajuan disetujui pada rentang ini belum direalisasi (belum ada COA) dan tidak ikut voucher.</span>}
           <Button disabled={cetak || !barisCetak.length} onClick={() => void cetakVoucher()}>
             {cetak ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <FileText aria-hidden="true" />}
             Cetak voucher PDF + lampiran struk & barang
@@ -909,7 +916,7 @@ export function RealisasiPetty() {
         <SectionHeader id="rp-voucher" title={`Voucher per tanggal realisasi (${vouchers.length})`} />
         <GlassCard level={2} className="flex flex-col gap-space-sm p-space-md">
           <span className="text-body-sm text-on-surface-variant">
-            Satu voucher per tanggal realisasi (nomor tanggal/COCO/bulan/tahun), berisi akun COA, keterangan, jumlah, total & terbilang, serta tanda tangan BUH SPBU, Admin, Kasir.
+            Satu voucher per tanggal realisasi.
           </span>
           {vouchers.map((v) => (
             <div key={v.nomor} className="flex items-center justify-between gap-space-sm rounded-md bg-surface-container-low px-space-sm py-space-xs">
@@ -939,7 +946,7 @@ export function RealisasiPetty() {
           <GlassCard level={2} className="overflow-x-auto p-0">
             <table className="w-full min-w-[520px] text-body-sm">
               <thead>
-                <tr className="text-tag uppercase text-on-surface-variant">
+                <tr className="text-body-sm font-semibold text-on-surface-variant">
                   <th className="px-space-sm py-space-xs text-left">Akun COA</th>
                   <th className="px-space-sm py-space-xs text-right">Anggaran</th>
                   <th className="px-space-sm py-space-xs text-right">Realisasi</th>
@@ -1001,7 +1008,7 @@ export function RealisasiPettyForm() {
     return (
       <GlassCard className="flex flex-col gap-space-sm p-space-md">
         <span className="text-body-md font-semibold text-on-surface">Menunggu Settlement {rec.no}</span>
-        <span className="text-body-sm text-on-surface-variant">Pengaju belum melampirkan foto struk pembelian dan foto barang. Realisasi dicatat setelah Settlement dibuat.</span>
+        <span className="text-body-sm text-on-surface-variant">Menunggu foto struk dan barang dari pengaju (Settlement).</span>
         <Link to={`/finance/petty/settlement/${encodeURIComponent(rec.id)}`} className={buttonVariants({ variant: 'glass' })}>
           Buat Settlement atas nama pengaju
         </Link>
@@ -1062,7 +1069,7 @@ export function RealisasiPettyForm() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-xs p-space-md">
-        <span className="tabular text-tag uppercase text-on-surface-variant">
+        <span className="tabular text-body-sm font-semibold text-on-surface-variant">
           {rec.no} · {reimburse ? 'Reimburse' : 'Pengadaan'} · {rec.data.diajukanNama}
         </span>
         <span className="text-headline-md font-bold text-on-surface">{rec.data.uraian}</span>
@@ -1109,7 +1116,7 @@ export function RealisasiPettyForm() {
         {n > rec.total && <span className="text-body-sm font-semibold text-error">Melebihi pengajuan sebesar {rupiah(n - rec.total)}.</span>}
         <FotoWajib
           label={reimburse ? 'Bukti pembayaran ke pengaju' : st ? 'Nota tambahan (opsional)' : 'Foto nota / kuitansi'}
-          hint={reimburse ? 'Bukti transfer / tanda terima uang reimburse (opsional).' : st ? 'Struk & foto barang sudah dilampirkan pengaju lewat Settlement.' : 'Nota pembelian atau kuitansi jasa terbaca (nominal & tanggal).'}
+          hint={reimburse ? 'Bukti transfer / tanda terima uang reimburse (opsional).' : st ? 'Struk & foto barang sudah dilampirkan pengaju lewat Settlement.' : 'Nota atau kuitansi, nominal & tanggal terbaca.'}
           wajib={!reimburse && !st}
           fotos={nota.fotos}
           busy={nota.busy}
@@ -1124,7 +1131,7 @@ export function RealisasiPettyForm() {
         </Field>
         {/* E-sign: tanda tangan pembayar (wajib) dan penerima dana (opsional), tercetak di voucher. */}
         <div className="flex flex-col gap-space-sm rounded-lg bg-surface-container-low p-space-sm">
-          <span className="text-tag uppercase text-on-surface-variant">E-sign realisasi</span>
+          <span className="text-body-sm font-semibold text-on-surface-variant">E-sign realisasi</span>
           <Field label={`Admin/Cashier · ${app.displayName}`}>
             <SignaturePad label="Admin/Cashier" value={ttdKasir} onChange={(v) => (setErr(null), setTtdKasir(v))} />
           </Field>
@@ -1136,11 +1143,13 @@ export function RealisasiPettyForm() {
           </Field>
         </div>
         <ErrorBox text={err} />
+      </GlassCard>
+      <BilahAksi>
         <Button size="lg" disabled={busy !== null || nota.busy} onClick={() => void simpan()}>
           {busy === 'kirim' ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <HandCoins aria-hidden="true" />}
           {busy === 'kirim' ? 'Menyimpan…' : 'Simpan realisasi'}
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )
@@ -1216,7 +1225,7 @@ export function SettlementPetty() {
   return (
     <div className="flex flex-col gap-space-md">
       <GlassCard level={2} className="animate-entrance-1 flex flex-col gap-space-xs p-space-md">
-        <span className="tabular text-tag uppercase text-on-surface-variant">
+        <span className="tabular text-body-sm font-semibold text-on-surface-variant">
           {rec.no} · Create Settlement
         </span>
         <span className="text-headline-md font-bold text-on-surface">{rec.data.uraian}</span>
@@ -1240,11 +1249,13 @@ export function SettlementPetty() {
           <Input id="st-cat" autoComplete="off" value={catatan} onChange={(e) => setCatatan(e.target.value)} />
         </Field>
         <ErrorBox text={err} />
+      </GlassCard>
+      <BilahAksi>
         <Button size="lg" disabled={kirim || struk.busy || barang.busy} onClick={() => void simpan()}>
           {kirim ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}
           {kirim ? 'Mengirim…' : 'Kirim settlement'}
         </Button>
-      </GlassCard>
+      </BilahAksi>
       {guard.dialog}
     </div>
   )

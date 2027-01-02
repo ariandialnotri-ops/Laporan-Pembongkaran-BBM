@@ -7,16 +7,16 @@ import type { StatusIsi } from '@/lib/status-isi'
 export type { StatusIsi }
 
 export const GAYA_STATUS: Record<StatusIsi, { kartu: string; ikon: string; label: string; Ikon: typeof CircleCheck }> = {
-  sudah: { kartu: 'border-emerald-300 bg-emerald-50', ikon: 'bg-emerald-600 text-white', label: 'text-emerald-800', Ikon: CircleCheck },
-  belum: { kartu: 'border-orange-300 bg-orange-50', ikon: 'bg-orange-500 text-white', label: 'text-orange-800', Ikon: Clock },
-  terlewat: { kartu: 'border-red-300 bg-red-50', ikon: 'bg-red-600 text-white', label: 'text-red-800', Ikon: CircleAlert },
+  sudah: { kartu: 'glass-2', ikon: 'bg-emerald-600 text-white', label: 'text-emerald-800', Ikon: CircleCheck },
+  belum: { kartu: 'glass-2', ikon: 'bg-amber-400 text-amber-950', label: 'text-amber-900', Ikon: Clock },
+  terlewat: { kartu: 'glass-2', ikon: 'bg-error text-white', label: 'text-on-error-container', Ikon: CircleAlert },
   nanti: { kartu: 'border-outline-variant/60 bg-surface-container-low/70 opacity-70', ikon: 'bg-surface-container-high text-on-surface-variant', label: 'text-on-surface-variant', Ikon: CircleDashed },
 }
 
 export const LABEL_STATUS: Record<StatusIsi, string> = { sudah: 'Sudah diisi', belum: 'Belum diisi', terlewat: 'Terlewat', nanti: 'Belum waktunya' }
 
 /**
- * Kartu pilihan status yang membuka halaman form. Model `warna` (bawaan): latar kartu berwarna status;
+ * Kartu pilihan status yang membuka halaman form. Model `warna` (bawaan): ikon bulat berwarna status di kiri;
  * model `ikon`: kartu putih biasa dengan ikon fitur di kiri dan status (hijau/oranye/merah) berupa ikon di ujung kanan.
  */
 export function KartuPilih({
@@ -62,7 +62,7 @@ export function KartuPilih({
         </span>
       </>
     )
-    const kelasIkon = cn('flex min-h-20 items-center gap-space-sm rounded-2xl bg-surface-container-lowest p-space-md text-left shadow-sm', className)
+    const kelasIkon = cn('flex min-h-20 items-center gap-space-sm glass-2 rounded-lg p-space-md text-left', className)
     return statis ? (
       <div className={kelasIkon}>{isiIkon}</div>
     ) : (

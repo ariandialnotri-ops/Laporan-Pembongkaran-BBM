@@ -4,7 +4,7 @@ import { useKonfirmasi } from '@/components/ui/konfirmasi'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Beaker, CircleCheck, CloudUpload, Flag, Layers, LoaderCircle, Lock, Plus, Ruler, Save, Timer, Trash2, Truck, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useLeaveGuard } from '@/components/bongkaran/leave-guard'
-import { ekspor, muatFoto, type Lapor } from '@/lib/ekspor'
+import { ekspor, muatFoto, type Lapor, dibatalkan } from '@/lib/ekspor'
 import type { ExportKind } from '@/lib/report/export'
 import { FinishPanel } from '@/components/bongkaran/finish-panel'
 import { RingkasanBongkaran } from '@/components/bongkaran/ringkasan-bongkaran'
@@ -388,6 +388,7 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
         else await ex.exportBaPdf(report, x, app.settings, await photoData(lapor), `${fileBase}_lampiran.pdf`, lapor)
       })
     } catch (e) {
+      if (dibatalkan(e)) return
       toast(`Gagal membuat ${kind === 'xlsx' ? 'Excel' : kind === 'jpg' ? 'JPG' : 'PDF'}: ${pesan(e)}`, TriangleAlert)
     } finally {
       setGenerating(null)
@@ -648,7 +649,7 @@ function BongkarEditor({ initial, restored }: { initial: Report; restored: boole
         <div className="flex flex-col items-center gap-space-sm pb-space-md text-center">
           <span
             aria-hidden="true"
-            className={cn('flex size-16 items-center justify-center rounded-full', sementara === 'gagal' ? 'bg-error-container text-error' : sementara === 'ok' ? 'bg-emerald-50 text-emerald-600' : 'bg-primary/10 text-primary')}
+            className={cn('flex size-16 items-center justify-center rounded-full', sementara === 'gagal' ? 'bg-error-container text-error' : sementara === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-primary/10 text-primary')}
           >
             {sementara === 'menyimpan' ? <CloudUpload className="size-8 animate-pulse" /> : sementara === 'gagal' ? <TriangleAlert className="size-8" /> : <CircleCheck className="size-8" />}
           </span>
@@ -720,7 +721,7 @@ function StepRail({ steps, view, onGo }: { steps: StepState[]; view: StepId | 'f
                 active && 'bg-primary text-on-primary shadow-[0_6px_16px_rgba(0,102,255,0.3)]',
                 !active && s.complete && 'bg-primary-fixed text-on-primary-fixed',
                 !active && !s.complete && s.anomaly && 'bg-error-container text-on-error-container',
-                !active && !s.complete && !s.anomaly && 'inset-field text-on-surface-variant',
+                !active && !s.complete && !s.anomaly && 'bg-surface-container-low text-on-surface-variant',
                 s.locked && 'opacity-40',
               )}
             >
@@ -748,7 +749,7 @@ function GrupMtPanel({ report, readOnly, busy, onTambah }: { report: Report; rea
         type="button"
         disabled={busy}
         onClick={onTambah}
-        className="animate-entrance-1 flex min-h-12 items-center gap-space-sm rounded-lg bg-surface-container-lowest p-space-sm text-left shadow-sm ring-1 ring-outline-variant/40 active:scale-[0.99] disabled:opacity-60"
+        className="animate-entrance-1 flex min-h-12 items-center gap-space-sm glass-2 rounded-lg p-space-sm text-left active:scale-[0.99] disabled:opacity-60"
       >
         <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
           {busy ? <LoaderCircle aria-hidden="true" className="size-5 animate-spin" /> : <Layers aria-hidden="true" className="size-5" />}
@@ -766,13 +767,13 @@ function GrupMtPanel({ report, readOnly, busy, onTambah }: { report: Report; rea
         <Layers aria-hidden="true" className="size-5 text-primary" />
         <span className="flex-1 text-body-md font-bold text-on-surface">Bongkaran paralel · {anggota.length} produk</span>
       </div>
-      <span className="text-xs text-on-surface-variant">Diisi sekali, tersalin otomatis ke semua produk MT ini: {KETERANGAN_BERSAMA}.</span>
+      <span className="text-xs text-on-surface-variant">Diisi sekali untuk semua produk MT ini: {KETERANGAN_BERSAMA}.</span>
       <div className="flex flex-col gap-space-xs">
         {anggota.map((r) => {
           const ini = r.id === report.id
           const isi = (
             <>
-              <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold', r.status !== 'draft' ? 'bg-emerald-100 text-emerald-700' : ini ? 'bg-primary text-on-primary' : 'bg-surface-container-high text-on-surface-variant')}>
+              <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold', r.status !== 'draft' ? 'bg-emerald-100 text-emerald-800' : ini ? 'bg-primary text-on-primary' : 'bg-surface-container-high text-on-surface-variant')}>
                 {r.status !== 'draft' ? <CircleCheck aria-hidden="true" className="size-4" /> : anggota.indexOf(r) + 1}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
@@ -822,7 +823,7 @@ function WaktuTahap({ report, id }: { report: Report; id: StepId }) {
   return mulai ? (
     <span className="flex items-center gap-1.5 text-body-sm text-on-surface-variant">
       <Timer aria-hidden="true" className="size-4" />
-      Dikerjakan sejak {jam(mulai)} · waktu tercatat otomatis saat tahap disimpan
+      Dikerjakan sejak {jam(mulai)} · waktu tercatat otomatis
     </span>
   ) : null
 }
